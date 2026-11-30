@@ -22,6 +22,9 @@ import { mountSearch, mountNav } from './search.js';
 import { createModesty, modestyButton, REGIONS as PRIVATE } from './modesty.js';
 import { tapStart, isTap, fingerPick, lockPageZoom } from './touch.js';
 import { mountChat } from './chat.js';
+import { createPose } from './pose.js';
+import { RIGS } from './pose-rigs.js';
+import { mountMovePanel } from './move-panel.js';
 lockPageZoom();
 export { APP_VERSION };
 const $ = (s) => document.querySelector(s);
@@ -92,6 +95,33 @@ controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 const meshes = {}; // id -> mesh
 const state = { hidden: new Set(), vessels: true, peel: 2, xray: false, selected: null, isolate: false, labels: false, spread: 0, mode: 'explore', step: 1, injTarget: null, injType: null, joint: null, tissues: null };
 let injuries = null;
+
+// ---------- Move panel (hand and head pages): bend the wrist and fingers, or the head, neck and jaw (pose.js) ----------
+let pose = null, movePanel = null;
+function ensurePose() {
+  if (pose) return pose;
+  pose = createPose(meshes, RIGS[LIMB]);
+  pose.patchShaders();
+  applySpread();
+  pose.onChange = () => $('#move')?.classList.toggle('on', pose.posed || !!movePanel?.isOpen());
+  return pose;
+}
+function wirePose() {
+  if (!RIGS[LIMB]) return;
+  movePanel = mountMovePanel({ limb: LIMB, getPose: ensurePose, onOpen: () => { closePopovers(); closeDialog(); }, toast });
+  // injuries are drawn on the model at rest: their tags, newly tapped spots and implants follow the moved model
+  const tagLocal = injuries._tagLocal.bind(injuries);
+  injuries.tagPoint = (inj) => (pose ? pose.toWorld(meshes[inj.id], tagLocal(inj)) : meshes[inj.id].localToWorld(tagLocal(inj)));
+  const anchorFor = injuries.anchorFor.bind(injuries);
+  injuries.anchorFor = (id, point) => {
+    const a = anchorFor(id, point), m = meshes[id];
+    if (!pose || !pose.posed || !pose.isSoft(m)) return a;
+    const r = pose.toRest(m, m.worldToLocal(point.clone()));
+    return { ...a, p: r.p.toArray(), n: r.n.toArray() };
+  };
+  const sync = injuries.syncExtras.bind(injuries);
+  injuries.syncExtras = () => { sync(); if (pose) for (const c of injuries.extraGroup.children) { const o = meshes[c.userData.owner]; if (o && !pose.isSoft(o)) c.quaternion.copy(o.quaternion); } };
+}
 
 // ---------- side: right or left leg ----------
 // A left leg is the mirror image of a right one. The model stays a right leg in its own coordinates (so injuries,
@@ -397,6 +427,8 @@ function focusCenter(id) {
     const res = g.boundsTree.closestPointToPoint(new THREE.Vector3(s.center.x, y, s.center.z));
     s.center.set(s.center.x, y, s.center.z).lerp(res.point, 0.5);
   }
+  // a bone moved by the Move panel: its rest-model centre, where the bone is now
+  if (pose && pose.posed && !pose.isSoft(meshes[id])) return meshes[id].localToWorld(s.center);
   return s.center;
 }
 function focusRadius(id) {
@@ -456,6 +488,7 @@ canvas.addEventListener('pointercancel', () => { down = null; });
 canvas.addEventListener('pointerup', (e) => {
   if (!down || !e.isPrimary) return;
   const d = down; down = null;
+  pose?.refit();
   if (!isTap(d, e)) return;
   const r = canvas.getBoundingClientRect();
   const aim = (x, y) => ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
@@ -789,7 +822,10 @@ function toggleIsolate(on) {
 // which structures move, and where to (cm at full spread)
 const SPREAD = CFG.spread;
 function applySpread() {
-  for (const [id, off] of Object.entries(SPREAD)) if (meshes[id]) meshes[id].position.set(off[0], off[1], off[2]).multiplyScalar(state.spread);
+  for (const [id, off] of Object.entries(SPREAD)) if (meshes[id]) {
+    const o = new THREE.Vector3(off[0], off[1], off[2]).multiplyScalar(state.spread);
+    if (pose) pose.setSpread(meshes[id], o); else meshes[id].position.copy(o);
+  }
   applyVisibility();
 }
 
@@ -821,7 +857,7 @@ function updateLabels() {
     const id = el.dataset.id, mesh = meshes[id];
     const show = mesh.visible && (!mesh.userData.faded || id === state.selected) && (!state.selected || state.isolate ? true : true);
     if (!show) { el.style.display = 'none'; continue; }
-    _lp.copy(labelAnchors[id]).add(mesh.position);
+    if (pose) pose.toWorld(mesh, labelAnchors[id], _lp); else _lp.copy(labelAnchors[id]).add(mesh.position);
     if (fadeAt(_lp) < 0.6 || !inJoint(_lp) || _lp.distanceTo(controls.target) > camDist * 0.32) { el.style.display = 'none'; continue; }
     _ln.copy(_lp).project(camera);
     if (_ln.z > 1) { el.style.display = 'none'; continue; }
@@ -931,7 +967,8 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, ms); }
 function openDialog(title, html) { $('#dlg-title').textContent = title; $('#dlg-body').innerHTML = html; $('#dlg').classList.remove('hidden'); }
 function closeDialog() { $('#dlg').classList.add('hidden'); }
-const getSnap = () => ({ ...snapshot({ state, camera, controls, injuries }), pp: modesty.enabled && modesty.shown ? 1 : undefined });
+const getSnap = () => ({ ...snapshot({ state, camera, controls, injuries }), pp: modesty.enabled && modesty.shown ? 1 : undefined, po: pose && pose.posed ? roundPose(pose.values) : undefined });
+const roundPose = (v) => JSON.parse(JSON.stringify(v, (k, x) => (typeof x === 'number' ? Math.round(x * 100) / 100 : x)));
 // Links made before v0.22 name a whole finger ("thumb_bones"); each finger bone is its own structure now, so an injury
 // moves to the finger bone nearest its spot, and a hidden finger hides all of its bones.
 const OLD_FINGER = /^(thumb|index|middle|ring|little)_bones$/;
@@ -958,6 +995,9 @@ function applySnap(sn) {
   state.hidden.clear(); for (const id of sn.h || []) { if (meshes[id]) state.hidden.add(id); else if (OLD_FINGER.test(id)) for (const q of fingerPieces(OLD_FINGER.exec(id)[1])) state.hidden.add(q); }
   state.quickHidden = [];
   modesty.shown = !!sn.pp; $('#private-parts')?.repaint();
+  // joint positions from the Move panel (v0.32)
+  if (sn.po && RIGS[LIMB]) { movePanel?.stopPlay(); ensurePose().set({ ...pose.defaults, ...sn.po }); movePanel?.sync(); } else if (pose) { movePanel?.stopPlay(); pose.reset(); movePanel?.sync(); }
+  $('#move')?.classList.toggle('on', !!(pose && pose.posed));
   applyVisibility();
 }
 // add ?name=1 to a link, before its #hash
@@ -1103,6 +1143,7 @@ function wireShareUI() {
   document.addEventListener('pointerdown', (e) => { if (!$('#overflow-menu').classList.contains('hidden') && !e.target.closest('#overflow-menu, #overflow')) closePopovers(); });
 }
 function closePopovers() {
+  movePanel?.close();
   for (const [b, el] of [['#display', '#display-panel'], ['#overflow', '#overflow-menu']]) { $(el).classList.add('hidden'); $(b).setAttribute('aria-expanded', 'false'); }
 }
 function setLabels(on) { state.labels = on; for (const b of ['#labels', '#pt-labels']) $(b).setAttribute('aria-pressed', String(on)); }
@@ -1168,11 +1209,12 @@ function loop(now) {
   const t0 = performance.now();
   await loadAnatomy();
   injuries = new InjuryManager(scene, meshes);
+  wirePose();
   computeLabelAnchors(); buildLabels();
   $('#inj-picker').innerHTML = '<option value="">Choose a structure…</option>' + groupedInjuryOptions();
   applyVisibility();
   // test hooks
-  window.__knee = { modesty, meshes, setJoint, setTissues, openShow, getSnap, applySnap, shareLink, saveImage, openCases, openShare, goRegion, REGIONS, setVessels, injuries, state, setMode, chooseInjTarget, renderInjuryList, THREE, camera, controls, flyTo, VIEWS, setView,
+  window.__knee = { ensurePose, get pose() { return pose; }, modesty, meshes, setJoint, setTissues, openShow, getSnap, applySnap, shareLink, saveImage, openCases, openShare, goRegion, REGIONS, setVessels, injuries, state, setMode, chooseInjTarget, renderInjuryList, THREE, camera, controls, flyTo, VIEWS, setView,
     look(i, dist = 9, dir) { const inj = injuries.list[i]; const p = injuries.tagPoint(inj); const n = dir ? new THREE.Vector3(...dir).normalize() : new THREE.Vector3().fromArray(inj.anchor.n);
       anim = null; controls.target.copy(p); camera.position.copy(p).addScaledVector(n, dist); controls.update(); },
     addAt(id, type, frac, side = 0) { // frac along a swept structure, or [x,y,z] near a bone
@@ -1208,6 +1250,7 @@ function loop(now) {
     LIMB === 'leg' || LIMB === 'hand' ? `Side shown: ${state.side === 'left' ? 'left' : 'right'}.` : '',
     `Mode: ${state.mode === 'injury' ? 'Injury (marking injuries)' : 'Explore'}.`,
     `Layers: ${$('#peel-label').textContent}.${state.xray ? ' Bone is see-through.' : ''}`,
+    pose && pose.posed && movePanel ? `Position shown (Move panel): ${movePanel.describe()}.` : '',
   ] });
   $('#loading').classList.add('done');
   window.__ready = { loadMs: Math.round(performance.now() - t0) };

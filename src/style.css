@@ -355,3 +355,18 @@ html:not(.patient) body.mode-injury .show-chip { left: var(--hist-right, 232px);
 #inj-list .ota { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 6px; font: 600 11.5px/18px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text, #e8eef5); background: rgba(127, 160, 200, 0.18); border: 1px solid rgba(127, 160, 200, 0.45); vertical-align: 1px; white-space: nowrap; cursor: help; }
 #inj-list .ota.unchecked { border-style: dashed; }
 .patient #inj-list .ota, .patient .ota-credit { display: none; }
+
+/* Move panel (hand and head pages, v0.32) */
+.move-panel { width: 460px; display: grid; gap: 8px; max-height: calc(100% - var(--tbh, 64px) - 150px); overflow-y: auto; }
+.move-panel .presets { gap: 6px; }
+.move-panel .mv-h { font-size: 13px; font-weight: 650; color: var(--text); margin-top: 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.move-panel .mv-fingers { display: inline-flex; gap: 4px; flex-wrap: wrap; font-weight: 500; }
+.move-panel .mv-row { display: grid; grid-template-columns: 92px 1fr; column-gap: 8px; align-items: center; }
+.move-panel .mv-row label { font-size: 13px; color: var(--muted); }
+.move-panel .mv-row input[type=range] { width: 100%; accent-color: var(--accent); }
+.move-panel .mv-ends { grid-column: 2; display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: -2px; }
+.move-panel .mv-out { grid-column: 1 / -1; font-size: 12.5px; color: #cfe0ff; min-height: 16px; }
+.move-panel .note { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
+.patient #move-panel .note { display: block; }
+@media (max-width: 760px) { #move-panel { left: 16px; right: 16px; width: auto; max-width: none; max-height: 46%; } .move-panel .mv-row { grid-template-columns: 70px 1fr; } }
+@media (max-width: 760px) { body:has(#move-panel:not(.hidden)) #injury, body:has(#move-panel:not(.hidden)) #info { visibility: hidden; } }
