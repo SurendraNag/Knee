@@ -165,6 +165,35 @@ the discs can be moved. Open it from the home page, the spine page's **⋯** men
   The tailbone is split off the scanned sacrum at its narrowest point (BodyParts3D's "Sacrum" includes the coccyx). The soft centre of
   each disc and the traversing roots of the low back are made in the page.
 
+## Kneecap Movement (`knee-move.html`, v0.28.0-preview)
+
+Shows how a weak thigh muscle can lead to chondromalacia patella. Opened from the leg page's **⋯** menu, from the home
+page, and from the "See how a weak thigh muscle makes the kneecap rub" link under a chondromalacia injury.
+
+- **Bend** the right knee from straight to 120 degrees, or **Play** a squat or stair step. The thigh bone stays still; the
+  shin bone turns about the centre of the back of the thigh bone's knuckles; the kneecap turns by about two thirds of the
+  knee's bend and is pushed onto the cartilage of its groove, so it slides down the groove. Tendons, the collateral
+  ligaments and the lower ends of the thigh muscles stretch between the bones.
+- **Inner thigh muscle (VMO): Strong / Weak / Very weak.** A weak VMO is paler and thinner, its pull arrow (green) gets
+  shorter against the outer muscles (blue) and the overall pull (yellow) points outward. The kneecap drifts up to 0.55 cm
+  toward the outside and tilts up to 11 degrees, most near straight, about half as much once the groove holds it (25 to 75
+  degrees).
+- **Pressure**: red on the cartilage behind the kneecap (and where it meets the groove) shows where it presses at this
+  bend; the **Back of the kneecap** view shows the same surface from behind, with the areas that take the most pressure over
+  a whole bend in yellow. A bar gives the share on the outer and inner sides, and the text says how much smaller the area
+  is than with balanced muscles at the same bend.
+- Views: Front, Outer side, Inner side and **Kneecap in its groove** (looking down the groove from above, with the shin,
+  thigh muscles and the thigh bone above the kneecap hidden). Show tab: thigh muscles, pull arrows, see-through kneecap,
+  labels, Copy link (`#a=` bend, `w=` weakness 0 / 0.6 / 1, `v=` view, `play=1`), Save image. Ask AI knows the bend and setting.
+- **For doctor review** (illustrative, not measured): the kneecap turning by 0.68 of the knee's bend and the single
+  turning point for the shin; how far a weak VMO lets the kneecap drift and tilt and how that changes with bending; the
+  pressure pattern, which is drawn from the textbook description rather than read from the models (no contact when
+  straight, a band across both facets that moves from the lower to the upper part of the kneecap between about 20 and 90
+  degrees, the outer facet taking a little more; a weak VMO moves it onto the outer facet and makes it smaller, and the
+  same load on a smaller area is shown as higher pressure); the patient wording, which also says strengthening the thigh
+  and hip muscles is often part of treatment. Other causes (weak hip muscles letting the knee turn in, a tight outer
+  thigh, kneecap shape, flat feet) are not shown yet. Right knee only.
+
 ## Skull and Face Explainer (`head.html`)
 
 Pick **Skull and face** from the body-part menu (or open `/head.html`). It shows the skull, face and jaw with the top of the neck.
@@ -328,6 +357,10 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
   hamstring strain, calf strain, bruised thigh (dead leg), compartment syndrome of the shin, crushed lower leg (crushed
   muscle, shin bone in several pieces, broken fibula), open fracture of the shin, DVT, fibular nerve injury (foot drop),
   low back muscle strain and crushed fingertip. All soft tissue injuries and their wording are for doctor review.
+- v0.28.0-preview: Kneecap Movement (`knee-move.html`): bend the knee and make the inner thigh muscle (VMO) weak to
+  see the kneecap drift to the outside and press on a smaller area of its cartilage, the way chondromalacia patella can
+  develop. Linked from chondromalacia injuries, the leg page's ⋯ menu and the home page. See *Kneecap Movement* above,
+  including what is for doctor review.
 - v0.27.0-preview: chondromalacia patella. Kneecap injuries now include chondromalacia grade I to IV (softened; small
   cracks; deep cracks and fraying; worn through to bone) on the cartilage behind the kneecap, on both legs. Quick pick
   "Chondromalacia patella" (grade II, seen from behind with the thigh bone and the middle of the joint hidden), and search

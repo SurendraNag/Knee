@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" class="mv km">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>Kneecap Movement</title>
+<meta name="theme-color" content="#0b0f14" />
+<meta name="description" content="Bend the knee and see how a weak thigh muscle lets the kneecap rub on one side, which can wear its cartilage (chondromalacia patella). Educational, not for diagnosis." />
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+
+  <header class="topbar">
+    <div class="brand"><a class="home" href="./" aria-label="Home" title="Home">⌂</a> Kneecap Movement <span id="version" class="ver"></span></div>
+    <div class="disclaimer" role="note">Educational demo, not for diagnosis</div>
+  </header>
+
+  <nav class="mv-views" aria-label="Views">
+    <button data-view="front">Front</button>
+    <button data-view="outside">Outer side</button>
+    <button data-view="inside">Inner side</button>
+    <button data-view="groove" title="Look up the groove from below, with the shin hidden">Kneecap in its groove</button>
+  </nav>
+
+  <section id="panel" class="mv-panel" aria-label="Controls">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="move" aria-selected="true">Bend</button>
+      <button role="tab" data-tab="show" aria-selected="false">Show</button>
+      <button id="fold" class="fold" aria-expanded="true" aria-label="Fold the panel" title="Fold the panel">▾</button>
+    </div>
+
+    <div class="tab" data-pane="move">
+      <label class="sl km-sl"><span class="sl-name">Bend</span><span class="end">straight</span><input id="bend" type="range" min="0" max="120" step="1" value="30" /><span class="end">bent</span><output id="bend-o"></output></label>
+      <div class="km-muscle" role="group" aria-label="Inner thigh muscle (VMO)">
+        <span class="km-q">Inner thigh muscle (VMO):</span>
+        <div class="seg">
+          <button data-w="0" class="on">Strong</button>
+          <button data-w="0.6">Weak</button>
+          <button data-w="1">Very weak</button>
+        </div>
+      </div>
+      <div class="row">
+        <button id="play" aria-pressed="false">Play: squat or stairs</button>
+        <button id="straight">Straighten</button>
+      </div>
+      <div id="status" class="status" aria-live="polite"></div>
+    </div>
+
+    <div class="tab" data-pane="show" hidden>
+      <div class="row toggles">
+        <button id="t-muscles" aria-pressed="true" class="toggle">Thigh muscles</button>
+        <button id="t-arrows" aria-pressed="true" class="toggle">Muscle pull arrows</button>
+        <button id="t-glass" aria-pressed="false" class="toggle">See through kneecap</button>
+        <button id="t-labels" aria-pressed="true" class="toggle">Labels</button>
+      </div>
+      <div class="row"><button id="share" title="Copy a link that reopens this bend and muscle setting">Copy link</button><button id="snap">Save image</button><a class="btn" href="./leg.html">Knee and leg page</a></div>
+      <p class="small">The right knee. Red shows where the cartilage behind the kneecap presses on the thigh bone at this bend; the small view shows the back of the kneecap, with the areas that take the most rubbing over a whole bend in yellow.</p>
+      <p class="small credit-in">Bones, muscles and tendons: <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (cropped and smoothed). Cartilage, menisci and ligaments are modelled. How the knee bends, how far the kneecap drifts and the pressure shown are simplified to explain, not measured.</p>
+    </div>
+  </section>
+
+  <div id="inset" class="km-inset" aria-label="Back of the kneecap">
+    <div class="km-inset-t">Back of the kneecap</div>
+    <span class="km-side" data-s="out">Outer side</span><span class="km-side" data-s="in">Inner side</span>
+    <div class="km-key"><i class="k-now"></i>pressing now <i class="k-wear"></i>most rubbing</div>
+  </div>
+  <div id="labels" class="mv-labels" aria-hidden="true"></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div class="hint">Drag to turn · pinch or scroll to zoom</div>
+  <div id="loading"><div class="spinner"></div>Loading the knee…</div>
+</div>
+<script type="module" src="/src/knee-move.js"></script>
+</body>
+</html>
