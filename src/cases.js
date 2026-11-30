@@ -17,7 +17,7 @@ export function snapshot({ state, camera, controls, injuries }) {
 }
 
 export function injuryList(snap) {
-  // k: the common injury it came from (picks a finer AO/OTA code), added in v0.29
+  // k: the common injury it came from (picks a finer AO/OTA code), added in v0.30
   return (snap.i || []).map(([id, type, seed, p, n, u, k]) => ({ id, type, seed, anchor: u === null || u === undefined ? { p, n } : { u, p, n }, ...(k ? { k } : {}) }));
 }
 

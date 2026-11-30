@@ -10,7 +10,7 @@ export const T = {
   G1: 1, G2: 2, G3: 3, // ligament / tendon
   SPLIT: 11, BUCKET: 12, FLAP: 13, // meniscus
   BRUISE: 21, STRESS: 22, HAIRLINE: 23, DISPLACED: 24, SHATTERED: 25, // bone
-  ARTHRITIS: 26, SLIP: 27, DISLOC: 28, // DISLOC (v0.29): a bone moved out of its joint
+  ARTHRITIS: 26, SLIP: 27, DISLOC: 28, // DISLOC (v0.30): a bone moved out of its joint
   // bone: worn joint edge with bone spurs; a vertebra slipped forward (spondylolisthesis)
   WORN: 14, STENOSIS: 15, // spinal disc: worn and flattened; broad bulge narrowing the canal
   // soft tissue (v0.23): muscle, skin, nerve, blood vessel
@@ -23,7 +23,7 @@ export const T = {
   // patellar cartilage, which shares the kneecap's injury slots
   CM1: 71, CM2: 72, CM3: 73, CM4: 74,
 };
-// Dislocations (v0.29, simplified illustrations for doctor review): the whole bone turns about a pivot and shifts, so
+// Dislocations (v0.30, simplified illustrations for doctor review): the whole bone turns about a pivot and shifts, so
 // its joint end comes out of the socket. pivot: a point as fractions of the bone's box (of `of`, when another bone's);
 // turn: rotation [x, y, z] in radians (axis times angle); shift: cm. A dislocation that moves two bones adds both.
 export const DISLOCATIONS = {

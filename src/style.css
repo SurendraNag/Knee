@@ -351,7 +351,7 @@ html:not(.patient) body.mode-injury .show-chip { left: var(--hist-right, 232px);
   .modes button { padding: 8px 8px; }
   .group.goto { flex-basis: 112px; } .group.find { flex-basis: 100px; }
 }
-/* AO/OTA fracture code beside a break (clinicians only; v0.29) */
+/* AO/OTA fracture code beside a break (clinicians only; v0.30) */
 #inj-list .ota { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 6px; font: 600 11.5px/18px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text, #e8eef5); background: rgba(127, 160, 200, 0.18); border: 1px solid rgba(127, 160, 200, 0.45); vertical-align: 1px; white-space: nowrap; cursor: help; }
 #inj-list .ota.unchecked { border-style: dashed; }
 .patient #inj-list .ota, .patient .ota-credit { display: none; }
