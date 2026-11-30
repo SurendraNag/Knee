@@ -3,14 +3,15 @@
 // it can be serialised (structure id + type + anchor) and restored exactly.
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
-import { STRUCTURES, CARTILAGE_OF, CFG } from './limbs.js';
+import { STRUCTURES, CARTILAGE_OF, CFG, LIMB } from './limbs.js';
 
 const MAX = 6;
 export const T = {
   G1: 1, G2: 2, G3: 3, // ligament / tendon
   SPLIT: 11, BUCKET: 12, FLAP: 13, // meniscus
   BRUISE: 21, STRESS: 22, HAIRLINE: 23, DISPLACED: 24, SHATTERED: 25, // bone
-  ARTHRITIS: 26, SLIP: 27, // bone: worn joint edge with bone spurs; a vertebra slipped forward (spondylolisthesis)
+  ARTHRITIS: 26, SLIP: 27, DISLOC: 28, // DISLOC (v0.30): a bone moved out of its joint
+  // bone: worn joint edge with bone spurs; a vertebra slipped forward (spondylolisthesis)
   WORN: 14, STENOSIS: 15, // spinal disc: worn and flattened; broad bulge narrowing the canal
   // soft tissue (v0.23): muscle, skin, nerve, blood vessel
   STRAIN: 31, MTEAR: 32, CONTUSION: 33, CRUSH: 34, COMPART: 35,
@@ -22,6 +23,23 @@ export const T = {
   // patellar cartilage, which shares the kneecap's injury slots
   CM1: 71, CM2: 72, CM3: 73, CM4: 74,
 };
+// Dislocations (v0.30, simplified illustrations for doctor review): the whole bone turns about a pivot and shifts, so
+// its joint end comes out of the socket. pivot: a point as fractions of the bone's box (of `of`, when another bone's);
+// turn: rotation [x, y, z] in radians (axis times angle); shift: cm. A dislocation that moves two bones adds both.
+export const DISLOCATIONS = {
+  leg: {
+    femur: { pivot: [0.5, 0, 0.5], turn: [-0.1, 0, -0.02], shift: [0, 0.6, 0], say: 'The ball at the top of the thigh bone has come out of the hip socket, here backward (a posterior hip dislocation, the most common kind, usually from a knee hitting the dashboard). It needs to be put back in quickly; the nerves and blood supply of the head of the thigh bone are checked.' },
+    tibia: { pivot: [0.5, 0, 0.5], turn: [0.11, 0, 0], shift: [0, -0.4, 0], say: 'The shin bone has come out of line with the thigh bone at the knee, here forward (a knee dislocation). Several knee ligaments are torn, and the artery and nerve behind the knee are always checked.' },
+    fibula: { of: 'tibia', pivot: [0.5, 0, 0.5], turn: [0.11, 0, 0], shift: [0, -0.4, 0], say: 'The fibula has moved out of line with the shin bone, together with it.' },
+    patella: { pivot: [0.5, 0.5, 0.5], turn: [0, 0.55, 0], shift: [-2.8, -0.3, -0.6], say: 'The kneecap has slipped out of its groove on the thigh bone to the outer side (a kneecap dislocation). It often goes back by itself when the knee is straightened; the ligament on its inner side (MPFL) is usually torn.' },
+  },
+  shoulder: {
+    humerus: { pivot: [0.5, 0, 0.5], turn: [0.085, 0, -0.05], shift: [0, -0.9, 0], say: 'The ball at the top of the upper arm bone has come out of the shoulder socket, here forward and down (an anterior shoulder dislocation, the most common kind). The labrum and the nerve around the shoulder (axillary nerve) can be injured.' },
+    ulna: { pivot: [0.5, 0, 0.5], turn: [0.12, 0, 0], shift: [0, 0.9, -2.4], say: 'The forearm bones have come out of the elbow joint, here backward (a posterior elbow dislocation, the most common kind). The ligaments on both sides of the elbow are torn.' },
+    radius: { of: 'ulna', pivot: [0.5, 0, 0.5], turn: [0.12, 0, 0], shift: [0, 0.9, -2.4], say: 'The radius has moved out of the elbow joint together with the ulna.' },
+  },
+};
+for (const [id, d] of Object.entries(DISLOCATIONS[LIMB] || {})) if (STRUCTURES[id]) { STRUCTURES[id].disloc = true; STRUCTURES[id].dislocSay = d.say; }
 const CM_SAY = 'It is a common cause of an ache at the front of the knee, especially on stairs, squatting, kneeling or after sitting for a long time with the knee bent.';
 
 export const INJURY_TYPES = {
@@ -96,6 +114,7 @@ export const INJURY_TYPES = {
     { type: T.CAST, treatment: true, label: 'Cast', sub: 'Hard cast around the limb', say: (s) => `A cast around the limb holds the ${s} still while it heals.` },
     { type: T.BRACE, treatment: true, label: 'Brace or splint', sub: 'Straps and side supports', say: (s) => `A brace around the joint near the ${s} supports it and limits movement while it heals.` },
     { type: T.REPLACE, treatment: true, label: 'Joint replacement', sub: 'Worn joint end replaced with metal', say: (s) => `The worn joint end of the ${s} has been replaced with a metal part (a joint replacement). The other side of the joint usually gets a metal or plastic part too.` },
+    { type: T.DISLOC, only: 'disloc', label: 'Dislocated', sub: 'Out of its joint', say: (s, i = {}) => i.dislocSay || `The ${s} has come out of its joint (a dislocation).` },
     { type: T.SLIP, only: 'vertebra', label: 'Slipped forward (spondylolisthesis)', sub: 'Vertebra shifted over the one below', say: (s) => `The ${s} has slipped forward over the vertebra below it (spondylolisthesis), which can narrow the space for the nerves.` },
   ],
 };
@@ -148,6 +167,8 @@ for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
   if (ty == 26) { float d = length(position - p); float f = 1.0 - smoothstep(0.4, 1.4, d);
     float bump = smoothstep(0.45, 0.8, inz(position * 3.2 + uInjB[i].w)); injPos += objectNormal * (0.1 + 0.5 * bump) * f; }
   if (ty == 27) { injPos += vec3(0.0, 0.0, 0.75); }
+  if (ty == 28) { float ang = length(uInjB[i].xyz); vec3 ax = ang > 0.0001 ? uInjB[i].xyz / ang : vec3(1.0, 0.0, 0.0);
+    injPos = p + irot(injPos - p, ax, ang) + uInjC[i].xyz; objectNormal = irot(objectNormal, ax, ang); }
   #ifdef INJ_CART
   if (ty >= 71 && ty <= 73) { float d = length(position - p); float R = ty == 71 ? 1.5 : ty == 72 ? 1.4 : 1.7;
     injPos += objectNormal * (ty == 71 ? 0.11 : 0.06) * (1.0 - smoothstep(R * 0.35, R, d + (inz(position * 2.0 + uInjB[i].w) - 0.5) * 0.4)); }
@@ -458,10 +479,10 @@ export class InjuryManager {
     return { p: r.point.toArray(), n: new THREE.Vector3().fromBufferAttribute(cg.attributes.normal, ia).normalize().toArray() };
   }
 
-  add(id, type, anchor, seed = Math.random()) {
+  add(id, type, anchor, seed = Math.random(), k) {
     if (this.list.filter((x) => x.id === id).length >= MAX) return null;
     anchor = this.snapToCartilage(id, type, anchor);
-    const inj = { id, type, anchor, seed: Math.round(seed * 1000) / 1000 };
+    const inj = { id, type, anchor, seed: Math.round(seed * 1000) / 1000, ...(k ? { k } : {}) };
     this.list.push(inj);
     this.rebuild();
     return inj;
@@ -484,8 +505,16 @@ export class InjuryManager {
       const to = STRUCTURES[inj.id].flapToward;
       return to ? p.lerp(new THREE.Vector3(...to), 0.18) : p.add(new THREE.Vector3(0, 0.45, 0));
     }
-    if (inj.type === T.DISPLACED) return p;
+    if (inj.type === T.DISLOC) { const x = this.dislocXf(inj.id); return p.sub(x.pivot).applyAxisAngle(x.axis, x.angle).add(x.pivot).add(new THREE.Vector3(...x.shift)); }
     return p;
+  }
+  // a dislocated bone's move, in its own coordinates (the same as the page's model coordinates)
+  dislocXf(id) {
+    const d = DISLOCATIONS[LIMB]?.[id] || { pivot: [0.5, 0.5, 0.5], turn: [0, 0, 0], shift: [0, 0, 0] };
+    const g = this.meshes[d.of && this.meshes[d.of] ? d.of : id].geometry; if (!g.boundingBox) g.computeBoundingBox();
+    const b = g.boundingBox, pivot = new THREE.Vector3(...[0, 1, 2].map((k) => THREE.MathUtils.lerp(b.min.getComponent(k), b.max.getComponent(k), d.pivot[k])));
+    const tv = new THREE.Vector3(...d.turn), angle = tv.length();
+    return { pivot, turn: d.turn, shift: d.shift, angle, axis: angle > 1e-4 ? tv.clone().divideScalar(angle) : new THREE.Vector3(1, 0, 0) };
   }
 
   rebuild() {
@@ -499,7 +528,9 @@ export class InjuryManager {
       mine.forEach((inj, i) => {
         const A = t.uniforms.uInjA.value[i], B = t.uniforms.uInjB.value[i], C = t.uniforms.uInjC.value[i];
         const p = new THREE.Vector3().fromArray(inj.anchor.p), n = new THREE.Vector3().fromArray(inj.anchor.n);
-        if (t.family === 'bone') {
+        if (t.family === 'bone' && inj.type === T.DISLOC) {
+          const x = this.dislocXf(id); A.set(x.pivot.x, x.pivot.y, x.pivot.z, T.DISLOC); B.set(...x.turn, 0); C.set(...x.shift, 0);
+        } else if (t.family === 'bone') {
           A.set(p.x, p.y, p.z, inj.type);
           // crack direction: roughly around the bone (perpendicular to its long axis), randomised by seed
           const axis = new THREE.Vector3(0, 1, 0);

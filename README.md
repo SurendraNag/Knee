@@ -202,7 +202,7 @@ page, and from the "See how a weak thigh muscle makes the kneecap rub" link unde
   and hip muscles is often part of treatment. Other causes (weak hip muscles letting the knee turn in, a tight outer
   thigh, kneecap shape, flat feet) are not shown yet. Right knee only.
 
-## Back Pain and Sciatica (`back-move.html`, v0.29.0-preview)
+## Back Pain and Sciatica (`back-move.html`, v0.31.0-preview)
 
 Cause and effect for low back pain and sciatica, built on Spine Movement: the same spine (rigid vertebrae, blended discs,
 cord and roots) now stands on a pelvis that tips at the hips, with both legs, the hamstrings, the buttock muscles, the hip
@@ -386,6 +386,11 @@ International (https://creativecommons.org/licenses/by/4.0/). Changes: cropped t
 smoothed; see `data/bodyparts3d/README.md`. Source files via the npm package
 `@somakine/bodyparts3d-musculoskeletal` (CC BY 4.0, geometry unchanged).
 
+Fracture codes: AO/OTA Fracture and Dislocation Classification Compendium 2018 (Meinberg E, Agel J, Roberts C, et al.
+J Orthop Trauma 2018;32 Suppl 1; https://ota.org/research/publications/fracture-and-dislocation-compendium). The
+compendium allows use for educational and medical purposes without permission; commercial or for-profit use needs the
+publisher's permission. Only the codes are used here: no figures or text are copied.
+
 ## Ask AI setup
 
 Ask AI uses an AI model on your own computer, so answers are only as good as that model and can be wrong: education only.
@@ -413,11 +418,26 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
   hamstring strain, calf strain, bruised thigh (dead leg), compartment syndrome of the shin, crushed lower leg (crushed
   muscle, shin bone in several pieces, broken fibula), open fracture of the shin, DVT, fibular nerve injury (foot drop),
   low back muscle strain and crushed fingertip. All soft tissue injuries and their wording are for doctor review.
-- v0.29.0-preview: Back Pain and Sciatica (`back-move.html`): pick weak core or buttock muscles, tight hamstrings or hip
+- v0.31.0-preview: Back Pain and Sciatica (`back-move.html`): pick weak core or buttock muscles, tight hamstrings or hip
   flexors, a rounded back or bending from the hips, a heavy box, a disc bulge or a narrow nerve opening; bend or lean and
   see the back of the discs stretched and the facet joints pressed, wear build up over many bends into disc tears and a
   bulge or facet arthritis with bone spurs, and the nerve root pressed or pinched with the sciatic nerve lighting up down
   the leg. See *Back Pain and Sciatica* above, including what is for doctor review.
+- v0.30.0-preview: AO/OTA fracture codes, more fractures and dislocations (all for doctor review).
+  - Every break (stress fracture, hairline crack, displaced, several pieces) shows its AO/OTA code beside it in the
+    injury list, for clinicians only: never in the patient view or patient links. The code comes from the bone and where
+    the break is (proximal end, shaft, distal end; shaft breaks also A simple or C several pieces); common injuries carry a
+    finer code (for example hip fracture 31B, Colles 2R3A2). Codes read in the compendium text show plainly; codes that
+    follow its numbering but still need a doctor's check show with a dashed border and "?". Hover a code for its meaning.
+    Search finds common injuries by code (for example "31B" or "2R3").
+  - New quick picks (fractures): tibial plateau (41B), just above the knee (33A), pilon (43C), heel bone (82), talus (81),
+    Lisfranc (87.2.1?), hip socket (62), humerus shaft (12A), radial head (2R1B?), olecranon (2U1B1), shoulder blade (14),
+    both forearm bones (2R2A + 2U2A).
+  - New injury type *Dislocated* for the thigh bone (hip), shin bone and fibula (knee), kneecap, upper arm bone
+    (shoulder), and ulna and radius (elbow), with quick picks: posterior hip, anterior knee, lateral kneecap, anterior
+    shoulder and posterior elbow dislocation. The whole bone is turned and shifted out of the joint (simplified; the
+    ligaments and menisci are not moved). No codes for dislocations yet.
+  - For doctor review: each code and segment boundary, the dislocation directions and wording.
 - v0.28.0-preview: Kneecap Movement (`knee-move.html`): bend the knee, pick which thigh muscle is weak (inner VMO or
   outer) and how weak, and see the kneecap drift the other way, the rubbing patch glow red through the kneecap, and wear
   build up bend by bend (skip ahead 250 bends) from healthy to like grade III, the way chondromalacia patella can develop. Linked from chondromalacia injuries, the leg page's ⋯ menu and the home page. See *Kneecap Movement* above,

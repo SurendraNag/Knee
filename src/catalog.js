@@ -21,7 +21,7 @@ export const PAGES = [
 ];
 export const pageOf = (limb) => PAGES.find((p) => p.limb === limb);
 
-const G1 = 1, G2 = 2, G3 = 3, SPLIT = 11, BUCKET = 12, FLAP = 13, WORN = 14, STENOSIS = 15, STRESS = 22, HAIRLINE = 23, DISPLACED = 24, ARTHRITIS = 26, SLIP = 27, SHATTERED = 25,
+const G1 = 1, G2 = 2, G3 = 3, SPLIT = 11, BUCKET = 12, FLAP = 13, WORN = 14, STENOSIS = 15, STRESS = 22, HAIRLINE = 23, DISPLACED = 24, ARTHRITIS = 26, SLIP = 27, DISLOC = 28, SHATTERED = 25,
   STRAIN = 31, CONTUSION = 33, CRUSH = 34, COMPART = 35, CUT = 41, OPENFX = 42, NBRUISE = 51, CLOT = 54,
   PLATE = 61, ROD = 62, SCREWS = 63, CAST = 64, BRACE = 65, GRAFT = 66, REPLACE = 67, CM2 = 72;
 
@@ -55,6 +55,18 @@ export const COMMON = [
   { key: 'fibular-nerve-injury', limb: 'leg', label: 'Fibular nerve injury (foot drop)', id: 'common_fibular_nerve', type: NBRUISE, from: [-1, 0.1, -0.3], at: [0.5, 0.8, 0.5], dist: 34, aka: ['foot drop', 'peroneal nerve', 'nerve injury'] },
   { key: 'femoral-shaft-fracture', limb: 'leg', label: 'Thigh bone fracture (femoral shaft)', id: 'femur', type: DISPLACED, from: [0.25, 0.1, 1], at: [0.5, 0.5, 0.5], dist: 70, aka: ['broken thigh', 'broken femur', 'femur fracture', 'thighbone'] },
   { key: 'ankle-fracture', limb: 'leg', label: 'Ankle fracture (outer ankle bone)', id: 'fibula', type: DISPLACED, from: [-1, 0.15, 0.35], at: [0.5, 0.06, 0.5], dist: 32, aka: ['broken ankle', 'lateral malleolus', 'fibula fracture', 'weber'] },
+  // more fractures (v0.30, from the AO/OTA compendium's list; for doctor review)
+  { key: 'tibial-plateau-fracture', limb: 'leg', label: 'Tibial plateau fracture (top of the shin bone)', id: 'tibia', type: DISPLACED, from: [-0.8, 0.25, 0.7], at: [0.2, 0.96, 0.5], dist: 30, hide: ['patella', 'patellar_cartilage', 'patellar_tendon'], aka: ['plateau fracture', 'bumper fracture', 'top of shin', 'proximal tibia'] },
+  { key: 'distal-femur-fracture', limb: 'leg', label: 'Fracture just above the knee (lower thigh bone)', id: 'femur', type: DISPLACED, from: [0.3, 0.1, 1], at: [0.5, 0.12, 0.5], dist: 38, hide: ['patella', 'patellar_cartilage'], aka: ['distal femur', 'supracondylar femur', 'broken thigh above knee'] },
+  { key: 'pilon-fracture', limb: 'leg', label: 'Pilon fracture (bottom of the shin bone)', id: 'tibia', type: SHATTERED, from: [0.2, 0.1, 1], at: [0.55, 0.06, 0.6], dist: 30, aka: ['pilon', 'plafond', 'distal tibia', 'tibial plafond'] },
+  { key: 'calcaneus-fracture', limb: 'leg', label: 'Heel bone fracture (calcaneus)', id: 'calcaneus', type: SHATTERED, from: [-1, 0.2, -0.2], at: [0.2, 0.55, 0.4], dist: 24, aka: ['broken heel', 'heel fracture', 'calcaneal fracture', 'fall from height'] },
+  { key: 'talus-fracture', limb: 'leg', label: 'Talus fracture (ankle bone under the shin)', id: 'talus', type: DISPLACED, from: [-0.7, 0.35, 0.7], at: [0.4, 0.5, 0.8], dist: 22, aka: ['talar neck', 'talus', 'broken ankle bone'] },
+  { key: 'lisfranc-fracture', limb: 'leg', label: 'Lisfranc injury (midfoot, base of 2nd metatarsal)', id: 'metatarsal_2', type: DISPLACED, from: [0.2, 1, 0.5], at: [0.5, 0.7, 0.08], dist: 22, aka: ['lisfranc', 'midfoot fracture', 'tarsometatarsal'] },
+  { key: 'acetabulum-fracture', limb: 'leg', label: 'Hip socket fracture (acetabulum)', id: 'hip_bone', type: DISPLACED, from: [-0.45, 0.1, -1], at: [0.6, 0.3, 0.25], dist: 40, hide: ['hip_capsule', 'iliofemoral_ligament', 'pubofemoral_ligament', 'ischiofemoral_ligament', 'gluteus_maximus', 'gluteus_medius'], aka: ['acetabular fracture', 'socket fracture', 'posterior wall'] },
+  // dislocations (v0.30, simplified illustrations for doctor review)
+  { key: 'hip-dislocation', limb: 'leg', label: 'Hip dislocation', id: 'femur', type: DISLOC, from: [-0.55, 0.15, -1], at: [0.85, 0.97, 0.5], dist: 44, hide: ['hip_capsule', 'iliofemoral_ligament', 'pubofemoral_ligament', 'ischiofemoral_ligament', 'ligamentum_teres'], aka: ['dislocated hip', 'hip out of socket', 'posterior hip dislocation', 'dashboard injury'] },
+  { key: 'knee-dislocation', limb: 'leg', label: 'Knee dislocation', id: 'tibia', type: DISLOC, from: [-1, 0.15, 0.15], at: [0.3, 0.97, 0.5], dist: 46, hide: ['medial_meniscus', 'lateral_meniscus'], also: [{ id: 'fibula', type: DISLOC, at: [0.5, 0.97, 0.5] }], aka: ['dislocated knee', 'knee out of joint', 'multiligament'] },
+  { key: 'kneecap-dislocation', limb: 'leg', label: 'Kneecap dislocation', id: 'patella', type: DISLOC, from: [-0.3, 0.35, 1], dist: 30, aka: ['dislocated kneecap', 'patella dislocation', 'kneecap popped out', 'patellar instability', 'mpfl'] },
 
   // after treatment (v0.24, simplified illustrations for doctor review)
   { key: 'femur-rod', limb: 'leg', label: 'After surgery: rod in the thigh bone', id: 'femur', type: HAIRLINE, from: [0.25, 0.1, 1], at: [0.5, 0.5, 0.5], xray: true, dist: 70, also: [{ id: 'femur', type: ROD }], aka: ['intramedullary nail', 'im nail', 'femur nail', 'rod in leg'] },
@@ -77,6 +89,12 @@ export const COMMON = [
   { key: 'elbow-ucl-tear', limb: 'shoulder', label: 'Elbow UCL tear', id: 'elbow_ucl', type: G3, from: [1, 0.1, 0.4], dist: 28, aka: ['tommy john', 'thrower'] },
   { key: 'collarbone-fracture', limb: 'shoulder', label: 'Collarbone fracture', id: 'clavicle', type: DISPLACED, from: [-0.1, 0.45, 1], at: [0.5, 0.5, 0.6], dist: 40, aka: ['broken collarbone', 'clavicle fracture'] },
   { key: 'humerus-neck-fracture', limb: 'shoulder', label: 'Upper arm fracture (humerus neck)', id: 'humerus', type: DISPLACED, from: [-0.45, 0.2, 1], at: [0.5, 0.9, 0.5], dist: 40, aka: ['broken shoulder', 'proximal humerus'] },
+  { key: 'humerus-shaft-fracture', limb: 'shoulder', label: 'Upper arm fracture (humerus shaft)', id: 'humerus', type: DISPLACED, from: [-0.6, 0.1, 1], at: [0.5, 0.5, 0.5], dist: 48, aka: ['broken arm', 'humeral shaft', 'mid humerus'] },
+  { key: 'radial-head-fracture', limb: 'shoulder', label: 'Radial head fracture (elbow)', id: 'radius', type: HAIRLINE, from: [-1, 0.1, 0.4], at: [0.5, 0.93, 0.5], dist: 24, hide: ['annular_ligament', 'elbow_lcl'], aka: ['radial head', 'elbow fracture', 'fall on outstretched hand'] },
+  { key: 'olecranon-fracture', limb: 'shoulder', label: 'Elbow tip fracture (olecranon)', id: 'ulna', type: DISPLACED, from: [-0.3, 0.1, -1], at: [0.5, 0.9, 0.2], dist: 26, aka: ['olecranon', 'elbow point', 'broken elbow'] },
+  { key: 'scapula-fracture', limb: 'shoulder', label: 'Shoulder blade fracture (scapula)', id: 'scapula', type: DISPLACED, from: [-0.2, 0.15, -1], at: [0.55, 0.45, 0.2], dist: 40, aka: ['broken shoulder blade', 'scapula', 'scapular body'] },
+  { key: 'shoulder-dislocation', limb: 'shoulder', label: 'Shoulder dislocation', id: 'humerus', type: DISLOC, from: [-0.6, 0.15, 1], at: [0.5, 0.96, 0.6], dist: 36, aka: ['dislocated shoulder', 'shoulder out of socket', 'anterior dislocation', 'shoulder popped out'] },
+  { key: 'elbow-dislocation', limb: 'shoulder', label: 'Elbow dislocation', id: 'ulna', type: DISLOC, from: [-1, 0.1, 0.05], at: [0.5, 0.92, 0.5], dist: 34, hide: ['elbow_lcl', 'annular_ligament'], also: [{ id: 'radius', type: DISLOC, at: [0.5, 0.92, 0.5] }], aka: ['dislocated elbow', 'elbow out of joint', 'posterior elbow dislocation'] },
 
   // ---- hand and wrist (model: right forearm, palm toward +Z, thumb toward +X) ----
   { key: 'scaphoid-fracture', limb: 'hand', label: 'Scaphoid fracture', id: 'scaphoid', type: HAIRLINE, from: [0.45, 0.15, 1], dist: 16, aka: ['broken wrist', 'snuffbox'] },
@@ -84,6 +102,7 @@ export const COMMON = [
   { key: 'wrist-plate', limb: 'hand', label: 'After surgery: plate on a broken wrist', id: 'radius', type: HAIRLINE, from: [0.35, 0.1, 1], at: [0.5, 0.88, 0.5], xray: true, dist: 24, also: [{ id: 'radius', type: PLATE, from: [0.15, 0, 1], at: [0.68, 0.82, 0.5] }], aka: ['wrist orif', 'volar plate', 'wrist surgery'] },
   { key: 'wrist-cast', limb: 'hand', label: 'Wrist fracture in a cast', id: 'radius', type: HAIRLINE, from: [0.35, 0.1, 1], at: [0.5, 0.88, 0.5], dist: 30, also: [{ id: 'radius', type: CAST, at: [0.5, 0.8, 0.5] }], aka: ['plaster cast', 'wrist cast', 'broken wrist cast'] },
   { key: 'boxers-fracture', limb: 'hand', label: "Boxer's fracture", id: 'metacarpal_5', type: DISPLACED, from: [-0.3, 0.1, -1], at: [0.5, 0.8, 0.5], dist: 20, aka: ['fifth metacarpal', 'broken hand'] },
+  { key: 'forearm-both-bones', limb: 'hand', label: 'Forearm fracture (both bones)', id: 'radius', type: DISPLACED, from: [0.3, 0.1, 1], at: [0.5, 0.45, 0.5], dist: 44, also: [{ id: 'ulna', type: DISPLACED, from: [-0.3, 0.1, 1], at: [0.5, 0.45, 0.5] }], aka: ['both bone forearm', 'broken forearm', 'radius and ulna'] },
   { key: 'skiers-thumb', limb: 'hand', label: "Skier's thumb (thumb UCL tear)", id: 'thumb_ucl', type: G3, from: [0.4, 0.1, 1], dist: 14, aka: ["gamekeeper's thumb", 'thumb sprain'] },
   { key: 'thumb-base-fracture', limb: 'hand', label: 'Thumb fracture at the base (Bennett)', id: 'metacarpal_1', type: DISPLACED, from: [0.6, 0.1, 1], at: [0.5, 0.12, 0.5], dist: 16, aka: ['broken thumb', 'bennett fracture', 'thumb metacarpal'] },
   { key: 'thumb-fracture', limb: 'hand', label: 'Thumb bone fracture (base bone)', id: 'thumb_proximal', type: HAIRLINE, from: [0.6, 0.1, 1], dist: 16, aka: ['broken thumb', 'thumb phalanx', 'fractured thumb'] },
