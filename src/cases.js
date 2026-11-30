@@ -12,12 +12,13 @@ export function snapshot({ state, camera, controls, injuries }) {
     j: state.joint || undefined, t: state.tissues ? [...state.tissues] : undefined,
     sel: state.mode === 'explore' ? state.selected || undefined : undefined,
     h: state.hidden && state.hidden.size ? [...state.hidden] : undefined, // parts hidden (for example by a quick pick) so the patient sees the same
-    i: (injuries ? injuries.list : []).map((j) => [j.id, j.type, j.seed, j.anchor.p.map(r3), j.anchor.n.map(r3), j.anchor.u === undefined ? null : r3(j.anchor.u)]),
+    i: (injuries ? injuries.list : []).map((j) => [j.id, j.type, j.seed, j.anchor.p.map(r3), j.anchor.n.map(r3), j.anchor.u === undefined ? null : r3(j.anchor.u), ...(j.k ? [j.k] : [])]),
   };
 }
 
 export function injuryList(snap) {
-  return (snap.i || []).map(([id, type, seed, p, n, u]) => ({ id, type, seed, anchor: u === null || u === undefined ? { p, n } : { u, p, n } }));
+  // k: the common injury it came from (picks a finer AO/OTA code), added in v0.30
+  return (snap.i || []).map(([id, type, seed, p, n, u, k]) => ({ id, type, seed, anchor: u === null || u === undefined ? { p, n } : { u, p, n }, ...(k ? { k } : {}) }));
 }
 
 const b64u = (bytes) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };

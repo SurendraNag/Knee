@@ -14,6 +14,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 import { APP_VERSION } from './version.js';
 import { snapshot, injuryList, encode, decode, listCases, saveCase, deleteCase, renameCase } from './cases.js';
 import { COMMON } from './catalog.js';
+import { otaCode, OTA_CREDIT } from './ota.js';
 import { qrSvg, initBigText } from './qr.js';
 // every structure gets a short name for sentences ("the biceps femoris is …"); muscles, vessels and skin only have a full name
 for (const s of Object.values(STRUCTURES)) if (!s.short && s.name) s.short = s.name.replace(/^([A-Z])(?![A-Z])/, (c) => c.toLowerCase());
@@ -634,11 +635,20 @@ function moreLink(inj) {
   const d = inj.id.replace('disc_', '');
   return ` <a class="inj-more" href="spine-move.html#h=${d}:3.58:0.55&d=${d}" target="_blank" rel="noopener">See which nerve it presses on ›</a>`;
 }
+// AO/OTA fracture code beside a break: for clinicians only (the patient view never shows it)
+function otaTag(inj) {
+  if (PATIENT || !meshes[inj.id]) return '';
+  const g = meshes[inj.id].geometry; if (!g.boundingBox) g.computeBoundingBox();
+  const o = otaCode(LIMB, inj.id, inj.type, inj.anchor.p, g.boundingBox, inj.k);
+  if (!o) return '';
+  const tip = `${o.code.startsWith('AO') ? '' : 'AO/OTA '}${o.code}: ${o.name}.${o.ok ? '' : ' Numbering follows the compendium; a doctor still needs to check this code.'} Shown to clinicians only. ${OTA_CREDIT}`;
+  return ` <span class="ota${o.ok ? '' : ' unchecked'}" title="${esc(tip)}">${o.code.startsWith('AO') ? '' : 'AO/OTA '}${esc(o.code)}${o.ok ? '' : '?'}</span>`;
+}
 function renderInjuryList() {
   const list = injuries ? injuries.list : [];
   $('#inj-listwrap').hidden = list.length === 0;
   $('#inj-list').innerHTML = list.map((inj, i) => { const s = injurySentence(inj);
-    return `<li><span class="num">${i + 1}</span><span><b>${s.title}.</b> ${s.text}${moreLink(inj)}</span><button class="rm" data-rm="${i}" aria-label="Remove injury ${i + 1}">×</button></li>`; }).join('');
+    return `<li><span class="num">${i + 1}</span><span><b>${s.title}.</b>${otaTag(inj)} ${s.text}${moreLink(inj)}</span><button class="rm" data-rm="${i}" aria-label="Remove injury ${i + 1}">×</button></li>`; }).join('');
   $('#inj-list').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { recordInj(); injuries.remove(Number(b.dataset.rm)); state.lastQuick = null; $('#inj-move').hidden = true; renderInjuryList(); }));
   // tags
   const tags = $('#tags');
@@ -731,10 +741,10 @@ function applyCommon(c) {
   const types = injuryTypesFor(c.id), type = types.some((t) => t.type === c.type) ? c.type : types[0].type;
   const p = spotOn(c.id, c.at, c.from);
   const before = injuries.list.slice();
-  if (!injuries.add(c.id, type, injuries.anchorFor(c.id, p))) { toast('This structure already has the maximum of 6 injuries.'); return; }
+  if (!injuries.add(c.id, type, injuries.anchorFor(c.id, p), Math.random(), c.key)) { toast('This structure already has the maximum of 6 injuries.'); return; }
   const qi = injuries.list.length - 1;
   // a condition with more than one part (for example stenosis: a disc bulge plus bone spurs) adds the others too
-  for (const e of c.also || []) if (meshes[e.id] && injuries.targets[e.id] && (revealFor(e.id), true)) injuries.add(e.id, e.type, injuries.anchorFor(e.id, spotOn(e.id, e.at, e.from)));
+  for (const e of c.also || []) if (meshes[e.id] && injuries.targets[e.id] && (revealFor(e.id), true)) injuries.add(e.id, e.type, injuries.anchorFor(e.id, spotOn(e.id, e.at, e.from)), Math.random(), c.key);
   injUndo.push(before); injRedo.length = 0; updateInjHist();
   state.lastQuick = qi;
   renderInjuryList(); setStep(2);
