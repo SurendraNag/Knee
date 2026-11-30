@@ -17,18 +17,18 @@ export function makeMaterials(scene) {
   const mats = {
     ti: metal(0x8e959e, 0.36), // titanium plates, nails, screws, stems
     tiRough: metal(0x7d848d, 0.62), // porous-coated cup shell
-    cocr: metal(0xd9dde2, 0.12, { envMapIntensity: 1.5 }), // mirror-polished bearing surfaces
+    cocr: metal(0xdfe3e8, 0.08, { envMapIntensity: 2.2 }), // mirror-polished bearing surfaces
     steel: metal(0xb8bcc2, 0.25),
     poly: new THREE.MeshStandardMaterial({ color: 0xeeebe2, roughness: 0.6, metalness: 0, envMap: env, envMapIntensity: 0.5 }), // polyethylene
     peek: new THREE.MeshStandardMaterial({ color: 0xe9e1cc, roughness: 0.45 }), // bio-absorbable screw
-    hole: new THREE.MeshBasicMaterial({ color: 0x23272d }),
+    hole: new THREE.MeshStandardMaterial({ color: 0x4b5058, roughness: 0.5 }),
     cast: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, side: THREE.DoubleSide }),
     shell: new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.55, side: THREE.DoubleSide }),
     strap: new THREE.MeshStandardMaterial({ color: 0x1f2a44, roughness: 0.95, side: THREE.DoubleSide }),
     alu: metal(0xc4c9cf, 0.3),
     hinge: metal(0x50565e, 0.4),
     graft: new THREE.MeshStandardMaterial({ color: 0xf0e4cc, roughness: 0.6, map: fibreTexture() }),
-    tunnel: new THREE.MeshStandardMaterial({ color: 0x6b3a2c, roughness: 0.9, transparent: true, opacity: 0.45, depthWrite: false }),
+    tunnel: new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: 0.9, transparent: true, opacity: 0.4, depthWrite: false }),
     suture: new THREE.MeshStandardMaterial({ color: 0x2d4fb0, roughness: 0.6 }),
   };
   mats.tiDouble = mats.ti.clone(); mats.tiDouble.side = THREE.DoubleSide; mats.cocrDouble = mats.cocr.clone(); mats.cocrDouble.side = THREE.DoubleSide;
@@ -99,8 +99,9 @@ function fitSphere(pts) {
 function jointHead(mesh) {
   const g = mesh.geometry; if (g.userData.head) return g.userData.head;
   const F = boneFrame(mesh), P = g.attributes.position.array, cand = [];
+  const MEDIAL = LIMB === 'leg' || LIMB === 'shoulder' ? V(1, 0, 0) : null; // the ball of the hip and shoulder is on the inner side
   let best = 0;
-  for (let i = 0; i < P.length; i += 3) { const p = V(P[i], P[i + 1], P[i + 2]), t = F.tOf(p); if (t < F.hi - 0.16 * F.len) continue; const off = p.distanceTo(F.lineAt(t)); cand.push([p, off]); best = Math.max(best, off); }
+  for (let i = 0; i < P.length; i += 3) { const p = V(P[i], P[i + 1], P[i + 2]), t = F.tOf(p); if (t < F.hi - 0.16 * F.len) continue; const rel = p.clone().sub(F.lineAt(t)); if (MEDIAL && rel.dot(MEDIAL) < 0) continue; const off = rel.length(); cand.push([p, off]); best = Math.max(best, off); }
   const far = cand.filter(([, o]) => o > best * 0.72).map(([p]) => p); const c0 = far.reduce((a, p) => a.add(p), V()).divideScalar(far.length || 1);
   let s = { c: c0, r: 2 };
   for (let k = 0; k < 3; k++) { const pts = cand.map(([p]) => p).filter((p) => p.distanceTo(s.c) < (k ? s.r * 1.15 : 3.2)); if (pts.length > 30) s = fitSphere(pts); }
@@ -153,8 +154,8 @@ export class TreatmentBuilder {
       const a = Math.abs(dir.y) < 0.9 ? V(0, 1, 0).cross(dir).normalize() : V(1, 0, 0).cross(dir).normalize(), b = dir.clone().cross(a);
       const L = len * thread - r * 0.8, pitch = r * 1.1, turns = Math.max(1, L / pitch), pts = [];
       const start = tip.clone().addScaledVector(dir, -r * 0.8 - L);
-      for (let i = 0; i <= turns * 10; i++) { const th = (i / 10) * Math.PI * 2; pts.push(start.clone().addScaledVector(dir, (i / 10) * pitch).addScaledVector(a, Math.cos(th) * core).addScaledVector(b, Math.sin(th) * core)); }
-      this.put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length, r * 0.3, 4, false), mat);
+      for (let i = 0; i <= turns * 10; i++) { const th = (i / 10) * Math.PI * 2; pts.push(start.clone().addScaledVector(dir, (i / 10) * pitch).addScaledVector(a, Math.cos(th) * core * 1.05).addScaledVector(b, Math.sin(th) * core * 1.05)); }
+      this.put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length, r * 0.17, 4, false), mat);
     }
     if (kind === 'plate') this.put(cyl(head.clone().addScaledVector(dir, -r * 0.55), head.clone().addScaledVector(dir, r * 0.15), r * 1.55, r * 1.35), mat);
     else if (kind === 'washer') { this.put(disc(head.clone().addScaledVector(dir, -0.04), dir, r * 1.75, 0.08), mat); this.put(cyl(head.clone().addScaledVector(dir, -0.45 * r - 0.08), head.clone().addScaledVector(dir, -0.08), r * 1.2, r * 1.2), mat); }
@@ -183,7 +184,7 @@ export class TreatmentBuilder {
     const nearEnd = rel < 0.24 ? -1 : rel > 0.76 ? 1 : 0; // a break near a joint gets a plate with a wider head at that end
     const width = clamp(diam * 0.52, 0.7, 1.4), thick = clamp(width * 0.27, 0.18, 0.4), spacing = width * 1.15 + 0.25;
     const L = clamp(diam * 6, 5.5, 15) + (nearEnd ? 1.5 : 0);
-    const margin = id === 'fibula' ? 0.4 : 1.0;
+    const margin = id === 'fibula' ? 0.4 : id === 'radius' ? 1.5 : 1.0;
     let t0, t1; // along the axis; the head (if any) is at t1 side when nearEnd = 1, t0 side when -1
     if (nearEnd > 0) { t1 = F.hi - margin; t0 = t1 - L; } else if (nearEnd < 0) { t0 = F.lo + margin; t1 = t0 + L; } else { t0 = tf - L / 2; t1 = tf + L / 2; }
     t0 = Math.max(t0, F.lo + 0.3); t1 = Math.min(t1, F.hi - 0.3);
@@ -217,10 +218,10 @@ export class TreatmentBuilder {
     const sr = clamp(width * 0.2, 0.13, 0.25); const holes = [];
     const shaftStart = headT == null ? t0 : nearEnd > 0 ? t0 : t0 + headLen, shaftEnd = headT == null ? t1 : nearEnd > 0 ? t1 - headLen : t1;
     for (let t = shaftStart + spacing * 0.55; t < shaftEnd - spacing * 0.3; t += spacing) holes.push({ t, off: 0, kind: 'shaft' });
-    if (headT != null) { const nH = headW > 1.8 ? 4 : 3; const th = headT - nearEnd * 0.6; for (let j = 0; j < nH; j++) holes.push({ t: th - nearEnd * (j % 2) * 0.35, off: ((j + 0.5) / nH - 0.5) * headW * 0.78, kind: 'head' }); holes.push({ t: headT - nearEnd * 1.55, off: 0, kind: 'head2' }); }
+    if (headT != null) { const nH = headW > 1.8 ? 4 : 3; const th = headT - nearEnd * 0.8; for (let j = 0; j < nH; j++) holes.push({ t: th - nearEnd * (j % 2) * 0.35, off: ((j + 0.5) / nH - 0.5) * headW * 0.78, kind: 'head' }); holes.push({ t: headT - nearEnd * 1.55, off: 0, kind: 'head2' }); }
     for (const h of holes) {
       const top = plateTop(h.t, h.off), dir = sd.clone().negate();
-      if (h.kind === 'head') dir.addScaledVector(ax, nearEnd * 0.2).normalize(); // locking pegs aim toward the joint, under the joint surface
+      if (h.kind === 'head') dir.addScaledVector(ax, nearEnd * (id === 'fibula' ? -0.25 : 0.32)).normalize(); // pegs aim under the joint surface; in the outer ankle bone, away from the joint // locking pegs aim toward the joint, under the joint surface
       const empty = h.kind === 'shaft' && Math.abs(h.t - tf) < spacing * 0.6; // leave the hole over the break empty
       if (empty) { this.put(disc(top.clone().addScaledVector(sd, 0.005), sd, sr * 1.2, 0.01), this.mats.hole); continue; }
       const startIn = top.clone().addScaledVector(dir, thick + 0.05);
@@ -235,16 +236,16 @@ export class TreatmentBuilder {
   // ---- intramedullary nail with locking screws ----
   nail(id, p, F) {
     const mesh = this.mesh(id), ax = F.ax, diam = 2 * F.midR;
-    const r = clamp(diam * 0.2, 0.22, 0.58);
+    const r = clamp(diam * (id === 'femur' ? 0.22 : 0.27), 0.22, 0.6);
     const tm = (F.lo + F.hi) / 2, mid = F.lineAt(tm);
     const straightL = id === 'humerus' || id === 'radius' || id === 'ulna' || id === 'fibula';
     const upExit = farSide(mesh, mid, straightL ? ax : F.lineAt(tm + 1).sub(mid), F.len) ?? F.len / 2; // entry at the top end
     const tTop = tm + upExit - 0.05;
     const downExit = farSide(mesh, mid, straightL ? ax.clone().negate() : F.lineAt(tm - 1).sub(mid), F.len) ?? F.len / 2;
-    const stopShort = id === 'femur' ? 1.8 : id === 'humerus' ? 2.6 : 1.4;
+    const stopShort = id === 'femur' ? 1.8 : id === 'humerus' ? 4.5 : 1.4;
     const tBot = tm - downExit + stopShort;
     const pts = []; const N = 30;
-    let entry = null; if (id === 'humerus') { const H = jointHead(mesh); entry = surfaceFrom(mesh, H.c.clone().addScaledVector(H.m, -H.r * 0.35), ax, 12); }
+    let entry = null; if (id === 'humerus') { const H = jointHead(mesh); entry = surfaceFrom(mesh, H.c.clone().addScaledVector(H.m, -H.r * 0.35), ax, 12); if (entry) entry.addScaledVector(ax, -0.45); } // countersunk under the cartilage
     const ant = V(0, 0, 1);
     const straight = id === 'humerus' || id === 'radius' || id === 'ulna' || id === 'fibula';
     for (let i = 0; i <= N; i++) { const t = tBot + ((tTop - tBot) * i) / N; const q = straight ? mid.clone().addScaledVector(ax, t - tm) : F.lineAt(t);
@@ -277,7 +278,7 @@ export class TreatmentBuilder {
   screws(id, p, n, F) {
     const mesh = this.mesh(id);
     if ((id === 'femur' || id === 'humerus') && F.tOf(p) > F.hi - 0.25 * F.len) return this.neckScrews(id, F);
-    const diam = 2 * F.midR, ax = F.ax; const dir = n.clone().negate(); dir.addScaledVector(ax, -dir.dot(ax) * 0.8).normalize();
+    const diam = 2 * F.midR, ax = F.ax; const dir = n.clone().negate(); dir.addScaledVector(ax, -dir.dot(ax)).normalize(); // across the bone, parallel to the joint
     const sr = clamp(diam * 0.11, 0.12, 0.33);
     const w = ax.clone().cross(dir).normalize(); const count = diam > 1.6 ? 3 : 2;
     for (let j = 0; j < count; j++) {
@@ -290,7 +291,7 @@ export class TreatmentBuilder {
   // 3 parallel cannulated screws up the femoral neck (inverted triangle), or 2 into the humeral head
   neckScrews(id, F) {
     const mesh = this.mesh(id), H = jointHead(mesh), ax = F.ax;
-    const d = ax.clone().multiplyScalar(Math.cos(THREE.MathUtils.degToRad(id === 'femur' ? 50 : 45))).addScaledVector(H.m, Math.sin(THREE.MathUtils.degToRad(id === 'femur' ? 50 : 45))).normalize();
+    const d = ax.clone().multiplyScalar(Math.cos(THREE.MathUtils.degToRad(id === 'femur' ? 54 : 45))).addScaledVector(H.m, Math.sin(THREE.MathUtils.degToRad(id === 'femur' ? 54 : 45))).normalize();
     const inf = ax.clone().negate().addScaledVector(d, ax.dot(d)).normalize(), ap = d.clone().cross(inf).normalize();
     const R = H.r, sr = clamp(R * 0.16, 0.25, 0.37);
     const offs = [[0.42, 0], [-0.3, 0.36], [-0.3, -0.36]];
@@ -328,11 +329,10 @@ export class TreatmentBuilder {
     const flat = H.m.clone().addScaledVector(ax, -H.m.dot(ax)).normalize();
     const shoulder = cut.clone().addScaledVector(d, -0.4);
     this.stem(F, shoulder, 12.5, 1.05, 0.38, flat);
-    this.put(disc(cut.clone().addScaledVector(d, -0.05), d, 0.95, 0.18), this.mats.ti); // collar
     this.put(cyl(cut, H.c.clone().addScaledVector(d, -rB * 0.4), 0.5, 0.42), this.mats.ti); // neck and taper
     this.put(new THREE.SphereGeometry(rB, 40, 28).translate(...H.c.toArray()), this.mats.cocr); // ball
     // cup: porous metal shell + white plastic liner, inclined ~40 degrees, anteverted ~15 degrees
-    const lat = H.m.clone().negate(); const o = ax.clone().negate().multiplyScalar(Math.cos(THREE.MathUtils.degToRad(40))).addScaledVector(lat, Math.sin(THREE.MathUtils.degToRad(40))).addScaledVector(V(0, 0, 1), 0.27).normalize();
+    const lat = H.m.clone().negate(); const o = ax.clone().negate().multiplyScalar(Math.cos(THREE.MathUtils.degToRad(45))).addScaledVector(lat, Math.sin(THREE.MathUtils.degToRad(45))).addScaledVector(V(0, 0, 1), 0.27).normalize();
     const rC = clamp(H.r * 1.1, rB + 0.55, rB + 1.1), q = new THREE.Quaternion().setFromUnitVectors(V(0, -1, 0), o);
     const hemi = (r, mat, side) => { const g = new THREE.SphereGeometry(r, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2); g.applyQuaternion(q); g.translate(...H.c.toArray()); const m = this.put(g, mat); if (side) { m.material = mat.clone(); m.material.side = side; } return m; };
     hemi(rC, this.mats.tiRough, THREE.FrontSide);
@@ -344,13 +344,13 @@ export class TreatmentBuilder {
   shoulderReplacement(id, F) {
     const mesh = this.mesh(id), H = jointHead(mesh), ax = F.ax;
     const d = ax.clone().multiplyScalar(Math.cos(THREE.MathUtils.degToRad(45))).addScaledVector(H.m, Math.sin(THREE.MathUtils.degToRad(45))).normalize();
-    const h = clamp(H.r * 0.75, 1.3, 2.0); const cutD = H.r - h; const cut = H.c.clone().addScaledVector(d, cutD); // anatomic neck cut
+    const h = clamp(H.r * 0.75, 1.3, 2.0); const cutD = H.r - h; const cut = H.c.clone().addScaledVector(d, -cutD); // anatomic neck cut, on the outer side of the ball's centre
     const rHead = H.r * 0.98;
-    const cap = new THREE.SphereGeometry(rHead, 40, 20, 0, Math.PI * 2, 0, Math.acos(clamp(cutD / rHead, -0.9, 0.95)));
+    const cap = new THREE.SphereGeometry(rHead, 40, 20, 0, Math.PI * 2, 0, Math.acos(clamp(-cutD / rHead, -0.95, 0.9)));
     cap.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d)); cap.translate(...H.c.toArray());
     this.put(cap, this.mats.cocr);
     const baseR = Math.sqrt(Math.max(0.1, rHead * rHead - cutD * cutD)); this.put(disc(cut.clone().addScaledVector(d, 0.04), d, baseR, 0.08, 40), this.mats.cocr);
-    const flat = H.m.clone(); this.stem(F, cut.clone().addScaledVector(d, -0.3), 8, 0.75, 0.3, flat);
+    const flat = H.m.clone(); this.stem(F, cut.clone().addScaledVector(d, -0.9), 8, 0.6, 0.28, flat);
     // plastic glenoid component on the socket of the shoulder blade
     const sc = this.mesh('scapula');
     if (sc) { const r = sc.geometry.boundsTree.closestPointToPoint(H.c.clone()); const gp = r.point; const gn = H.c.clone().sub(gp).normalize();
@@ -387,7 +387,7 @@ export class TreatmentBuilder {
     for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i + 1] - yc) < 0.4) { const a = Math.atan2(P[i + 2] - cz, P[i] - cx); const b = Math.floor(((a + Math.PI) / (2 * Math.PI)) * NB) % NB; rad[b] = Math.max(rad[b], Math.hypot(P[i] - cx, P[i + 2] - cz)); }
     for (let k = 0; k < NB; k++) if (!rad[k]) { let a = k, b = k; while (!rad[(a + NB) % NB]) a--; while (!rad[b % NB]) b++; rad[k] = (rad[(a + NB) % NB] + rad[b % NB]) / 2; }
     const rs = rad.map((_, k) => (rad[(k + NB - 1) % NB] + 2 * rad[k] + rad[(k + 1) % NB]) / 4 * 0.95);
-    const fem = this.mesh('femur'); let yTop = yc + 1.3; if (fem) { if (!fem.geometry.boundingBox) fem.geometry.computeBoundingBox(); yTop = Math.max(yc + 1.0, fem.geometry.boundingBox.min.y - 0.4); }
+    const fem = this.mesh('femur'); let yTop = yc + 1.3; if (fem) { if (!fem.geometry.boundingBox) fem.geometry.computeBoundingBox(); yTop = Math.max(yc + 1.0, fem.geometry.boundingBox.min.y - 0.34); }
     const prism = (y0, y1, mat, dish = 0) => { const pos = [], idx = [];
       for (let k = 0; k < NB; k++) { const a = -Math.PI + ((k + 0.5) / NB) * 2 * Math.PI, x = cx + Math.cos(a) * rs[k], z = cz + Math.sin(a) * rs[k]; pos.push(x, y0, z, x, y1, z); }
       const c0 = pos.length / 3; pos.push(cx, y0, cz, cx, y1 - dish, cz);
@@ -412,12 +412,12 @@ export class TreatmentBuilder {
 
   // ---- skin-hugging parts (cast, brace) ----
   // skin triangles inside the limits, with edges clamped straight; outward-facing layer only
-  skinPart(test, push0, push1, colorAt) {
+  skinPart(test, push0, push1, colorAt, smooth = 0) {
     const skin = this.mesh('skin'); if (!skin) return null;
     const g = skin.geometry, P = g.attributes.position.array, N = g.attributes.normal.array, I = g.index.array;
     if (!g.userData.slices) { const sl = new Map(); for (let i = 0; i < P.length; i += 3) { const k = Math.round(P[i + 1]); const s = sl.get(k) || [0, 0, 0]; s[0] += P[i]; s[1] += P[i + 2]; s[2]++; sl.set(k, s); } g.userData.slices = sl; }
     const sl = g.userData.slices; const ctr = (y) => { const s = sl.get(Math.round(y)); return s ? [s[0] / s[2], s[1] / s[2]] : [0, 0]; };
-    const outward = (i) => { const [cx, cz] = ctr(P[i * 3 + 1]); return N[i * 3] * (P[i * 3] - cx) + N[i * 3 + 2] * (P[i * 3 + 2] - cz) > 0; };
+    const outward = (i) => { const [cx, cz] = ctr(P[i * 3 + 1]); const dx = P[i * 3] - cx, dz = P[i * 3 + 2] - cz, l = Math.hypot(dx, dz) || 1; return (N[i * 3] * dx + N[i * 3 + 2] * dz) / l > -0.35; };
     const outer = [], inner = [], tri = [], colors = [], map = new Map();
     const vert = (i, inside) => { const K = i * 2 + (inside ? 0 : 1); if (map.has(K)) return map.get(K);
       const q = test.clamp(V(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); const nv = V(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]);
@@ -429,6 +429,15 @@ export class TreatmentBuilder {
       if (!ins.some(Boolean)) continue; if (test.drop && test.drop(V((P[a * 3] + P[b * 3] + P[c * 3]) / 3, (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3, (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3))) continue;
       tri.push(vert(a, ins[0]), vert(b, ins[1]), vert(c, ins[2])); }
     if (!tri.length) return null;
+    if (smooth) { // a cast is smooth, not shaped like the skin under it: relax the surface, keeping its edges
+      const nb = Array.from({ length: outer.length / 3 }, () => new Set()), ec = new Map();
+      for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) { const a = tri[t + k], b = tri[t + ((k + 1) % 3)]; nb[a].add(b); nb[b].add(a); const K = a < b ? a + ',' + b : b + ',' + a; ec.set(K, (ec.get(K) || 0) + 1); }
+      const edge = new Set(); for (const [K, c] of ec) if (c === 1) K.split(',').forEach((v) => edge.add(+v));
+      for (const arr of [outer, inner]) for (let it = 0; it < smooth; it++) { const nxt = arr.slice();
+        nb.forEach((ns, i) => { if (edge.has(i) || !ns.size) return; let x = 0, y = 0, z = 0; for (const j of ns) { x += arr[j * 3]; y += arr[j * 3 + 1]; z += arr[j * 3 + 2]; } const m = ns.size;
+          nxt[i * 3] = arr[i * 3] * 0.4 + 0.6 * x / m; nxt[i * 3 + 1] = arr[i * 3 + 1] * 0.4 + 0.6 * y / m; nxt[i * 3 + 2] = arr[i * 3 + 2] * 0.4 + 0.6 * z / m; });
+        for (let i = 0; i < arr.length; i++) arr[i] = nxt[i]; }
+    }
     return slab(outer, inner, tri, colorAt ? colors : null);
   }
   cast(id, p) {
@@ -439,10 +448,10 @@ export class TreatmentBuilder {
     if (LIMB === 'leg') {
       const tb = bb('tibia'), mt = bb('metatarsal_1');
       add(V(0, LEG_FOOT.test(id) && tb ? tb.max.y - 5 : Math.min(p.y + 16, 34), 0), V(0, 1, 0));
-      if (mt) add(V(0, 0, mt.max.z - 1.3), V(0, 0.25, 1));
+      if (mt) add(V(0, mt.min.y, mt.max.z - 1.4), V(0, 0.2, 1)); // toes free from the knuckles of the toes
     } else if (LIMB === 'hand') {
       const mc = bb('metacarpal_2'), t0 = bb('metacarpal_1');
-      add(V(0, mc ? mc.max.y - 1.6 : p.y + 8, 0), V(0, 1, 0.15));
+      add(V(0, mc ? mc.max.y - 2.3 : p.y + 8, 0), V(0, 1, 0.12));
       if (t0) add(V(t0.min.x + 1.0, t0.min.y + 0.6, 0), V(1, 0.9, 0)); // around the thumb
     } else { add(V(0, p.y + 11, 0), V(0, 1, 0)); add(V(0, p.y - 13, 0), V(0, -1, 0)); }
     const dist = (q, [pt, nrm]) => q.clone().sub(pt).dot(nrm);
@@ -450,7 +459,7 @@ export class TreatmentBuilder {
       clamp: (q) => { q = q.clone(); for (let k = 0; k < 3; k++) for (const pl of planes) { const d = dist(q, pl); if (d > 0) q.addScaledVector(pl[1], -d); } return q; } };
     const col = new THREE.Color(0x3b6fb6), white = new THREE.Color(0xf1f0ea);
     const colorAt = (q) => { const e = Math.min(...planes.map((pl) => -dist(q, pl))); const c = e < 1.0 ? white : col; return [c.r, c.g, c.b]; };
-    const g = this.skinPart(test, 0.1, 0.62, colorAt); if (g) this.put(g, this.mats.cast);
+    const g = this.skinPart(test, 0.15, 0.75, colorAt, 12); if (g) this.put(g, this.mats.cast);
     return { reduce: true };
   }
   brace(id, p) {
@@ -496,7 +505,7 @@ export class TreatmentBuilder {
     if (fx) { this.put(cyl(gA, fTun, 0.05, 0.05, 6), this.mats.suture); const along = V(0, 1, 0).addScaledVector(dF, -dF.y).normalize();
       const btn = new THREE.BoxGeometry(1.2, 0.4, 0.15); btn.applyMatrix4(new THREE.Matrix4().makeBasis(along, dF.clone().cross(along), dF)); btn.translate(...fTun.clone().addScaledVector(dF, 0.08).toArray()); this.put(btn, this.mats.ti); }
     // tibial interference screw, buried flush in the tunnel opening
-    if (tx) this.screw(tTun.clone().addScaledVector(dT, -0.1), dT.clone().negate(), 2.2, 0.38, { kind: 'peg', mat: this.mats.peek });
+    if (tx) this.screw(tTun.clone().addScaledVector(dT, -0.15), dT.clone().negate(), 2.2, 0.38, { kind: 'none', mat: this.mats.peek });
     void dir;
   }
 }
