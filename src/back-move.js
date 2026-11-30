@@ -252,7 +252,14 @@ function build(data) {
     if (id.startsWith('leg_')) { addMesh(`R_${id.slice(4)}`, data[id], 'muscle', { leg: true, mus: MUS[id], bvh: false }); addMesh(`L_${id.slice(4)}`, mirror(data[id]), 'muscle', { leg: true, mus: MUS[id], bvh: false }); }
     else addMesh(id, data[id], 'muscle', { mus: MUS[id], bvh: false });
   }
-  for (const n of LEG_NERVES) { addMesh(`R_${n}`, data[`leg_${n}`], 'nerve', { leg: true, bvh: false }); addMesh(`L_${n}`, mirror(data[`leg_${n}`]), 'nerve', { leg: true, bvh: false }); }
+  for (const n of LEG_NERVES) {
+    for (const m of [addMesh(`R_${n}`, data[`leg_${n}`], 'nerve', { leg: true, bvh: false }), addMesh(`L_${n}`, mirror(data[`leg_${n}`]), 'nerve', { leg: true, bvh: false })]) {
+      // drawn thicker than the scan so the sciatic nerve and its branches stand out
+      const P = m.geometry.attributes.position.array, N = m.geometry.attributes.normal.array, t = n === 'sciatic_nerve' ? 0.3 : 0.18;
+      for (let i = 0; i < P.length; i++) P[i] += N[i] * t;
+      m.geometry.computeBoundingSphere(); m.material.emissive = new THREE.Color(0xff3010); m.material.emissiveIntensity = 0;
+    }
+  }
   for (const id of [...V, 'coccyx', 'right_hip_bone', 'left_hip_bone', ...SEGS.map((s) => s.disc).filter(Boolean)]) pickable.push(meshes[id]);
 
   const dc = (id) => DISC[id];
@@ -313,7 +320,7 @@ function build(data) {
       if (s1) starts.push(s1);
       for (const s of starts) {
         const mid = s.clone().lerp(top, 0.5).add(new THREE.Vector3(side * 0.6, -0.5, 1.2));
-        parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([s, mid, top.clone().add(new THREE.Vector3(0, 0.3, 0))], false, 'centripetal'), 24, 0.22, 10, false));
+        parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([s, mid, top.clone().add(new THREE.Vector3(0, 0.3, 0))], false, 'centripetal'), 24, 0.34, 10, false));
       }
     }
     addMesh('plexus', packTubes(parts), 'nerve');
@@ -366,6 +373,16 @@ function build(data) {
   }
 }
 const spurs = {};
+// the spot where the nerve is pressed or pinched: a pulsing red glow seen through bone, with a ring around it
+const hot = new THREE.Group(); hot.renderOrder = 20; hot.visible = false;
+{
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: 0xff2a10, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false }));
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.45, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false }));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.09, 8, 48), new THREE.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false }));
+  for (const m of [glow, core, ring]) { m.renderOrder = 20; hot.add(m); }
+  hot.userData = { glow, core, ring }; scene.add(hot);
+}
+let hotAt = null; // world point of the pressed spot
 function packTubes(parts) {
   let n = 0; for (const t of parts) n += t.attributes.position.count;
   const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 4).fill(1).map((v, i) => ((i & 3) === 3 ? 1 : 0.92)), idx = [];
@@ -620,6 +637,13 @@ function pressNerves() {
   if (pinchMax >= 1) { level = Math.max(level, 0.45 + 0.55 * ss(1, 1.4, pinchMax)); roots.push('L5'); }
   for (const c of Object.values(contact)) if (c.gapT <= 0.12) { level = Math.max(level, c.gapT < -0.15 ? 1 : 0.6); if (!roots.includes(c.tg.rootName)) roots.push(c.tg.rootName); }
   sci = { level, roots, pinch: pinchMax, pinchSide };
+  hotAt = null;
+  for (const [disc, ct] of Object.entries(contact)) if (ct.gapT <= 0.12) {
+    // where the bulge meets the root: the tip of the bulge, moved a little toward the nerve
+    const b = blobs(disc), sg = segOf(disc), MM = midM(sg.k), last = b.list[b.list.length - 1];
+    hotAt = last.c.clone().addScaledVector(b.u, last.r * 0.9).applyMatrix4(MM);
+  }
+  if (!hotAt && pinchMax >= 1) { const r = rootComps.find((x) => x.seg === 0 && x.side === pinchSide); if (r) hotAt = r.inner.clone().lerp(r.outer, 0.18).applyMatrix4(midM(0)); }
 }
 function redden(C, B, i, t) { C[i * 4] = B[i * 4] * (1 + 0.15 * t); C[i * 4 + 1] = B[i * 4 + 1] * (1 - 0.62 * t); C[i * 4 + 2] = B[i * 4 + 2] * (1 - 0.75 * t); }
 
@@ -690,6 +714,14 @@ function paintMuscles(c) {
 // the nerve down the leg on the side that hurts: the sciatic nerve and the branch the root mostly feeds glow, with a
 // pulse running down toward where it is felt
 function paintLegNerves(now) {
+  hot.visible = !!hotAt && state.nerves;
+  if (hot.visible) {
+    const t = now / 1000, p = 0.5 + 0.5 * Math.sin(t * 5), { glow, core, ring } = hot.userData;
+    hot.position.copy(hotAt); hot.quaternion.copy(camera.quaternion); hot.scale.setScalar(Math.max(1, camera.position.distanceTo(hotAt) / 55)); // stays visible when zoomed out
+    glow.scale.setScalar(0.9 + 0.5 * p); glow.material.opacity = 0.35 + 0.3 * p;
+    ring.scale.setScalar(0.8 + 0.6 * ((t * 0.9) % 1)); ring.material.opacity = 0.9 * (1 - ((t * 0.9) % 1));
+    core.scale.setScalar(0.9 + 0.2 * p);
+  }
   const side = sci.roots.length ? (sci.pinch >= 1 && !Object.values(contact).some((c) => c.gapT <= 0.12) ? sci.pinchSide : SIDE) : SIDE;
   const P = side < 0 ? 'R_' : 'L_', Q = side < 0 ? 'L_' : 'R_';
   const on = { sciatic_nerve: sci.level, plexus: sci.level, common_fibular_nerve: sci.roots.includes('L5') ? sci.level : 0, tibial_nerve: sci.roots.includes('S1') ? sci.level : 0 };
@@ -701,9 +733,10 @@ function paintLegNerves(now) {
       const o = skinned.find((x) => x.mesh === m), B = o ? o.baseCol : (m.userData.baseCol ||= Float32Array.from(m.geometry.attributes.color.array)), C = m.geometry.attributes.color.array, Pp = m.geometry.attributes.position.array;
       for (let i = 0; i < C.length / 4; i++) {
         const y = Pp[i * 3 + 1], pulse = 0.5 + 0.5 * Math.sin(y * 0.18 + ph * 6);
-        redden(C, B, i, lv ? lv * (0.55 + 0.45 * pulse) : 0);
+        if (lv) { const k = lv * (0.7 + 0.3 * pulse), o0 = (B[i * 4] + B[i * 4 + 1] + B[i * 4 + 2]) / 3; C[i * 4] = mix(B[i * 4], 0.9 + 0.1 * o0, k); C[i * 4 + 1] = mix(B[i * 4 + 1], 0.12 * o0, k); C[i * 4 + 2] = mix(B[i * 4 + 2], 0.06 * o0, k); } else redden(C, B, i, 0);
       }
       m.userData.lit = !!lv; m.geometry.attributes.color.needsUpdate = true;
+      m.material.emissiveIntensity = lv ? lv * (0.55 + 0.3 * Math.sin(ph * 6)) : 0;
     }
   }
   // the bundle from the roots to the sciatic nerve
@@ -950,14 +983,14 @@ function placeLabels() {
   const c = config();
   // what is happening first (they win when labels would overlap)
   if (sci.level > 0) {
+    const pressed = Object.values(contact).find((x) => x.gapT <= 0.12);
+    if (hotAt) put(hotAt.clone().add(new THREE.Vector3(0, 2.6, 0)), pressed ? `${pressed.tg.rootName} nerve pressed here` : 'L5 nerve pinched here', 'nerve big');
     const side = sci.pinch >= 1 && !Object.values(contact).some((x) => x.gapT <= 0.12) ? sci.pinchSide : SIDE, pre = side < 0 ? 'R_' : 'L_';
     if (state.legs && state.nerves) {
       if (sci.roots.includes('L5')) put(anchor(`${pre}common_fibular_nerve`, new THREE.Vector3(side * 9.5, -75, 5)), 'Felt here (L5)', 'nerve');
       if (sci.roots.includes('S1')) put(anchor(`${pre}tibial_nerve`, new THREE.Vector3(side * 7, -72, 1)), 'Felt here (S1)', 'nerve');
       put(anchor(`${pre}sciatic_nerve`, new THREE.Vector3(side * 8.3, -28, 0.4)), 'Sciatic nerve', 'nerve');
     }
-    for (const [disc, ct] of Object.entries(contact)) if (ct.gapT <= 0.12) { const b = blobs(disc), sg = segOf(disc), tip = b.list[b.list.length - 1].c.clone().applyMatrix4(midM(sg.k)); put(tip.addScaledVector(b.u.clone().transformDirection(midM(sg.k)), 1.2).add(new THREE.Vector3(side * 2.5, 0, -1.5)), `${ct.tg.rootName} root pressed`, 'nerve'); }
-    if (sci.pinch >= 1) { const r = rootComps.find((x) => x.seg === 0 && x.side === sci.pinchSide); if (r) put(r.inner.clone().lerp(r.outer, 0.5).applyMatrix4(M[0]).add(new THREE.Vector3(sci.pinchSide * 3, 0.5, -1)), 'L5 root pinched', 'nerve'); }
   }
   let worst = 0, wk = 1; for (const k of LOWK) { const s = discStrain(segAngles, k, c) + wear.disc[k]; if (s > worst) { worst = s; wk = k; } }
   if (worst > 0.5) { const d = DISC[SEGS[wk].disc]; put(d.c.clone().addScaledVector(d.f, -d.rAt(Math.PI) - 1.2).applyMatrix4(midM(wk)).add(new THREE.Vector3(-3.5, 0, 0)), `${LOWNAME(wk)} disc`, 'hot'); }

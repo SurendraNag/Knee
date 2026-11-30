@@ -233,7 +233,9 @@ flexors (psoas, iliacus) and the low back muscles. Opened from the home page and
   right traversing root: L5 from L4-L5, S1 from L5-S1. Bending forward pushes it further. Worn L5-S1 facet joints grow
   modelled bone spurs that narrow the L5 opening; leaning back and to that side pinches the L5 root. A pressed or pinched
   root turns red, and the modelled bundle to the sciatic nerve, the sciatic nerve and the branch it feeds (common fibular
-  for L5, tibial for S1) glow down the leg with a moving pulse, with "Felt here" labels and the usual pain area in the text.
+  for L5, tibial for S1) glow down the leg with a moving pulse, with "Felt here" labels and the usual pain area in the text. The exact spot where the
+  root is pressed or pinched is marked with a pulsing red glow and ring that shows through bone ("L5 nerve pressed here"),
+  and the leg nerves are drawn a little thicker than the scan (sciatic +3 mm, branches +2 mm) so they stand out.
 - Views: Side, Behind angled, Back; Low back (follows the low back while it moves, hip bones see-through), Hips and thighs,
   Whole leg. Show: chosen muscles, all muscles, spinal cord and nerves, legs, see through bone, labels, Copy link (`#b=`
   bend, `l=` lean, `c=` causes joined by dots, `st=hips`, `nf=`/`nb=` forward bends and leans so far, replayed on open),
