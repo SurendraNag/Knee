@@ -165,6 +165,43 @@ the discs can be moved. Open it from the home page, the spine page's **⋯** men
   The tailbone is split off the scanned sacrum at its narrowest point (BodyParts3D's "Sacrum" includes the coccyx). The soft centre of
   each disc and the traversing roots of the low back are made in the page.
 
+## Kneecap Movement (`knee-move.html`, v0.28.0-preview)
+
+Shows how a weak thigh muscle can lead to chondromalacia patella. Opened from the leg page's **⋯** menu, from the home
+page, and from the "See how a weak thigh muscle makes the kneecap rub" link under a chondromalacia injury.
+
+- **Bend** the right knee from straight to 120 degrees, or **Play** a squat or stair step. The thigh bone stays still; the
+  shin bone turns about the centre of the back of the thigh bone's knuckles; the kneecap turns by about two thirds of the
+  knee's bend and is pushed onto the cartilage of its groove, so it slides down the groove. Tendons, the collateral
+  ligaments and the lower ends of the thigh muscles stretch between the bones.
+- **Weak muscle: None / Inner (VMO) / Outer, and Weak / Very weak.** The weak muscle is paler and thinner and its pull
+  arrow (green for the VMO, blue for the outer muscles) gets shorter, so the overall pull (yellow) leans the other way.
+  - Weak inner (VMO): the kneecap drifts up to 0.55 cm toward the outside and tilts up to 11 degrees, most near straight,
+    about half as much once the groove holds it (25 to 75 degrees), and presses on the outer edge of the groove.
+  - Weak outer (vastus lateralis): the kneecap drifts and tilts toward the inside, by 0.7 of those amounts, and presses on
+    the inner side. The text says this is much less common and is seen mostly after a lateral release.
+- **Rubbing, seen through the kneecap**: the pressing patch glows red through the front of the kneecap in the main view
+  (Show tab toggle), so you can watch it move and shift to one side while bending.
+- **Pressure**: red on the cartilage behind the kneecap (and where it meets the groove) shows where it presses at this
+  bend; the **Back of the kneecap** view shows the same surface from behind. A bar gives the share on the outer and inner
+  sides, and the text says how much smaller the area is than with balanced muscles at the same bend.
+- **Wear builds up**: while playing, and with **Skip ahead 250 bends**, each bend adds wear wherever the pressure is above
+  the balanced-muscle level, shown yellow to brown ("worn so far"). A count of bends and a stage is shown: healthy, like
+  grade I (softening), like grade II (small cracks), like grade III (deeper cracks). Balanced muscles never wear; a weak
+  muscle reaches grade I by about 250 bends and a very weak one grade III by about 500. **Start again** clears it, and
+  changing the weak muscle starts again.
+- Views: Front, Outer side, Inner side and **Kneecap in its groove** (looking down the groove from above, with the shin,
+  thigh muscles and the thigh bone above the kneecap hidden). Show tab: thigh muscles, pull arrows, see-through kneecap,
+  labels, Copy link (`#a=` bend, `w=` weakness, minus for the outer muscle: -1 / -0.6 / 0 / 0.6 / 1, `v=` view, `play=1`), Save image. Ask AI knows the bend and setting.
+- **For doctor review** (illustrative, not measured): the kneecap turning by 0.68 of the knee's bend and the single
+  turning point for the shin; how far a weak VMO lets the kneecap drift and tilt and how that changes with bending; the
+  pressure pattern, which is drawn from the textbook description rather than read from the models (no contact when
+  straight, a band across both facets that moves from the lower to the upper part of the kneecap between about 20 and 90
+  degrees, the outer facet taking a little more; a weak VMO moves it onto the outer facet and makes it smaller, and the
+  same load on a smaller area is shown as higher pressure); how a weak outer muscle moves the kneecap inward and how rare that is; the wear model and its speed (only pressure above the balanced level wears, 700 bends of a weak VMO = fully worn, the stage thresholds), which is a teaching device and not a prediction of how fast real cartilage wears; the patient wording, which also says strengthening the thigh
+  and hip muscles is often part of treatment. Other causes (weak hip muscles letting the knee turn in, a tight outer
+  thigh, kneecap shape, flat feet) are not shown yet. Right knee only.
+
 ## Skull and Face Explainer (`head.html`)
 
 Pick **Skull and face** from the body-part menu (or open `/head.html`). It shows the skull, face and jaw with the top of the neck.
@@ -328,6 +365,10 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
   hamstring strain, calf strain, bruised thigh (dead leg), compartment syndrome of the shin, crushed lower leg (crushed
   muscle, shin bone in several pieces, broken fibula), open fracture of the shin, DVT, fibular nerve injury (foot drop),
   low back muscle strain and crushed fingertip. All soft tissue injuries and their wording are for doctor review.
+- v0.28.0-preview: Kneecap Movement (`knee-move.html`): bend the knee, pick which thigh muscle is weak (inner VMO or
+  outer) and how weak, and see the kneecap drift the other way, the rubbing patch glow red through the kneecap, and wear
+  build up bend by bend (skip ahead 250 bends) from healthy to like grade III, the way chondromalacia patella can develop. Linked from chondromalacia injuries, the leg page's ⋯ menu and the home page. See *Kneecap Movement* above,
+  including what is for doctor review.
 - v0.27.0-preview: chondromalacia patella. Kneecap injuries now include chondromalacia grade I to IV (softened; small
   cracks; deep cracks and fraying; worn through to bone) on the cartilage behind the kneecap, on both legs. Quick pick
   "Chondromalacia patella" (grade II, seen from behind with the thigh bone and the middle of the joint hidden), and search

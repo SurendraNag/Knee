@@ -11,7 +11,8 @@
     "build:hand": "node scripts/build-hand.mjs",
     "build:shoulder": "node scripts/build-shoulder.mjs",
     "build:spine": "node scripts/build-spine.mjs",
-    "build:head": "node scripts/build-head.mjs"
+    "build:head": "node scripts/build-head.mjs",
+    "build:knee-move": "node scripts/build-knee-move.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {

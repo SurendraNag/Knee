@@ -628,6 +628,8 @@ function injurySentence(inj) {
 // A herniated disc on the spine page links to Spine Movement with that disc pushed back toward its nerve root
 // (paracentral, a protrusion), so the patient can see which nerve it presses on.
 function moreLink(inj) {
+  // chondromalacia patella links to Kneecap Movement, with a weak inner thigh muscle (VMO), to show how the kneecap rubs
+  if (LIMB === 'leg' && inj.id === 'patella' && inj.type >= 71 && inj.type <= 74) return ` <a class="inj-more" href="knee-move.html#a=45&w=0.6&play=1" target="_blank" rel="noopener">See how a weak thigh muscle makes the kneecap rub ›</a>`;
   if (LIMB !== 'spine' || injuryKind(inj.id) !== 'spinaldisc' || inj.type !== 13 || !/^disc_/.test(inj.id)) return '';
   const d = inj.id.replace('disc_', '');
   return ` <a class="inj-more" href="spine-move.html#h=${d}:3.58:0.55&d=${d}" target="_blank" rel="noopener">See which nerve it presses on ›</a>`;
