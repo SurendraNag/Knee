@@ -759,11 +759,11 @@ function causeText() {
   $('#cause-txt').innerHTML = t.join(' ');
 }
 function stageDisc(w) { return w < 0.12 ? null : w < 0.3 ? 'strained at the back' : w < 0.45 ? 'small tears in the back of the outer ring' : w < 0.75 ? 'tears in the outer ring; the disc starts to bulge backward' : 'the disc bulges backward toward the nerve root'; }
-function stageFacet(w) { return w < 0.12 ? null : w < 0.4 ? 'cartilage starting to wear' : w < 0.6 ? 'worn cartilage (early arthritis)' : 'arthritis with bone spurs that narrow the nerve opening'; }
+function stageFacet(w, k) { return w < 0.12 ? null : w < 0.4 ? 'cartilage starting to wear' : w < 0.6 ? 'worn cartilage (early arthritis)' : k === 0 ? 'arthritis with bone spurs that narrow the L5 nerve opening' : 'arthritis with bone spurs'; }
 function wearText() {
   const out = [];
   LOWK.forEach((k) => { const s = stageDisc(wear.disc[k]); if (s) out.push(`<b>${LOWNAME(k)} disc:</b> ${s}.`); });
-  LOWK.forEach((k) => { const w = Math.max(...wear.facet[k]), s = stageFacet(w); if (s) out.push(`<b>${LOWNAME(k)} facet joints:</b> ${s}.`); });
+  LOWK.forEach((k) => { const w = Math.max(...wear.facet[k]), s = stageFacet(w, k); if (s) out.push(`<b>${LOWNAME(k)} facet joints:</b> ${s}.`); });
   const n = wear.nf + wear.nb;
   if (!out.length) out.push(n ? 'No wear: these bends stay within a healthy back\'s range.' : 'Play a movement, or skip ahead, to see what many bends do over time.');
   return out.join(' ');
