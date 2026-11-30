@@ -202,6 +202,54 @@ page, and from the "See how a weak thigh muscle makes the kneecap rub" link unde
   and hip muscles is often part of treatment. Other causes (weak hip muscles letting the knee turn in, a tight outer
   thigh, kneecap shape, flat feet) are not shown yet. Right knee only.
 
+## Back Pain and Sciatica (`back-move.html`, v0.31.0-preview)
+
+Cause and effect for low back pain and sciatica, built on Spine Movement: the same spine (rigid vertebrae, blended discs,
+cord and roots) now stands on a pelvis that tips at the hips, with both legs, the hamstrings, the buttock muscles, the hip
+flexors (psoas, iliacus) and the low back muscles. Opened from the home page and from Spine Movement's Show tab.
+
+- **Cause**: pick **Weak** core muscles and/or buttock muscles, **Tight** hamstrings and/or hip flexors, **Bending** with a
+  rounded back or from the hips, **Lifting a heavy box**, and **Start with** a disc bulge or a narrow nerve opening. The
+  chosen muscles show on the model, orange when weak and deep red when tight (tight hamstrings glow brighter as they are
+  stretched); each choice has a one-line explanation, and the view moves to where it acts.
+- **Bend** from leaning back to touching the toes, **Lean** right or left, or **Play** a forward bend or a lean back.
+  - Bending forward: the pelvis tips at the hips (60 degrees with a rounded back, 85 from the hips), at most 32 degrees with
+    tight hamstrings; the low back makes up 60% of what the hips cannot do. A weak core lets L4-L5 and L5-S1 take 1.4 times
+    their share and L1 to L4 0.8. The back half of each low back disc turns red with strain (1 = the end of that level's
+    normal forward range), and its soft centre is squeezed backward (seen through the disc). A heavy box multiplies the
+    strain by 1.8. A bar compares the most strained disc with the same bend and healthy muscles.
+  - Leaning back (and standing with tight hip flexors or weak buttock muscles, which tip the pelvis forward 6 degrees each
+    and arch the low back by the same amount): the facet joints at the back of each level press together (red). The
+    touching surfaces are found on the models (where the back of each low back vertebra comes within 5 mm of the next; 8 mm
+    at L5-S1). Leaning to one side presses that side more.
+- **Wear builds up** with every bend or lean past a healthy back's range (wear per bend = 0.0015 x ((strain - 1) / 0.2)^1.5, counted up to strain 1.6),
+  shown yellow to brown with small dark tears on the back of the disc ring, and yellow on the facet joints. **Skip ahead
+  250 bends** adds 250 of the last movement; **Start again** clears it. Stages: disc strained, small tears in the outer ring,
+  starting to bulge, bulging toward the nerve root; facet cartilage starting to wear, early arthritis, arthritis with bone
+  spurs. Healthy muscles bending with a rounded back do not wear; a weak core reaches small tears in about 250 bends;
+  lifting a heavy box with a rounded back bulges a disc in about 100 to 120 bends; tight hip flexors with weak buttock
+  muscles start growing bone spurs after about 80 leans back.
+- **From wear to sciatica**: a worn disc bulges back and to the right (paracentral, as on Spine Movement) and presses the
+  right traversing root: L5 from L4-L5, S1 from L5-S1. Bending forward pushes it further. Worn L5-S1 facet joints grow
+  modelled bone spurs that narrow the L5 opening; leaning back and to that side pinches the L5 root. A pressed or pinched
+  root turns red, and the modelled bundle to the sciatic nerve, the sciatic nerve and the branch it feeds (common fibular
+  for L5, tibial for S1) glow down the leg with a moving pulse, with "Felt here" labels and the usual pain area in the text. The exact spot where the
+  root is pressed or pinched is marked with a pulsing red glow and ring that shows through bone ("L5 nerve pressed here"),
+  and the leg nerves are drawn a little thicker than the scan (sciatic +3 mm, branches +2 mm) so they stand out.
+- Views: Side, Behind angled, Back; Low back (follows the low back while it moves, hip bones see-through), Hips and thighs,
+  Whole leg. Show: chosen muscles, all muscles, spinal cord and nerves, legs, see through bone, labels, Copy link (`#b=`
+  bend, `l=` lean, `c=` causes joined by dots, `st=hips`, `nf=`/`nb=` forward bends and leans so far, replayed on open),
+  Save image. Ask AI knows the causes, pose and wear.
+- **For doctor review** (illustrative, not measured): all the numbers above (hip and low back shares of a toe touch, the
+  hamstring limit, how much a weak core shifts the bend to L4-S1, the pelvic tilt from tight hip flexors or weak buttock
+  muscles, the load factor, the strain and facet pressure measures, the wear formula and how fast it goes); that the bulge
+  goes back and to the right and which root it meets; the bone spur size and place and the pinch model (narrowing 0.6, plus
+  leaning back and to the side, minus bending forward); the pain areas named for L5 and S1; and the patient wording,
+  including "strengthening the core and buttock muscles, stretching tight muscles and bending from the hips is often part
+  of treatment". Not shown yet: the transversus abdominis and the belly wall, piriformis syndrome, spondylolisthesis,
+  central stenosis. The left leg is the right leg mirrored. Data: `public/back-move/` (`node scripts/build-back-move.mjs`,
+  6 MB), spine parts from `public/spine/` and leg parts from `public/anatomy/`, lined up by the hip bone they share.
+
 ## Skull and Face Explainer (`head.html`)
 
 Pick **Skull and face** from the body-part menu (or open `/head.html`). It shows the skull, face and jaw with the top of the neck.
@@ -370,6 +418,11 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
   hamstring strain, calf strain, bruised thigh (dead leg), compartment syndrome of the shin, crushed lower leg (crushed
   muscle, shin bone in several pieces, broken fibula), open fracture of the shin, DVT, fibular nerve injury (foot drop),
   low back muscle strain and crushed fingertip. All soft tissue injuries and their wording are for doctor review.
+- v0.31.0-preview: Back Pain and Sciatica (`back-move.html`): pick weak core or buttock muscles, tight hamstrings or hip
+  flexors, a rounded back or bending from the hips, a heavy box, a disc bulge or a narrow nerve opening; bend or lean and
+  see the back of the discs stretched and the facet joints pressed, wear build up over many bends into disc tears and a
+  bulge or facet arthritis with bone spurs, and the nerve root pressed or pinched with the sciatic nerve lighting up down
+  the leg. See *Back Pain and Sciatica* above, including what is for doctor review.
 - v0.30.0-preview: AO/OTA fracture codes, more fractures and dislocations (all for doctor review).
   - Every break (stress fracture, hairline crack, displaced, several pieces) shows its AO/OTA code beside it in the
     injury list, for clinicians only: never in the patient view or patient links. The code comes from the bone and where
