@@ -624,7 +624,11 @@ function injurySentence(inj) {
   const info = STRUCTURES[inj.id]; const t = typeInfo(injuryKind(inj.id), inj.type);
   // muscles, vessels and skin have no short name: use the full name, lower case unless it starts with an abbreviation
   const short = info.short || info.name.replace(/^([A-Z])(?![A-Z])/, (c) => c.toLowerCase());
-  return { title: `${short.replace(/^./, (c) => c.toUpperCase())}: ${t.label.replace(/^(?!Grade)./, (c) => c.toLowerCase())}`, text: t.say(short, info) };
+  // a quick pick can carry its own wording for its main structure (a typical fracture pattern, for example)
+  const pick = inj.k && COMMON.find((c) => c.key === inj.k && c.id === inj.id && c.type === inj.type && c.say);
+  let text = pick ? pick.say : t.say(short, info);
+  if (/[^su]s$/.test(short)) text = text.replace(new RegExp(`(The ${short}) is `), '$1 are ').replace(/\bits (fibres|soft)/, 'their $1');
+  return { title: pick ? pick.label : `${short.replace(/^./, (c) => c.toUpperCase())}: ${t.label.replace(/^(?!Grade)./, (c) => c.toLowerCase())}`, text };
 }
 // A herniated disc on the spine page links to Spine Movement with that disc pushed back toward its nerve root
 // (paracentral, a protrusion), so the patient can see which nerve it presses on.
