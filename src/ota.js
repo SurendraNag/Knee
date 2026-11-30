@@ -63,6 +63,17 @@ export const COMMON_CODES = {
   'shin-fracture': { code: '42A', name: 'tibial shaft, simple', ok: true },
   'open-fracture-shin': { code: '42A', name: 'tibial shaft, simple; open (grade with OTA-OFC)', ok: true },
   'ankle-fracture': { code: '44B', name: 'malleolar, lateral malleolus at the syndesmosis' },
+  'tibial-plateau-fracture': { code: '41B', name: 'proximal tibia, partial articular (plateau)', ok: true },
+  'distal-femur-fracture': { code: '33A', name: 'distal femur, extra-articular', ok: true },
+  'pilon-fracture': { code: '43C', name: 'distal tibia, complete articular (pilon)', ok: true },
+  'calcaneus-fracture': { code: '82', name: 'calcaneus', ok: true },
+  'talus-fracture': { code: '81', name: 'talus', ok: true },
+  'lisfranc-fracture': { code: '87.2.1', name: '2nd metatarsal base (tarsometatarsal joint)' },
+  'acetabulum-fracture': { code: '62', name: 'acetabulum', ok: true },
+  'humerus-shaft-fracture': { code: '12A', name: 'humeral shaft, simple', ok: true },
+  'radial-head-fracture': { code: '2R1B', name: 'proximal radius, partial articular (radial head)' },
+  'olecranon-fracture': { code: '2U1B1', name: 'proximal ulna, olecranon, partial articular', ok: true },
+  'scapula-fracture': { code: '14', name: 'scapula', ok: true },
   'metatarsal-stress-fracture': { code: '87.2.2', name: '2nd metatarsal shaft' },
   'collarbone-fracture': { code: '15.2', name: 'clavicle shaft' },
   'humerus-neck-fracture': { code: '11A2', name: 'proximal humerus, surgical neck', ok: true },
@@ -85,7 +96,7 @@ export function otaCode(limb, id, type, p, box, commonKey) {
   const auto = autoCode(limb, id, type, p, box);
   const c = commonKey && COMMON_CODES[commonKey];
   // a shaft break's own code already says simple or several pieces, which follows the doctor's choice of type
-  if (c && auto && c.code.startsWith(auto.code.replace(/[A-C]$/, '')) && !(/[AC]$/.test(auto.code) && auto.code !== c.code)) return { ...c };
+  if (c && auto && auto.code.split('/').some((a) => c.code.startsWith(a.replace(/[A-C]$/, ''))) && !(/[AC]$/.test(auto.code) && auto.code !== c.code)) return { ...c };
   return auto;
 }
 
