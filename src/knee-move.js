@@ -35,9 +35,11 @@ $('#version').textContent = `v${APP_VERSION}`;
 const PATELLA_SHARE = 0.68;      // the kneecap turns by about two thirds of the knee's bend
 const SHIFT_MAX = 0.55;          // cm the kneecap drifts toward the outside with a very weak VMO, near straight
 const TILT_MAX = 11 * D;         // and how far it tilts (outer edge down onto the outer side of the groove)
-const ENGAGE = [25, 75];         // degrees of bend over which the groove takes hold and halves the drift
+const ENGAGE = [25, 75];
+const INWARD = 0.7;              // a weak outer muscle lets the kneecap drift inward less far: the groove's outer wall is higher         // degrees of bend over which the groove takes hold and halves the drift
 const GAP = 0.03;                // cm left between the two cartilages at the closest point
-const PRESS = 0.16;              // cm: cartilage this close to the groove counts as pressing
+const PRESS = 0.16;
+const WEAR_BENDS = 700;           // with a weak (not very weak) VMO, this many bends wear the hardest-pressed spot fully (illustrative)              // cm: cartilage this close to the groove counts as pressing
 // a fade at the cut ends of the thigh and the shin
 const fade = (y) => (1 - ss(18, 24, y)) * (1 - ss(14, 19, -y));
 
@@ -68,7 +70,7 @@ controls.screenSpacePanning = true; controls.zoomToCursor = true;
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
 // ---------- state ----------
-const state = { bend: 30, w: 0, play: false, playT0: 0, muscles: true, arrows: true, glass: false, labels: true, view: 'front', tab: 'move' };
+const state = { bend: 30, w: 0, level: 0.6, rub: true, play: false, playT0: 0, muscles: true, arrows: true, glass: false, labels: true, view: 'front', tab: 'move' };
 const meshes = {}, rest = {};
 
 // ---------- load (same format as the other pages, see loadAnatomy in src/main.js) ----------
@@ -154,7 +156,15 @@ function build(data) {
   const F = rest.femur.pos;
   for (let y = -1; y <= 26; y += 1) { let sx = 0, sz = 0, m = 0; for (let i = 0; i < F.length; i += 3) if (Math.abs(F[i + 1] - y) < 0.5) { sx += F[i]; sz += F[i + 2]; m++; } femAxis.push(m ? [sx / m, sz / m] : femAxis[femAxis.length - 1] || [0, 0]); }
   buildArrows();
+  // the rubbing, seen through the kneecap (main view only): the cartilage again, drawn on top with added light
+  const cg = meshes.patellar_cartilage.geometry, gg = new THREE.BufferGeometry();
+  gg.setAttribute('position', cg.attributes.position); gg.setIndex(cg.index); gg.setAttribute('color', glowCol = new THREE.BufferAttribute(new Float32Array(cg.attributes.position.count * 4), 4));
+  // ordinary blending with a per-point opacity: added light washed out over the pale bone
+  glow = new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+  glow.matrixAutoUpdate = false; glow.renderOrder = 10; scene.add(glow);
+  resetWear();
 }
+let glow = null, glowCol = null;
 function fitCondyles(P) {
   // farthest point in each direction (behind and below) from a rough centre, then a least-squares circle in (z, y)
   const c0 = [-0.6, 1.4], bins = new Map();
@@ -179,9 +189,8 @@ const Mshin = new THREE.Matrix4(), Mcap = new THREE.Matrix4();
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Vector3();
 const X = new THREE.Vector3(1, 0, 0);
 const aboutK = (ang, out = new THREE.Matrix4()) => out.makeTranslation(K.x, K.y, K.z).multiply(_m.makeRotationAxis(X, ang)).multiply(new THREE.Matrix4().makeTranslation(-K.x, -K.y, -K.z));
-function drift(bend, w) { const e = 1 - 0.5 * ss(ENGAGE[0], ENGAGE[1], bend); return { s: SHIFT_MAX * w * e, t: TILT_MAX * w * e }; }
-// the kneecap's pose for a bend, a VMO weakness and a push d (cm) along the line from the turning point
-// the kneecap's pose for a bend, a VMO weakness and a push d (cm) along the line from the turning point; seat = how the
+function drift(bend, w) { const e = 1 - 0.5 * ss(ENGAGE[0], ENGAGE[1], bend), k = w < 0 ? INWARD : 1; return { s: SHIFT_MAX * w * e * k, t: TILT_MAX * w * e * k }; }
+// the kneecap's pose for a bend, a muscle weakness w (+ inner VMO weak: drifts out; - outer muscle weak: drifts in) and a push d (cm) along the line from the turning point; seat = how the
 // groove itself turns (b, radians, about the knee's axis) and centres (s, cm toward the inside) the kneecap at this bend
 function capMatrix(bend, w, d, out = new THREE.Matrix4(), seat = { b: 0, s: 0 }) {
   aboutK(bend * PATELLA_SHARE * D + seat.b, out);
@@ -255,11 +264,13 @@ function contactFor(bend, w) {
   if (!FACET) FACET = facets();
   const { h, u, back } = FACET, n = h.length, I = new Float32Array(n);
   const on = ss(6, 20, bend), yc = 0.22 + 0.56 * ss(15, 95, bend), hw = 0.2;
-  const e = 1 - 0.5 * ss(ENGAGE[0], ENGAGE[1], bend), u0 = -0.46 * w * e, wu = 0.95 * (1 - 0.42 * w * e);
+  const e = 1 - 0.5 * ss(ENGAGE[0], ENGAGE[1], bend), u0 = -0.46 * w * e * (w < 0 ? INWARD : 1), wu = 0.95 * (1 - 0.42 * Math.abs(w) * e * (w < 0 ? INWARD : 1));
   let area = 0, out = 0, inn = 0;
   for (let i = 0; i < n; i++) {
     const by = 1 - ss(hw * 0.55, hw, Math.abs(h[i] - yc)), bx = 1 - ss(wu * 0.6, wu, Math.abs(u[i] - u0));
-    const v = on * by * bx * back[i] * (u[i] < 0 ? 1 : 0.8);
+    // a tilted kneecap rides on the edge of the facet it tilts onto: the load gathers there
+    const edge = 1 + 0.7 * Math.abs(w) * e * ss(0.25, 0.85, w > 0 ? -u[i] : u[i]);
+    const v = on * by * bx * back[i] * (u[i] < 0 ? 1 : 0.8) * (w ? edge : 1);
     area += v; if (u[i] < 0) out += v; else inn += v; I[i] = v;
   }
   // the same load on less area: higher pressure
@@ -269,36 +280,52 @@ function contactFor(bend, w) {
 }
 // over a whole bend (0 to 100 degrees, both ways): pressure counted more where it is higher (rubbing wears faster there)
 const wearCache = new Map();
+// cartilage takes normal pressure without harm; only pressure above that (squared) wears it
+const over = (p) => { const x = p - 1; return x > 0 ? x * x : 0; };
 function wearFor(w) {
   const key = Math.round(w * 20); if (wearCache.has(key)) return wearCache.get(key);
   contactFor(50, 0); // reference areas first
   for (let a = 0; a <= 100; a += 5) contactFor(a, 0);
   const n = rest.patellar_cartilage.pos.length / 3, acc = new Float32Array(n);
-  for (let a = 0; a <= 100; a += 5) { const c = contactFor(a, w); for (let j = 0; j < n; j++) acc[j] += c.cap[j] ** 2; }
+  for (let a = 0; a <= 100; a += 5) { const c = contactFor(a, w); for (let j = 0; j < n; j++) acc[j] += over(c.cap[j]); }
   wearCache.set(key, acc); return acc;
 }
 // work out the kneecap's place for every bend ahead of time, a little at a time, so playing runs smoothly
 let warmQ = [];
 function startWear(w) {
-  const ws = [...new Set([w, 0, 0.6, 1])];
+  const ws = [...new Set([w, 0])];
   warmQ = ws.flatMap((x) => Array.from({ length: 121 }, (_, a) => [a, x])).filter(([a, x]) => !solved.has(`${a}|${Math.round(x * 20)}`));
   const step = () => { const t0 = performance.now(); while (warmQ.length && performance.now() - t0 < 25) { const [a, x] = warmQ.shift(); solve(a, x); } if (warmQ.length) setTimeout(step, 16); };
   setTimeout(step, 50);
 }
-let WEAR_REF = 1;
+// Wear builds up bend by bend while playing (or "skip ahead"): each bend adds the squared pressure at each point, so a
+// small, hard-pressed patch wears much faster than pressure spread over a wide area.
+let wearAcc = null, bends = 0, WEAR_FULL = 1, lastBend = null, wentDeep = false;
+function resetWear() { wearAcc = new Float32Array(rest.patellar_cartilage.pos.length / 3); bends = 0; lastBend = null; wentDeep = false; }
+function addWear(scale, c) { for (let j = 0; j < wearAcc.length; j++) wearAcc[j] += c[j] * scale; }
+function wearTick() { // while playing: add the wear for the degrees moved since the last frame
+  if (lastBend !== null) { const dd = Math.abs(state.bend - lastBend); const c = contactFor(state.bend, state.w).cap; const n = wearAcc.length; for (let j = 0; j < n; j++) wearAcc[j] += over(c[j]) * dd / 10; }
+  if (state.bend > 60) wentDeep = true; if (wentDeep && state.bend < 5) { bends++; wentDeep = false; }
+  lastBend = state.bend;
+}
+function skipAhead(n) { addWear(n, wearFor(state.w)); bends += n; pose(); toast(`${n} more bends added`); }
+const wearLevel = (i) => Math.sqrt(clamp(wearAcc[i] / WEAR_FULL, 0, 1)); // square root: early softening shows clearly
 function paint() {
-  const c = contactFor(state.bend, state.w), wear = wearFor(state.w);
+  const c = contactFor(state.bend, state.w);
   const m = meshes.patellar_cartilage, col = m.geometry.attributes.color, c0 = m.userData.col0, n = col.count;
   for (let i = 0; i < n; i++) {
-    const v = clamp(c.cap[i], 0, 1.6), y = clamp(wear[i] / WEAR_REF, 0, 1), a = c0[i * 4];
-    // multiply the bluish cartilage toward yellow (rubbed most over a bend), then toward red (pressing now; darker = harder)
-    let r = 1 + 1.1 * y, g = 1 + 0.45 * y, b = 1 - 0.45 * y;
+    const v = clamp(c.cap[i], 0, 1.6), y = wearLevel(i), a = c0[i * 4];
+    // multiply the bluish cartilage toward yellow-brown (worn so far: softened, then roughened), then toward red (pressing now; darker = harder)
+    const yy = Math.min(1, y * 1.3); let r = 1 + 1.5 * yy, g = 1 + 0.25 * yy - 0.6 * yy * yy, b = 1 - 0.8 * yy;
     const k = Math.min(1, v), dk = Math.max(0, v - 1) / 0.6;
     r = r + (2.6 - r) * k; g = g + (0.45 - g) * k; b = b + (0.32 - b) * k;
     r *= 1 - 0.35 * dk; g *= 1 - 0.5 * dk; b *= 1 - 0.5 * dk;
     col.setXYZW(i, a * r, a * g, a * b, c0[i * 4 + 3]);
+    // the glow seen through the kneecap in the main view: red where it presses now, amber where it is worn
+    const k2 = Math.min(1, v * 1.4), yw = Math.min(1, y * 1.3), wa = yw * (1 - k2);
+    glowCol.setXYZW(i, k2 * 0.95 + wa * 0.9, k2 * 0.08 + wa * 0.55, k2 * 0.06 + wa * 0.05, Math.min(0.9, 0.9 * k2 + 0.8 * wa));
   }
-  col.needsUpdate = true;
+  col.needsUpdate = true; glowCol.needsUpdate = true;
   // the groove: points close to a pressing part of the kneecap's cartilage take its colour (every few frames while playing)
   if (state.play && (paint.n = (paint.n || 0) + 1) % 4) return;
   const f = meshes.femoral_cartilage, fc = f.geometry.attributes.color, f0 = f.userData.col0, FP = rest.femoral_cartilage.pos;
@@ -316,7 +343,7 @@ function paint() {
 function shapeMuscles() {
   for (const id of MUSCLES) {
     const g = meshes[id].geometry, P = g.attributes.position, N = g.attributes.normal, R = rest[id].pos, RN = rest[id].nrm, bl = BLEND[id];
-    const thin = id === 'vastus_medialis' ? 0.32 * state.w : 0;
+    const thin = id === 'vastus_medialis' ? 0.32 * Math.max(state.w, 0) : id === 'vastus_lateralis' ? 0.28 * Math.max(-state.w, 0) : 0;
     for (let i = 0; i < P.count; i++) {
       _v.set(R[i * 3], R[i * 3 + 1], R[i * 3 + 2]);
       if (thin) { const ax = femAxis[clamp(Math.round(_v.y + 1), 0, femAxis.length - 1)]; const k = thin * (1 - ss(14, 24, _v.y)); _v.x = ax[0] + (_v.x - ax[0]) * (1 - k); _v.z = ax[1] + (_v.z - ax[1]) * (1 - k * 0.7); }
@@ -326,7 +353,7 @@ function shapeMuscles() {
     }
     P.needsUpdate = true; N.needsUpdate = true; g.computeBoundingSphere();
   }
-  const vmo = meshes.vastus_medialis.material; vmo.emissive.setRGB(0.32 * state.w, 0.27 * state.w, 0.25 * state.w); vmo.color.setRGB(1 - 0.25 * state.w, 1 - 0.3 * state.w, 1 - 0.3 * state.w);
+  for (const [id, w] of [['vastus_medialis', Math.max(state.w, 0)], ['vastus_lateralis', Math.max(-state.w, 0)]]) { const m = meshes[id].material; m.emissive.setRGB(0.32 * w, 0.27 * w, 0.25 * w); m.color.setRGB(1 - 0.25 * w, 1 - 0.3 * w, 1 - 0.3 * w); }
 }
 function skinTendons() {
   for (const id of ['patellar_tendon', 'quad_tendon', 'mcl', 'lcl']) {
@@ -361,12 +388,12 @@ function placeArrows() {
   if (!state.arrows) return;
   meshes.patella.geometry.computeBoundingBox(); const b = meshes.patella.geometry.boundingBox;
   const top = (fx) => new THREE.Vector3(THREE.MathUtils.lerp(b.min.x, b.max.x, fx), b.max.y - 0.3, b.max.z + 0.4).applyMatrix4(Mcap);
-  const vmo = 1 - 0.75 * state.w, vl = 1;
+  const vmo = 1 - 0.75 * Math.max(state.w, 0), vl = 1 - 0.75 * Math.max(-state.w, 0);
   setArrow(arrows.vmo, top(0.85), DIR_VMO, 1.0 + 4.2 * vmo);
-  setArrow(arrows.vl, top(0.15), DIR_VL, 5.2 * vl);
+  setArrow(arrows.vl, top(0.15), DIR_VL, 1.0 + 4.2 * vl);
   const net = DIR_VMO.clone().multiplyScalar(vmo).add(DIR_VL.clone().multiplyScalar(vl)).add(DIR_C.clone().multiplyScalar(1.4));
   setArrow(arrows.net, top(0.5).add(new THREE.Vector3(0, 0.4, 0.5)), net, 5.5);
-  arrows.vmo.userData.mat.opacity = 0.45 + 0.5 * vmo;
+  arrows.vmo.userData.mat.opacity = 0.45 + 0.5 * vmo; arrows.vl.userData.mat.opacity = 0.45 + 0.5 * vl;
 }
 
 function pose() {
@@ -374,6 +401,7 @@ function pose() {
   capMatrix(state.bend, state.w, solve(state.bend, state.w), Mcap, seatFor(state.bend));
   for (const id of SHIN) { meshes[id].matrix.copy(Mshin); meshes[id].matrixWorldNeedsUpdate = true; }
   for (const id of CAP) { meshes[id].matrix.copy(Mcap); meshes[id].matrixWorldNeedsUpdate = true; }
+  glow.matrix.copy(Mcap); glow.matrixWorldNeedsUpdate = true; glow.visible = state.rub;
   skinTendons(); shapeMuscles(); paint(); placeArrows(); status();
   if (state.view === 'groove') { cutFemur(); if (!fly) aimGroove(false); }
   schedule();
@@ -385,15 +413,23 @@ function status() {
   const tot = c.out + c.inn || 1, po = Math.round((c.out / tot) * 100);
   const ratio = ref.area > 1 && c.area > 1 ? ref.area / c.area : 1;
   const bend = Math.round(state.bend);
+  const lvl = Math.abs(state.w) > 0.8 ? 'Very weak' : 'Weak';
   let t;
-  if (state.w < 0.05) t = `<b>Muscles balanced.</b> The inner and outer thigh muscles pull evenly, so the kneecap runs in the middle of its groove and the pressure is shared by the inner and outer sides of its cartilage.`;
-  else t = `<b>${state.w > 0.8 ? 'Very weak' : 'Weak'} inner thigh muscle (VMO).</b> The stronger outer thigh muscles pull the kneecap toward the outside of the knee: it drifts and tilts, so its outer side presses harder on the outer edge of the groove.`
-    + (ratio > 1.08 ? ` At ${bend}° the area pressing is about ${Math.round((1 - 1 / ratio) * 100)}% smaller than with balanced muscles, so the same load is squeezed onto less cartilage.` : '')
+  if (Math.abs(state.w) < 0.05) t = `<b>Muscles balanced.</b> The inner and outer thigh muscles pull evenly, so the kneecap runs in the middle of its groove and the pressure is shared by the inner and outer sides of its cartilage.`;
+  else if (state.w > 0) t = `<b>${lvl} inner thigh muscle (VMO).</b> The stronger outer thigh muscles pull the kneecap toward the outside of the knee: it drifts and tilts, so its outer side presses harder on the outer edge of the groove.`;
+  else t = `<b>${lvl} outer thigh muscle (vastus lateralis).</b> Now the inner muscle (VMO) pulls harder, so the kneecap drifts and tilts toward the inside and presses harder on the inner side of the groove. This is much less common than drifting outward: the groove's outer wall is higher and the thigh muscles' overall pull already leans outward, so inward drift is seen mostly after an operation that released the outer side.`;
+  if (Math.abs(state.w) >= 0.05) t += (ratio > 1.08 ? ` At ${bend}° the area pressing is about ${Math.round((1 - 1 / ratio) * 100)}% smaller than with balanced muscles, so the same load is squeezed onto less cartilage.` : '')
     + ` Repeated many times a day (stairs, squatting, getting up from a chair), this extra rubbing can soften and wear the cartilage behind the kneecap: chondromalacia patella. Exercises that strengthen the thigh and hip muscles are often part of treatment; your clinician will say what applies to you.`;
-  if (c.area < 0.5) t = `<b>Straight knee:</b> the kneecap rests above its groove and hardly presses on it. It starts to press as the knee bends past about 10 to 20 degrees.` + (state.w > 0.05 ? ` With a weak inner thigh muscle (VMO) it already sits a little toward the outside.` : '');
-  if (c.area < 0.5) { $('#status').innerHTML = `<p style="margin:0">${t}</p>`; $('#bend-o').textContent = `${bend}°`; return; }
+  if (c.area < 0.5) t = `<b>Straight knee:</b> the kneecap rests above its groove and hardly presses on it. It starts to press as the knee bends past about 10 to 20 degrees.` + (Math.abs(state.w) > 0.05 ? ` With this muscle weak it already sits a little toward the ${state.w > 0 ? 'outside' : 'inside'}.` : '');
+  if (c.area < 0.5) { $('#status').innerHTML = `<p style="margin:0">${t}</p>`; $('#bend-o').textContent = `${bend}°`; wearStatus(); return; }
   $('#status').innerHTML = `<p style="margin:0">${t}</p><div class="bar" aria-hidden="true"><i class="o" style="width:${po}%"></i><i class="n" style="width:${100 - po}%"></i></div><div class="barl"><span>Outer side ${po}%</span><span>Inner side ${100 - po}%</span></div>`;
-  $('#bend-o').textContent = `${bend}°`;
+  $('#bend-o').textContent = `${bend}°`; wearStatus();
+}
+function wearStatus() {
+  let mx = 0; for (let i = 0; i < wearAcc.length; i++) mx = Math.max(mx, wearAcc[i] / WEAR_FULL);
+  const stage = mx < 0.02 ? 'healthy, no wear yet' : mx < 0.4 ? 'starting to soften where it is pressed hardest (like grade I)' : mx < 0.8 ? 'softened, with small cracks starting (like grade II)' : 'worn, with deeper cracks (like grade III)';
+  $('#wear-n').textContent = String(bends);
+  $('#wear-s').textContent = `Cartilage behind the kneecap: ${stage}.`;
 }
 
 // ---------- views ----------
@@ -444,14 +480,22 @@ function glass(m, on) { if (m.transparent === on) return; m.alphaHash = !on; m.t
 
 // ---------- controls ----------
 function setBend(v) { state.bend = clamp(+v, 0, 120); $('#bend').value = String(Math.round(state.bend)); pose(); saveHash(); }
-function setW(w) { state.w = w; $$('[data-w]').forEach((b) => b.classList.toggle('on', Math.abs(+b.dataset.w - w) < 0.01)); startWear(w); pose(); saveHash(); }
+function syncMuscleUI() {
+  const m = state.w > 0.05 ? 'vmo' : state.w < -0.05 ? 'vl' : 'none';
+  $$('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+  $$('[data-lv]').forEach((b) => { b.classList.toggle('on', m !== 'none' && Math.abs(+b.dataset.lv - Math.abs(state.w)) < 0.01); b.disabled = m === 'none'; });
+}
+function setW(w) { if (w !== state.w) resetWear(); state.w = w; state.level = Math.abs(w) || state.level; syncMuscleUI(); startWear(w); pose(); saveHash(); }
 $('#bend').addEventListener('input', (e) => { stopPlay(); setBend(e.target.value); });
-$$('[data-w]').forEach((b) => b.addEventListener('click', () => setW(+b.dataset.w)));
+$$('[data-m]').forEach((b) => b.addEventListener('click', () => { const m = b.dataset.m; setW(m === 'vmo' ? state.level : m === 'vl' ? -state.level : 0); }));
+$$('[data-lv]').forEach((b) => b.addEventListener('click', () => { state.level = +b.dataset.lv; if (state.w) setW(Math.sign(state.w) * state.level); }));
+$('#skip').addEventListener('click', () => skipAhead(250));
+$('#wear-reset').addEventListener('click', () => { resetWear(); pose(); });
 function stopPlay() { if (!state.play) return; state.play = false; $('#play').setAttribute('aria-pressed', 'false'); }
 $('#play').addEventListener('click', () => { state.play = !state.play; $('#play').setAttribute('aria-pressed', String(state.play)); state.playT0 = performance.now() - Math.acos(1 - state.bend / 50) / 1.2 * 1000; schedule(); });
 $('#straight').addEventListener('click', () => { stopPlay(); setBend(0); });
 $$('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
-const TOG = { 't-muscles': 'muscles', 't-arrows': 'arrows', 't-glass': 'glass', 't-labels': 'labels' };
+const TOG = { 't-rub': 'rub', 't-muscles': 'muscles', 't-arrows': 'arrows', 't-glass': 'glass', 't-labels': 'labels' };
 for (const [id, k] of Object.entries(TOG)) $(`#${id}`).addEventListener('click', () => { state[k] = !state[k]; $(`#${id}`).setAttribute('aria-pressed', String(state[k])); applyVisibility(); placeArrows(); saveHash(); });
 function setTab(t) { state.tab = t; $$('[role="tab"]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === t))); $$('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== t; }); $('#panel').classList.remove('folded'); $('#fold').setAttribute('aria-expanded', 'true'); }
 $$('[role="tab"]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
@@ -474,8 +518,9 @@ function placeLabels() {
   at(cap.clone().add(new THREE.Vector3(0, 0, 2.2)), lbEls[0], !groove);
   at(new THREE.Vector3(-0.5, 12, 0), lbEls[1], !state.muscles);
   at(new THREE.Vector3(0.3, -9, 1.2).applyMatrix4(Mshin), lbEls[2], !groove);
-  lbEls[3].className = `lb ${state.w > 0.05 ? 'weak' : 'ok'}`; lbEls[3].textContent = state.w > 0.05 ? `Weak inner thigh muscle (VMO)` : 'Inner thigh muscle (VMO)';
+  lbEls[3].className = `lb ${state.w > 0.05 ? 'weak' : ''}`; lbEls[3].textContent = state.w > 0.05 ? `Weak inner thigh muscle (VMO)` : 'Inner thigh muscle (VMO)';
   at(new THREE.Vector3(3.6, 6.5, 4.2), lbEls[3], state.muscles && !groove);
+  lbEls[4].className = `lb ${state.w < -0.05 ? 'weak' : ''}`; lbEls[4].textContent = state.w < -0.05 ? 'Weak outer thigh muscle' : 'Outer thigh muscle';
   at(new THREE.Vector3(-6.2, 9, 3.4), lbEls[4], state.muscles && !groove && (front || state.view === 'outside'));
   at(cap.clone().add(new THREE.Vector3(4.2, 0, 0)), lbEls[5], front || groove);
   at(cap.clone().add(new THREE.Vector3(-4.6, 0, 0)), lbEls[6], front || groove);
@@ -494,7 +539,7 @@ function saveHash(now) {
     q.set('a', String(Math.round(state.bend)));
     if (state.w) q.set('w', String(state.w));
     if (state.view !== 'front') q.set('v', state.view);
-    if (!state.muscles) q.set('mu', '0'); if (!state.arrows) q.set('ar', '0'); if (state.glass) q.set('g', '1'); if (!state.labels) q.set('lab', '0');
+    if (!state.muscles) q.set('mu', '0'); if (!state.arrows) q.set('ar', '0'); if (state.glass) q.set('g', '1'); if (!state.labels) q.set('lab', '0'); if (!state.rub) q.set('rub', '0');
     history.replaceState(null, '', `#${q}`);
   };
   clearTimeout(hashT); if (now) f(); else hashT = setTimeout(f, 250);
@@ -502,7 +547,8 @@ function saveHash(now) {
 function readHash() {
   const q = new URLSearchParams(location.hash.slice(1));
   if (q.has('a')) state.bend = clamp(+q.get('a') || 0, 0, 120);
-  if (q.has('w')) { const w = clamp(+q.get('w') || 0, 0, 1); state.w = w > 0.8 ? 1 : w > 0.05 ? 0.6 : 0; }
+  if (q.has('w')) { const w = clamp(+q.get('w') || 0, -1, 1), a = Math.abs(w); state.w = Math.sign(w) * (a > 0.8 ? 1 : a > 0.05 ? 0.6 : 0); }
+  if (q.get('rub') === '0') state.rub = false;
   if (['front', 'outside', 'inside', 'groove'].includes(q.get('v'))) state.view = q.get('v');
   state.muscles = q.get('mu') !== '0'; state.arrows = q.get('ar') !== '0'; state.glass = q.get('g') === '1'; state.labels = q.get('lab') !== '0';
   if (q.get('play') === '1') state.play = true;
@@ -539,7 +585,7 @@ function frame(now) {
   raf = 0;
   if (state.play) {
     // down and up like a squat or a stair step: 0 to 100 degrees and back
-    const t = (now - state.playT0) / 1000; state.bend = 50 * (1 - Math.cos(t * 1.2)); $('#bend').value = String(Math.round(state.bend)); pose();
+    const t = (now - state.playT0) / 1000; state.bend = 50 * (1 - Math.cos(t * 1.2)); $('#bend').value = String(Math.round(state.bend)); wearTick(); pose();
   }
   stepFly(now);
   const moving = controls.update();
@@ -554,9 +600,9 @@ controls.addEventListener('change', schedule);
     const data = await load();
     build(data);
     readHash();
-    { const w0 = wearFor(0); let mx = 0; for (const v of w0) mx = Math.max(mx, v); WEAR_REF = mx * 1.6 || 1; }
+    { const w0 = wearFor(0.6); let mx = 0; for (const v of w0) mx = Math.max(mx, v); WEAR_FULL = mx * WEAR_BENDS || 1; }
     for (const [id, k] of Object.entries(TOG)) $(`#${id}`).setAttribute('aria-pressed', String(state[k]));
-    $$('[data-w]').forEach((b) => b.classList.toggle('on', Math.abs(+b.dataset.w - state.w) < 0.01));
+    syncMuscleUI(); if (state.w) state.level = Math.abs(state.w);
     $('#bend').value = String(Math.round(state.bend)); $('#play').setAttribute('aria-pressed', String(state.play));
     layout();
     pose(); applyVisibility();
@@ -574,6 +620,6 @@ controls.addEventListener('change', schedule);
 })();
 
 mountChat({
-  extraContext: () => [`Kneecap Movement page (right knee): knee bent ${Math.round(state.bend)} degrees; inner thigh muscle (VMO) ${state.w ? (state.w > 0.8 ? 'very weak' : 'weak') : 'strong'}. ${$('#status').textContent.replace(/\s+/g, ' ').trim()}`],
+  extraContext: () => [`Kneecap Movement page (right knee): knee bent ${Math.round(state.bend)} degrees; weak muscle: ${state.w > 0 ? 'inner thigh (VMO)' : state.w < 0 ? 'outer thigh (vastus lateralis)' : 'none'} ${state.w ? (Math.abs(state.w) > 0.8 ? '(very weak)' : '(weak)') : ''}; bends so far ${bends}. ${$('#status').textContent.replace(/\s+/g, ' ').trim()}`],
   suggestions: () => ['Explain chondromalacia patella to a patient in simple words.', 'Which exercises strengthen the VMO?', 'What else makes the kneecap track to the outside?'],
 });

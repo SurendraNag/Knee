@@ -4,8 +4,12 @@
 .km-q { font-size: 14px; font-weight: 600; }
 .km .seg { display: flex; gap: 5px; }
 .km .seg button { min-height: 34px; padding: 5px 11px; font-size: 13.5px; }
-.km .seg button[data-w="0.6"].on, .km .seg button[data-w="1"].on { background: #c0562f; border-color: #c0562f; }
 .km .status b { font-weight: 650; }
+.km .seg.lv button:disabled { opacity: 0.4; }
+.km .seg button[data-m="vmo"].on, .km .seg button[data-m="vl"].on { background: #c0562f; border-color: #c0562f; }
+.km-wear { margin-top: 12px; font-size: 13.5px; line-height: 1.4; }
+.km-wear #wear-s { color: var(--muted); }
+.km-wear .row { margin-top: 6px; }
 .km .status .bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin: 8px 0 3px; background: rgba(255,255,255,0.08); }
 .km .status .bar i { display: block; height: 100%; }
 .km .status .bar .o { background: #e5674a; }
@@ -20,7 +24,7 @@
 .km-key { position: absolute; bottom: 5px; left: 0; right: 0; text-align: center; font-size: 10.5px; color: var(--muted); }
 .km-key i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin: 0 3px 0 6px; vertical-align: -1px; }
 .km-key .k-now { background: #e5484d; }
-.km-key .k-wear { background: #e8c35a; }
+.km-key .k-wear { background: #c98a3a; }
 .mv-labels .lb.weak { background: #c0562f; border-color: #ff9a7a; color: #fff; }
 .mv-labels .lb.ok { background: rgba(40,110,70,0.85); border-color: #7fd39b; color: #fff; }
 
