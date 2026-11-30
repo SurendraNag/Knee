@@ -458,10 +458,10 @@ export class InjuryManager {
     return { p: r.point.toArray(), n: new THREE.Vector3().fromBufferAttribute(cg.attributes.normal, ia).normalize().toArray() };
   }
 
-  add(id, type, anchor, seed = Math.random()) {
+  add(id, type, anchor, seed = Math.random(), k) {
     if (this.list.filter((x) => x.id === id).length >= MAX) return null;
     anchor = this.snapToCartilage(id, type, anchor);
-    const inj = { id, type, anchor, seed: Math.round(seed * 1000) / 1000 };
+    const inj = { id, type, anchor, seed: Math.round(seed * 1000) / 1000, ...(k ? { k } : {}) };
     this.list.push(inj);
     this.rebuild();
     return inj;

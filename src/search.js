@@ -1,6 +1,7 @@
 // One search box for every page: structures on this page, common injuries and structures on the other pages,
 // and the pages themselves. Matches names, abbreviations and lay words (see SYNONYMS in catalog.js).
 import { PAGES, COMMON, SYNONYMS, pageOf, keepParams, commonUrl } from './catalog.js';
+import { COMMON_CODES } from './ota.js';
 import * as LEG from './structures.js';
 import * as HAND from './hand-structures.js';
 import * as SHOULDER from './shoulder-structures.js';
@@ -10,6 +11,7 @@ import * as HEAD from './head-structures.js';
 const SETS = { leg: LEG.STRUCTURES, hand: HAND.STRUCTURES, shoulder: SHOULDER.STRUCTURES, spine: SPINE.STRUCTURES, head: HEAD.STRUCTURES };
 const norm = (t) => ` ${String(t).toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const PATIENT = new URLSearchParams(location.search).get('patient') === '1';
 const INJURY_WORDS = /\b(tear|torn|fracture|break|broken|sprain|rupture|herniat|slipped|crack|injur|separation|dislocat)/;
 
 function buildIndex(here) {
@@ -17,7 +19,9 @@ function buildIndex(here) {
   for (const p of PAGES) if (p.limb !== here) out.push({ kind: 'page', limb: p.limb, label: p.name, sub: 'Open this body part', text: norm(`${p.name} ${p.short} ${p.blurb}`), url: `./${p.page}${keepParams()}` });
   for (const c of COMMON) {
     const p = pageOf(c.limb);
-    out.push({ kind: 'injury', limb: c.limb, key: c.key, label: c.label, sub: `Common injury · ${p.name}`, text: norm(`${c.label} ${(c.aka || []).join(' ')}`), url: commonUrl(c) });
+    // clinicians can type an AO/OTA code (for example 31B or 2R3); not offered in the patient view
+    const ota = !PATIENT && COMMON_CODES[c.key] ? ` ${COMMON_CODES[c.key].code} ${COMMON_CODES[c.key].code.replace(/\./g, '')} ao ota` : '';
+    out.push({ kind: 'injury', limb: c.limb, key: c.key, label: c.label, sub: `Common injury · ${p.name}${ota ? ` · AO/OTA ${COMMON_CODES[c.key].code}` : ''}`, text: norm(`${c.label} ${(c.aka || []).join(' ')}${ota}`), url: commonUrl(c) });
   }
   for (const [limb, set] of Object.entries(SETS)) {
     const p = pageOf(limb);
