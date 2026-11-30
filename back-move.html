@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" class="mv bm">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>Back Pain and Sciatica</title>
+<meta name="theme-color" content="#0b0f14" />
+<meta name="description" content="Pick a weak or tight muscle and how you bend, then see what strains the low back discs and joints and how, over many bends, a disc or a narrowed opening can press on a nerve (sciatica). Educational, not for diagnosis." />
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+
+  <header class="topbar">
+    <div class="brand"><a class="home" href="./" aria-label="Home" title="Home">⌂</a> Back Pain and Sciatica <span id="version" class="ver"></span></div>
+    <div class="disclaimer" role="note">Educational demo, not for diagnosis</div>
+  </header>
+
+  <nav class="mv-views" aria-label="Views">
+    <button data-view="side">Side</button>
+    <button data-view="oblique">Behind, angled</button>
+    <button data-view="back">Back</button>
+    <span class="sep"></span>
+    <button data-focus="low">Low back</button>
+    <button data-focus="hips">Hips and thighs</button>
+    <button data-focus="leg">Whole leg</button>
+  </nav>
+
+  <section id="panel" class="mv-panel" aria-label="Controls">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="cause" aria-selected="true">Cause</button>
+      <button role="tab" data-tab="show" aria-selected="false">Show</button>
+      <button id="fold" class="fold" aria-expanded="true" aria-label="Fold the panel" title="Fold the panel">▾</button>
+    </div>
+
+    <div class="tab" data-pane="cause">
+      <div class="bm-grp" role="group" aria-label="Weak muscles">
+        <span class="bm-q">Weak:</span>
+        <button class="chip" data-c="weakCore" aria-pressed="false" title="The deep back muscles (multifidus) and the belly muscles that hold the low back steady">Core muscles</button>
+        <button class="chip" data-c="weakGlute" aria-pressed="false" title="Gluteus maximus and medius">Buttock muscles</button>
+      </div>
+      <div class="bm-grp" role="group" aria-label="Tight muscles">
+        <span class="bm-q">Tight:</span>
+        <button class="chip" data-c="tightHam" aria-pressed="false" title="The muscles at the back of the thigh">Hamstrings</button>
+        <button class="chip" data-c="tightHip" aria-pressed="false" title="Psoas and iliacus, at the front of the hip">Hip flexors</button>
+      </div>
+      <div class="bm-grp" role="group" aria-label="How you bend and lift">
+        <span class="bm-q">Bending:</span>
+        <div class="seg"><button data-style="round" class="on">Rounded back</button><button data-style="hips">From the hips</button></div>
+        <button class="chip" data-c="load" aria-pressed="false" title="Lifting something heavy, such as a full box">Lifting a heavy box</button>
+      </div>
+      <div class="bm-grp" role="group" aria-label="Start with">
+        <span class="bm-q">Start with:</span>
+        <button class="chip" data-c="discStart" aria-pressed="false" title="The L4-L5 disc already bulges a little at the back, on the left">Disc bulge</button>
+        <button class="chip" data-c="narrow" aria-pressed="false" title="Arthritis of the small joints at the back has made bone spurs that narrow the openings where the L5 nerves leave">Narrow nerve opening</button>
+      </div>
+      <p id="cause-txt" class="small bm-cause"></p>
+
+      <label class="sl bm-sl"><span class="sl-name">Bend</span><span class="end">back</span><input id="bend" type="range" min="-1" max="1" step="0.01" value="0" /><span class="end">toes</span><output id="bend-o"></output></label>
+      <label class="sl bm-sl"><span class="sl-name">Lean</span><span class="end">right</span><input id="lean" type="range" min="-1" max="1" step="0.01" value="0" /><span class="end">left</span><output id="lean-o"></output></label>
+      <div class="row">
+        <button id="play-fwd" aria-pressed="false">Play: bend forward</button>
+        <button id="play-back" aria-pressed="false">Play: lean back</button>
+        <button id="straight">Stand up</button>
+      </div>
+      <div class="bm-wear">
+        <div><b>Bends so far: <span id="wear-n">0</span></b></div>
+        <div id="wear-s" class="bm-wear-s"></div>
+        <div class="row"><button id="skip" title="Add 250 more of the last movement at once">Skip ahead 250 bends</button><button id="wear-reset">Start again</button></div>
+      </div>
+      <div id="status" class="status" aria-live="polite"></div>
+    </div>
+
+    <div class="tab" data-pane="show" hidden>
+      <div class="row toggles">
+        <button id="t-muscles" aria-pressed="true" class="toggle">Chosen muscles</button>
+        <button id="t-allmus" aria-pressed="false" class="toggle">All muscles</button>
+        <button id="t-nerves" aria-pressed="true" class="toggle">Spinal cord and nerves</button>
+        <button id="t-legs" aria-pressed="true" class="toggle">Legs</button>
+        <button id="t-xray" aria-pressed="false" class="toggle">See through bone</button>
+        <button id="t-labels" aria-pressed="true" class="toggle">Labels</button>
+      </div>
+      <div class="row"><button id="share" title="Copy a link that reopens these causes, this bend and the bends so far">Copy link</button><button id="snap">Save image</button><a class="btn" href="./spine-move.html">Spine Movement</a></div>
+      <p class="small">Red: stretched, pressed or pinched now. Yellow to brown: worn over many bends. Orange muscles are weak; deep red muscles are tight. The soft centre of each low back disc is shown through the bone.</p>
+      <p class="small credit-in">Bones, muscles and leg nerves: <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (smoothed; the left leg is the right leg mirrored). The spinal cord, nerve roots, ligaments, the soft centre of each disc and the bone spurs are modelled. How the spine and pelvis move, the strain, the wear and the time it takes are simplified to explain, not measured.</p>
+    </div>
+  </section>
+
+  <div id="labels" class="mv-labels" aria-hidden="true"></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div class="hint">Drag to turn · pinch or scroll to zoom</div>
+  <div id="loading"><div class="spinner"></div>Loading the spine and legs…</div>
+</div>
+<script type="module" src="/src/back-move.js"></script>
+</body>
+</html>
