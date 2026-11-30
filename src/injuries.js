@@ -49,7 +49,7 @@ export const BREAKS = {
   // ankle (Weber B): oblique, low at the front and high at the back; the lower piece moves back and turns out a little
   'ankle-fracture': { plane: [0, 0.71, 0.71], toward: [0, -1, 0], move: [-0.12, 0.08, -0.2], turn: [0, 0.06, 0] },
   // collarbone (middle third): across the bone; the inner piece is pulled up, the pieces overlap
-  'collarbone-fracture': { plane: [1, 0, 0.25], toward: [1, 0, 0], move: [-0.6, 0.8, 0], local: 5 },
+  'collarbone-fracture': { plane: [1, 0, 0.25], toward: [1, 0, 0], move: [-0.7, 1.2, 0.1], local: 6 },
   // olecranon: the triceps pulls the tip of the elbow up; the gap opens at the back
   'olecranon-fracture': { plane: [0, 1, 0.2], toward: [0, 1, 0], move: [0, 0.75, -0.1], turn: [0.1, 0, 0] },
   // shoulder blade body: oblique, small shift
@@ -63,11 +63,11 @@ export const BREAKS = {
   // pubic ramus: across the thin front part of the pelvis; the rest of the hip bone stays
   'pelvic-fracture': { plane: 'axis', axisR: 1.5, toward: [0, -1, 0], move: [0.12, -0.25, 0.1], local: 3 },
   // L1 compression (wedge, A1): the front of the bone is squashed by about a quarter; the back wall stays
-  'compression-fracture': { wedge: 0.3 },
+  'compression-fracture': { wedge: 0.38 },
   // jaw (angle): across the body of the jaw at the angle; the back piece is pulled up, a step in the bite
   'jaw-fracture': { plane: 'axis', axisR: 1.5, toward: [0, 0, -1], move: [0, 0.25, 0], local: 3.5 },
   // cheekbone (zygoma): the whole bone is pushed back and in, slightly turned
-  'cheekbone-fracture': { whole: true, plane: [0, 0, 1], move: [0.25, -0.1, -0.35], turn: [0, 0.1, 0], pivot: 'centre' },
+  'cheekbone-fracture': { whole: true, plane: [0, 0, 1], move: [0.3, -0.2, -0.45], turn: [0.06, 0.14, 0], pivot: 'centre' },
   // front tooth: a corner of the crown breaks off
   'broken-tooth': { gone: true },
 };
@@ -81,7 +81,7 @@ export const DISLOCATIONS = {
   },
   shoulder: {
     humerus: { pivot: [0.5, 0, 0.5], turn: [0.04, 0, -0.07], shift: [0, -1.2, 0], say: 'The ball at the top of the upper arm bone has come out of the shoulder socket, here forward and down (an anterior shoulder dislocation, the most common kind). The labrum and the nerve around the shoulder (axillary nerve) can be injured.' },
-    clavicle: { pivot: [1, 0.5, 0.5], turn: [0, 0, -0.06], shift: [0, 0, 0], say: 'The outer end of the collarbone has come up out of line with the shoulder blade at the AC joint, so it shows as a bump on top of the shoulder.' },
+    clavicle: { pivot: [1, 0.5, 0.5], turn: [0, 0, -0.09], shift: [0, 0, 0], say: 'The outer end of the collarbone has come up out of line with the shoulder blade at the AC joint, so it shows as a bump on top of the shoulder.' },
     ulna: { pivot: [0.5, 0, 0.5], turn: [-0.03, 0, 0], shift: [0, 1.0, -1.2], say: 'The forearm bones have come out of the elbow joint, here backward (a posterior elbow dislocation, the most common kind). The ligaments on both sides of the elbow are usually torn or stretched.' },
     radius: { of: 'ulna', pivot: [0.5, 0, 0.5], turn: [-0.03, 0, 0], shift: [0, 1.0, -1.2], say: 'The radius has moved out of the elbow joint together with the ulna.' },
   },
@@ -194,12 +194,12 @@ uniform vec4 uInjC[${MAX}];
 uniform vec4 uInjD[${MAX}];
 uniform vec4 uInjE[${MAX}];
 uniform vec4 uFlap;
-varying vec3 vIP; varying float vIU; varying float vIV; varying float vIR; varying float vSide; varying float vPiece;
+varying vec3 vIP; varying float vIU; varying float vIV; varying float vIR; varying float vSide; varying float vPiece; varying float vNear;
 `;
 
 // bone: A = point.xyz, type   B = dir.xyz, seed   C = surface normal.xyz, sideSign
 const BONE_VERT_NORMAL = /* glsl */ `
-vec3 injPos = position; vSide = 0.0; vPiece = aPiece;
+vec3 injPos = position; vSide = 0.0; vNear = 1.0; vPiece = aPiece;
 for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
   int ty = int(uInjA[i].w + 0.5); vec3 p = uInjA[i].xyz;
   // a mesh that holds several separate bones (all the ribs, the teeth, the toes): only the bone that was hit is changed
@@ -214,13 +214,14 @@ for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
       continue;
     }
     float s = dot(position - p, pn) + (inz(position * 4.0 + uInjB[i].w) - 0.5) * (uInjE[i].w > 0.0 || uInjD[i].w > 0.5 ? 0.18 : 0.5);
+    if (uInjE[i].w > 0.0) vNear = min(vNear, 1.0 - smoothstep(uInjE[i].w * 0.55, uInjE[i].w, length(position - p)));
     if (sd > 1.5 && sd < 2.5 || s * sign(uInjC[i].w) > 0.0) {
       float w = uInjE[i].w > 0.0 ? 1.0 - smoothstep(uInjE[i].w * 0.55, uInjE[i].w, length(position - p)) : 1.0;
       float ang = length(uInjE[i].xyz) * w; vec3 ax = ang > 1e-5 ? normalize(uInjE[i].xyz) : vec3(1.0, 0.0, 0.0);
       vec3 pv = uInjD[i].xyz;
       injPos = pv + irot(position - pv, ax, ang) + uInjC[i].xyz * w;
       objectNormal = irot(objectNormal, ax, ang);
-      vSide = sd > 1.5 && sd < 2.5 ? 0.0 : sd > 2.5 ? 2.0 : (w > 0.02 ? 1.0 : 0.0);
+      vSide = sd > 1.5 && sd < 2.5 ? 0.0 : sd > 2.5 ? 2.0 : 1.0; vNear = w;
     }
   }
   if (ty == 22) { float d = length(position - p); injPos += objectNormal * 0.14 * exp(-d * d / 0.35); }
@@ -244,7 +245,7 @@ for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
 const BONE_FRAG = /* glsl */ `
 {
   vec3 col = diffuseColor.rgb;
-  if (vSide > 0.001 && vSide < 0.999 || vSide > 1.5) discard;
+  if (vSide > 0.001 && vSide < 0.999 && vNear > 0.05 || vSide > 1.5) discard; // open the break (only near a local break)
   for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
     if (uInjD[i].w > 0.5 && abs(vPiece - (uInjD[i].w - 1.0)) > 0.5) continue;
     int ty = int(uInjA[i].w + 0.5); vec3 p = uInjA[i].xyz; vec3 rel = vIP - p;
