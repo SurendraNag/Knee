@@ -10,6 +10,7 @@ import { mountSearch, mountNav } from './search.js';
 import { createModesty, modestyButton, REGIONS as PRIVATE } from './modesty.js';
 import { tapStart, isTap, fingerPick, lockPageZoom } from './touch.js';
 import { mountChat } from './chat.js';
+import { BONE_LOSS, patchBoneHealth, mountBoneHealth, WEDGES, makeCollapse, wedgeAmount, stageOf, tScoreOf } from './bone-health.js';
 lockPageZoom();
 
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -190,6 +191,8 @@ function makeMaterial(pack) {
         if (vIsSel > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.35, 0.62, 1.0), 0.35);`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vIsSel > 0.5) totalEmissiveRadiance += vec3(0.05, 0.10, 0.20);');
   };
+  // bone health meter: porous, paler bone (only bone-coloured parts: not cartilage, discs or teeth)
+  if (pack.info.id === 'skeleton') patchBoneHealth(mat, { world: true, unit: 0.01, boneOnly: 'step(vState.b + 0.08, vState.r) * step(0.5, vState.g + 0.2)' });
   return mat;
 }
 
@@ -360,6 +363,68 @@ for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => flyT
 $('#reset').onclick = () => goRegion('whole');
 $('#region').onchange = (e) => { goRegion(e.target.value); e.target.value = ''; };
 
+// ---------- Bone health meter ----------
+// Same meter as the region pages; at the severe end T7, T11, T12 and L1 collapse at the front (wedge) and turn orange.
+const ORD = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+const vertName = (id) => `${cap(ORD[Number(id.slice(1)) - 1])} ${id[0] === 't' ? 'thoracic' : 'lumbar'} vertebra`;
+// the disc below a vertebra is "Intervertebral disk of <vertebra>"; the one below T12 is just "Intervertebral disk"
+const discBelow = (id) => (id === 't12' ? 'Intervertebral disk' : `Intervertebral disk of ${vertName(id).toLowerCase()}`);
+const prevOf = (id) => (id === 'l1' ? 't12' : `${id[0]}${Number(id.slice(1)) - 1}`);
+const nextOf = (id) => (id === 't12' ? 'l1' : `${id[0]}${Number(id.slice(1)) + 1}`);
+let bodyWedges = null;
+function buildBodyWedges() {
+  const pk = packs.skeleton; if (!pk?.mesh) return null;
+  const attr = pk.mesh.geometry.attributes.position, parts = pk.info.parts;
+  const sz = new THREE.Vector3().fromArray(pk.info.max).sub(new THREE.Vector3().fromArray(pk.info.min));
+  const s = [sz.x / 65535, sz.y / 65535, sz.z / 65535];
+  const find = (name) => parts.findIndex((p) => p.name === name);
+  const ranges = (p) => p.pieces || [[p.v0, p.vc]];
+  const verts = [], marks = [], discs = new Map();
+  for (const id of Object.keys(WEDGES)) {
+    const i = find(vertName(id)), ia = find(vertName(prevOf(id))), ib = find(vertName(nextOf(id)));
+    if (i < 0 || ia < 0 || ib < 0) continue;
+    const up = new THREE.Vector3(...parts[ia].c).sub(new THREE.Vector3(...parts[ib].c)).toArray();
+    const p = parts[i];
+    // a vertebra stored in several pieces: each piece collapses about its own middle (rare; normally one piece)
+    for (const [v0, vc] of ranges(p)) {
+      const v = verts.length;
+      verts.push({ arr: attr.array, start: v0, count: vc, s, cm: 0.01, amount: WEDGES[id], up });
+      for (const [dn, side] of [[discBelow(prevOf(id)), 1], [discBelow(id), -1]]) {
+        const di = find(dn); if (di < 0) continue;
+        for (const [d0, dc] of ranges(parts[di])) {
+          const key = `${d0}`; if (!discs.has(key)) discs.set(key, { arr: attr.array, start: d0, count: dc, s, refs: [] });
+          discs.get(key).refs.push({ v, side });
+        }
+      }
+    }
+    marks.push({ i, base: pk.state.slice(i * 4, i * 4 + 3) });
+  }
+  return { attr, apply: makeCollapse({ verts, discs: [...discs.values()] }), marks };
+}
+const bone = mountBoneHealth({ side: 'right', onChange: (v) => {
+  BONE_LOSS.value = v / 100;
+  const k = wedgeAmount(v);
+  bodyWedges ||= buildBodyWedges();
+  if (bodyWedges && bodyWedges.k !== k) {
+    bodyWedges.k = k; const pk = packs.skeleton;
+    bodyWedges.apply(k);
+    for (const w of bodyWedges.marks) for (let c = 0; c < 3; c++) pk.state[w.i * 4 + c] = Math.round(w.base[c] + ([242, 115, 51][c] - w.base[c]) * 0.5 * k);
+    bodyWedges.attr.needsUpdate = true; pk.tex.needsUpdate = true; pk.mesh.geometry.boundsTree?.refit();
+  }
+  $('#bone-btn').textContent = bone.label(); $('#bone-btn').setAttribute('aria-pressed', String(bone.isOpen()));
+} });
+bone.onClose(() => $('#bone-btn').setAttribute('aria-pressed', 'false'));
+{
+  const b = document.createElement('button'); b.id = 'bone-btn'; b.className = 'toggle'; b.setAttribute('aria-pressed', 'false'); b.textContent = 'Bone health';
+  b.title = 'Slide from healthy bone to osteoporosis and see the skeleton change';
+  $('#showall').after(b);
+  b.onclick = async () => { if (bone.isOpen()) bone.close(); else { if (!packs.skeleton.on) await setSystem('skeleton', true); bone.open(); } b.setAttribute('aria-pressed', String(bone.isOpen())); };
+}
+// the card sits above the toolbar
+const setTbh = () => document.documentElement.style.setProperty('--tbh', `${$('.toolbar').offsetHeight}px`);
+addEventListener('resize', setTbh); setTbh();
+
 // ---------- Loop ----------
 const fpsEl = $('#fps'); let frames = 0, fpsT = performance.now();
 if (qs.has('fps')) fpsEl.hidden = false;
@@ -382,6 +447,7 @@ function loop(now) {
   if (qs.has('view')) camera.position.copy(controls.target).add(new THREE.Vector3(...VIEWS[qs.get('view')]).normalize().multiplyScalar(HOME_DIST));
   if (qs.has('region')) { goRegion(qs.get('region')); anim.dur = 1; }
   if (qs.has('find')) { const a = allParts.find((x) => x.lname === qs.get('find').toLowerCase()); if (a) { await setSystem(a.pack, true); select(a.pack, a.i, { fly: true }); anim.dur = 1; if (qs.has('only')) $('#act-only').click(); if (anim) anim.dur = 1; } }
+  if (qs.has('bone')) { bone.set(Number(qs.get('bone'))); bone.open(); $('#bone-btn').setAttribute('aria-pressed', 'true'); }
   $('#loading').classList.add('done');
   window.__body = { SEX, modesty, packs, select, setSystem, camera, controls, flyTo, goRegion };
   window.__ready = { loadMs: Math.round(performance.now() - t0) };
@@ -390,4 +456,4 @@ function loop(now) {
   if (!qs.has('nowarm')) setTimeout(() => loadPack('muscles'), 1500);
 })();
 
-mountChat();
+mountChat({ extraContext: () => [bone.value() ? `Bone health meter: ${stageOf(bone.value()).name} (illustrative T-score about ${tScoreOf(bone.value()).toFixed(1)}).` : ''] });
