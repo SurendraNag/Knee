@@ -22,6 +22,7 @@ import { mountSearch, mountNav } from './search.js';
 import { createModesty, modestyButton, REGIONS as PRIVATE } from './modesty.js';
 import { tapStart, isTap, fingerPick, lockPageZoom } from './touch.js';
 import { mountChat } from './chat.js';
+import { BONE_LOSS, patchBoneHealth, mountBoneHealth, WEDGES, makeCollapse, SPINE_ORDER, wedgeAmount, stageOf, tScoreOf } from './bone-health.js';
 lockPageZoom();
 export { APP_VERSION };
 const $ = (s) => document.querySelector(s);
@@ -921,6 +922,14 @@ function wireUI() {
   reg.innerHTML = '<option value="">Go to…</option>' + Object.entries(REGIONS).map(([k, r]) => `<option value="${k}">${r.label}</option>`).join('');
   reg.addEventListener('change', () => goRegion(reg.value));
   if (modesty.enabled && !PATIENT) $('#display-panel .pop-row').appendChild(modestyButton(modesty));
+  // Bone health meter: a button in the Display panel opens the meter card (for patients: only when the clinician set it)
+  const bb = document.createElement('button'); bb.id = 'bone-btn'; bb.className = 'toggle'; bb.setAttribute('aria-pressed', 'false');
+  bb.title = 'Slide from healthy bone to osteoporosis and see the bones change'; bb.textContent = 'Bone health…';
+  $('#display-panel .pop-row').appendChild(bb);
+  bb.addEventListener('click', () => { closePopovers(); bone.isOpen() ? bone.close() : bone.open(); syncBoneBtn(); });
+  const pb = document.createElement('button'); pb.id = 'pt-bone'; pb.className = 'patient-only'; pb.hidden = true; pb.textContent = 'Bone';
+  pb.title = 'Bone health'; $('#pt-labels').after(pb);
+  pb.addEventListener('click', () => { bone.isOpen() ? bone.close() : bone.open(); syncBoneBtn(); });
   buildFind();
   wireInjuryUI();
   wireShareUI();
@@ -931,7 +940,7 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, ms); }
 function openDialog(title, html) { $('#dlg-title').textContent = title; $('#dlg-body').innerHTML = html; $('#dlg').classList.remove('hidden'); }
 function closeDialog() { $('#dlg').classList.add('hidden'); }
-const getSnap = () => ({ ...snapshot({ state, camera, controls, injuries }), pp: modesty.enabled && modesty.shown ? 1 : undefined });
+const getSnap = () => ({ ...snapshot({ state, camera, controls, injuries }), pp: modesty.enabled && modesty.shown ? 1 : undefined, bh: bone && bone.value() ? bone.value() : undefined });
 // Links made before v0.22 name a whole finger ("thumb_bones"); each finger bone is its own structure now, so an injury
 // moves to the finger bone nearest its spot, and a hidden finger hides all of its bones.
 const OLD_FINGER = /^(thumb|index|middle|ring|little)_bones$/;
@@ -958,6 +967,7 @@ function applySnap(sn) {
   state.hidden.clear(); for (const id of sn.h || []) { if (meshes[id]) state.hidden.add(id); else if (OLD_FINGER.test(id)) for (const q of fingerPieces(OLD_FINGER.exec(id)[1])) state.hidden.add(q); }
   state.quickHidden = [];
   modesty.shown = !!sn.pp; $('#private-parts')?.repaint();
+  if (bone) { bone.set(sn.bh || 0); if (sn.bh && PATIENT) bone.open(); else if (!sn.bh) bone.close(); }
   applyVisibility();
 }
 // add ?name=1 to a link, before its #hash
@@ -1137,11 +1147,64 @@ function frameFreeArea() {
   const phone = w <= 760;
   let bottom = $('.toolbar').getBoundingClientRect().top - 8;
   if (phone && !info.classList.contains('hidden')) bottom = info.getBoundingClientRect().top - 8;
+  const bc = $('#bone-card'); if (phone && bc && !bc.classList.contains('hidden')) bottom = Math.min(bottom, bc.getBoundingClientRect().top - 8);
   const shift = phone ? (h / 2 - (top + bottom) / 2) : 0;
   camera.setViewOffset(w, h, 0, shift, w, h);
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
+
+// ---------- bone health meter ----------
+// Every bone gets the shared porous/pale shader; at the severe end a few vertebrae (spine page) collapse into wedges.
+let bone = null;
+const wedges = [];
+function setupBoneHealth() {
+  for (const mesh of Object.values(meshes)) if (mesh.userData.info.kind === 'bone') patchBoneHealth(mesh.material);
+  // spine page: T7, T11, T12 and L1 collapse at the front; their discs follow
+  const ids = Object.keys(WEDGES).filter((id) => meshes[id]);
+  if (ids.length) {
+    const centre = (id) => { const g = meshes[id].geometry; if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox.getCenter(new THREE.Vector3()); };
+    const disc = (a, b) => meshes[`disc_${a}_${b}`];
+    const one = [1, 1, 1];
+    const verts = ids.map((id) => {
+      const k = SPINE_ORDER.indexOf(id), up = centre(SPINE_ORDER[k - 1]).sub(centre(SPINE_ORDER[k + 1]));
+      const attr = meshes[id].geometry.attributes.position;
+      return { arr: attr.array, start: 0, count: attr.count, s: one, cm: 1, amount: WEDGES[id], up: up.toArray(), mesh: meshes[id] };
+    });
+    const discMap = new Map();
+    ids.forEach((id, v) => {
+      const k = SPINE_ORDER.indexOf(id);
+      for (const [m, side] of [[disc(SPINE_ORDER[k - 1], id), 1], [disc(id, SPINE_ORDER[k + 1]), -1]]) {
+        if (!m) continue;
+        if (!discMap.has(m)) { const attr = m.geometry.attributes.position; discMap.set(m, { arr: attr.array, start: 0, count: attr.count, s: one, refs: [], mesh: m }); }
+        discMap.get(m).refs.push({ v, side });
+      }
+    });
+    const apply = makeCollapse({ verts, discs: [...discMap.values()] });
+    wedges.push({ apply, k: 0, meshes: [...verts.map((x) => x.mesh), ...[...discMap.keys()]], marked: verts.map((x) => x.mesh) });
+  }
+  bone = mountBoneHealth({ side: 'left', onChange: applyBone, spine: wedges.length > 0,
+    note: wedges.length ? '' : 'Collapsed vertebrae are shown on the Spine page and in the Whole body.' });
+  bone.onClose(() => { syncBoneBtn(); frameFreeArea(); });
+}
+function applyBone(v) {
+  BONE_LOSS.value = v / 100;
+  const k = wedgeAmount(v);
+  for (const w of wedges) {
+    if (Math.abs(w.k - k) < 1e-4) continue;
+    w.k = k; w.apply(k);
+    for (const m of w.meshes) { const g = m.geometry; g.attributes.position.needsUpdate = true; g.computeBoundingSphere(); g.boundingBox = null; g.boundsTree?.refit(); }
+    for (const m of w.marked) m.material.userData.boneHealth.uBHMark.value = k;
+  }
+  syncBoneBtn();
+}
+function syncBoneBtn() {
+  if (!bone) return;
+  const b = $('#bone-btn'), pb = $('#pt-bone'), v = bone.value();
+  if (b) { b.textContent = v ? `${bone.label()}…` : 'Bone health…'; b.setAttribute('aria-pressed', String(bone.isOpen())); }
+  if (pb) { pb.hidden = !v; pb.setAttribute('aria-pressed', String(bone.isOpen())); }
+  frameFreeArea();
+}
 
 // fps counter (shown with ?fps)
 const fpsEl = $('#fps'); let frames = 0, fpsT = performance.now();
@@ -1168,6 +1231,7 @@ function loop(now) {
   const t0 = performance.now();
   await loadAnatomy();
   injuries = new InjuryManager(scene, meshes);
+  setupBoneHealth();
   computeLabelAnchors(); buildLabels();
   $('#inj-picker').innerHTML = '<option value="">Choose a structure…</option>' + groupedInjuryOptions();
   applyVisibility();
@@ -1199,6 +1263,7 @@ function loop(now) {
     camera.position.copy(controls.target).add(new THREE.Vector3(x, y, z).normalize().multiplyScalar(d || HOME_DIST));
   }
   if (qs.has('sel')) { select(qs.get('sel')); if (qs.has('iso')) toggleIsolate(true); if (qs.has('zoom')) { anim = null; const c = focusCenter(state.selected); const d = camera.position.clone().sub(controls.target).normalize(); camera.position.copy(c).add(d.multiplyScalar(focusRadius(state.selected) * 5 + 9)); controls.target.copy(c); } }
+  if (qs.has('bone')) { bone.set(Number(qs.get('bone'))); bone.open(); syncBoneBtn(); }
   await openFromHash();
   // links from the home page and the search box on other pages: ?pick=<common injury>, ?find=<structure>
   if (!PATIENT && qs.has('pick')) applyCommon(COMMON.find((c) => c.key === qs.get('pick') && c.limb === LIMB));
@@ -1208,6 +1273,7 @@ function loop(now) {
     LIMB === 'leg' || LIMB === 'hand' ? `Side shown: ${state.side === 'left' ? 'left' : 'right'}.` : '',
     `Mode: ${state.mode === 'injury' ? 'Injury (marking injuries)' : 'Explore'}.`,
     `Layers: ${$('#peel-label').textContent}.${state.xray ? ' Bone is see-through.' : ''}`,
+    bone.value() ? `Bone health meter: ${stageOf(bone.value()).name} (illustrative T-score about ${tScoreOf(bone.value()).toFixed(1)}).` : '',
   ] });
   $('#loading').classList.add('done');
   window.__ready = { loadMs: Math.round(performance.now() - t0) };

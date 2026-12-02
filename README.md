@@ -300,6 +300,30 @@ The body data is built by `scripts/build-body.mjs` from the npm package `@dagno/
 - the skin is smoothed over the groin and raised over the breast tissue. Height, build and face stay those of the
   reference body. (The ready-made female body in open-anatomy-3d was tried first, but its pelvis and hands are distorted.)
 
+## Bone health meter (v0.34.0-preview)
+
+A **Bone health** slider shows bone thinning (osteopenia and osteoporosis) on every 3D page: the leg, hand, shoulder,
+spine and skull pages (**Display → Bone health…**) and the whole body (**Bone health** in the toolbar).
+Glide it from **Healthy** through **Osteopenia** and **Osteoporosis** to **Severe**:
+- Every bone turns paler and chalkier and gets more and bigger pores (dark spots where the marrow shows), with patchy,
+  moth-eaten areas toward the severe end. Far away the pores blend into a duller, darker bone.
+- A magnified **Inside the bone** picture shows the outer shell (cortex) thinning and getting holes, and the inner mesh
+  of struts (trabeculae) getting thinner and then breaking, with fat replacing marrow.
+- The card names the stage, explains it in plain words, gives an illustrative DXA **T-score** (healthy about +0.5,
+  osteopenia −1 to −2.5, osteoporosis −2.5 and lower, down to about −4) and lists where fragility fractures happen
+  (wrist, hip, spine, upper arm).
+- At the severe end (from about 80 % of the slider), **T7, T12 and L2 collapse at the front into wedges** (compression
+  fractures), tinted orange, on the spine page and the whole body. The discs next to them follow so no gap opens.
+- Share links and cases keep the level (patients get a **Bone** button to reopen the card); `?bone=0..100` opens the
+  page at that level (for screenshots).
+
+**For doctor review:** it is an illustration, not a model of real bone. Points to check: the stage cut-offs and T-score
+scale on the slider (0, 20, 50, 80 % = +0.5, −1, −2.5, about −3.4), the stage wording, the outside of the bone being
+shown as porous (in reality the outer surface changes little; the loss is mostly inside), the choice of collapsed
+levels (T7, T12, L2, picked apart so each disc follows only one) and how much they collapse (30 to 45 % of the front
+height), the discs next to a collapsed vertebra getting taller at the front instead of the spine bending forward
+(real wedge fractures tip the spine into a rounded back), and the "4 cm or more" height loss sentence.
+
 ## Where does it hurt? (`pain.html`, for patients)
 
 A page for patients to show their doctor where they feel pain, on a plain 3D body (male or female).
@@ -418,6 +442,9 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
   hamstring strain, calf strain, bruised thigh (dead leg), compartment syndrome of the shin, crushed lower leg (crushed
   muscle, shin bone in several pieces, broken fibula), open fracture of the shin, DVT, fibular nerve injury (foot drop),
   low back muscle strain and crushed fingertip. All soft tissue injuries and their wording are for doctor review.
+- v0.34.0-preview: Bone health meter: a slider from healthy bone to severe osteoporosis on every 3D page and the whole
+  body; bones turn porous and paler, a magnified picture shows the inner mesh thinning and breaking, and at the severe
+  end T7, T12 and L2 collapse into wedges. See *Bone health meter* above, including what is for doctor review.
 - v0.31.0-preview: Back Pain and Sciatica (`back-move.html`): pick weak core or buttock muscles, tight hamstrings or hip
   flexors, a rounded back or bending from the hips, a heavy box, a disc bulge or a narrow nerve opening; bend or lean and
   see the back of the discs stretched and the facet joints pressed, wear build up over many bends into disc tears and a
