@@ -454,6 +454,8 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
   hamstring strain, calf strain, bruised thigh (dead leg), compartment syndrome of the shin, crushed lower leg (crushed
   muscle, shin bone in several pieces, broken fibula), open fracture of the shin, DVT, fibular nerve injury (foot drop),
   low back muscle strain and crushed fingertip. All soft tissue injuries and their wording are for doctor review.
+- v0.34.1-preview: gout swelling smaller and the chalky crystal lumps sit outside it so they show; big toe arthritis spur
+  placed on top of the joint and seen side-on (quick picks can now look from another direction than the spot's).
 - v0.34.0-preview: Bone health meter: a slider from healthy bone to severe osteoporosis on every 3D page and the whole
   body; bones turn porous and paler, a magnified picture shows the inner mesh thinning and breaking, and at the severe
   end T7, T12 and L2 collapse into wedges. See *Bone health meter* above, including what is for doctor review.
