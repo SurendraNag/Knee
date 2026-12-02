@@ -669,6 +669,9 @@ function renderInjuryList() {
   const list = injuries ? injuries.list : [];
   $('#inj-listwrap').hidden = list.length === 0;
   $('#inj-list').innerHTML = list.map((inj, i) => { const s = injurySentence(inj);
+    // one condition shown on several bones (for example rheumatoid knuckles): explain it once, then point back to it
+    const first = inj.k ? list.findIndex((x) => x.k === inj.k && x.type === inj.type) : i;
+    if (first >= 0 && first < i) return `<li class="same"><span class="num">${i + 1}</span><span><b>${s.title}.</b>${otaTag(inj)} <span class="muted">Same condition as ${first + 1}.</span></span><button class="rm" data-rm="${i}" aria-label="Remove injury ${i + 1}">×</button></li>`;
     return `<li><span class="num">${i + 1}</span><span><b>${s.title}.</b>${otaTag(inj)} ${s.text}${moreLink(inj)}</span><button class="rm" data-rm="${i}" aria-label="Remove injury ${i + 1}">×</button></li>`; }).join('');
   $('#inj-list').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { recordInj(); injuries.remove(Number(b.dataset.rm)); state.lastQuick = null; $('#inj-move').hidden = true; renderInjuryList(); }));
   // tags

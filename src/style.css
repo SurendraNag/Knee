@@ -390,3 +390,4 @@ html:not(.patient) body.mode-injury .show-chip { left: var(--hist-right, 232px);
 }
 /* the whole-body page has its meter on the right, where the Ask AI button sits */
 html.bh-open .body-app .chat-fab { display: none; }
+#inj-list .muted { color: var(--muted); }

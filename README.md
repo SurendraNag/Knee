@@ -317,8 +317,9 @@ The body data is built by `scripts/build-body.mjs` from the npm package `@dagno/
 A **Bone health** slider shows bone thinning (osteopenia and osteoporosis) on every 3D page: the leg, hand, shoulder,
 spine and skull pages (**Display → Bone health…**) and the whole body (**Bone health** in the toolbar).
 Glide it from **Healthy** through **Osteopenia** and **Osteoporosis** to **Severe**:
-- Every bone turns paler and chalkier and gets more and bigger pores (dark spots where the marrow shows), with patchy,
-  moth-eaten areas toward the severe end. Far away the pores blend into a duller, darker bone.
+- Every bone turns paler and chalkier, with only a faint fine grain on the outside: a thin bone looks almost normal from
+  outside (v0.35: the earlier dark surface spots were removed because they looked like a tumour or infection). The bone
+  loss itself is shown in the magnified picture.
 - A magnified **Inside the bone** picture shows the outer shell (cortex) thinning and getting holes, and the inner mesh
   of struts (trabeculae) getting thinner and then breaking, with fat replacing marrow.
 - The card names the stage, explains it in plain words, gives an illustrative DXA **T-score** (healthy about +0.5,
@@ -454,6 +455,11 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
   hamstring strain, calf strain, bruised thigh (dead leg), compartment syndrome of the shin, crushed lower leg (crushed
   muscle, shin bone in several pieces, broken fibula), open fracture of the shin, DVT, fibular nerve injury (foot drop),
   low back muscle strain and crushed fingertip. All soft tissue injuries and their wording are for doctor review.
+- v0.34.2-preview: fixes from the two-surgeon review (AI-simulated): bone health no longer puts dark spots on the outside
+  of the bones (they looked like a tumour or infection; a thin bone looks almost normal from outside); severe "bone on
+  bone" arthritis now closes the joint gap where the cartilage is gone, with bigger spurs; the Ask AI button moves left of
+  the card so it no longer covers the text; a condition shown on several bones (rheumatoid hand) is explained once and
+  the other cards say "Same condition as 1".
 - v0.34.1-preview: gout swelling smaller and the chalky crystal lumps sit outside it so they show; big toe arthritis spur
   placed on top of the joint and seen side-on (quick picks can now look from another direction than the spot's).
 - v0.34.0-preview: Bone health meter: a slider from healthy bone to severe osteoporosis on every 3D page and the whole
