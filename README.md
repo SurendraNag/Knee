@@ -418,6 +418,15 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
   hamstring strain, calf strain, bruised thigh (dead leg), compartment syndrome of the shin, crushed lower leg (crushed
   muscle, shin bone in several pieces, broken fibula), open fracture of the shin, DVT, fibular nerve injury (foot drop),
   low back muscle strain and crushed fingertip. All soft tissue injuries and their wording are for doctor review.
+- v0.32.0-preview: Realistic fractures and dislocations. An AI-simulated orthopaedic surgeon reviewed all 90 quick picks and
+  found most broken-bone pictures used one flat cut across the whole bone. Now: bones stored together (all 24 ribs, teeth,
+  toes, nose bones) break only the one bone that was hit (a broken rib no longer cuts the whole chest); flat and irregular bones
+  get a local break near the spot; 19 common fractures have their typical pattern and shift (hip neck, kneecap, tibial
+  plateau, talus, Lisfranc, acetabulum, Weber B ankle, collarbone, olecranon, shoulder blade, wrist, boxer's, Bennett, pubic
+  ramus, L1 wedge compression, jaw, cheekbone, front tooth); hip, shoulder, elbow and kneecap dislocations and the AC
+  separation (grade III: collarbone end raised, CC ligaments torn) move the right way; small bones break into smaller pieces;
+  30 cards reworded (lumbar discs no longer mention the spinal cord). Review: `fracture-review-v0.31/review.md` in the
+  project files. All for doctor review.
 - v0.31.0-preview: Back Pain and Sciatica (`back-move.html`): pick weak core or buttock muscles, tight hamstrings or hip
   flexors, a rounded back or bending from the hips, a heavy box, a disc bulge or a narrow nerve opening; bend or lean and
   see the back of the discs stretched and the facet joints pressed, wear build up over many bends into disc tears and a
