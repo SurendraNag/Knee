@@ -51,6 +51,18 @@ left leg opens on the left leg.
      Grade I softened and slightly swollen, surface still smooth; II small surface cracks less than halfway deep; III deep cracks
      more than halfway, frayed surface; IV worn through, bone showing. A tag placed on the front of the kneecap moves to the
      same height and side on the cartilage behind it.
+   - **Cartilage and arthritis (v0.33, every page with joints)**: any bone can show **arthritis** in three stages (early:
+     cartilage thinning and small spurs; moderate: worn joint edge and bone spurs; severe, bone on bone: cartilage gone,
+     polished bone with grooves and small cysts, a ring of large spurs), **inflammatory arthritis** (for example rheumatoid:
+     swollen joint lining drawn see-through red, small erosions at the joint edge, cartilage thinned evenly) and **gout**
+     (chalky white crystal lumps beside the joint, a punched-out erosion, inflamed lining). Bones with modelled joint cartilage
+     also get **cartilage damage grade I to IV** (drawn like chondromalacia patella, on any joint) and a **loose cartilage piece
+     (OCD)**: an island of cartilage ringed by a crack, lifted and tilted a little. Tapping a joint's cartilage now picks the
+     bone under it. Patches are drawn smaller on small joints (hand, jaw).
+   - Clinicians (never the patient view) see an **ICD-10-CM code and a grade** beside these conditions, for the joint and side
+     shown: for example `ICD-10 M17.11 · K-L 3` for moderate right knee arthritis, `ICRS 3` for grade III cartilage damage.
+     Codes marked `?` still need a doctor to check them. Grades are the closest match to the picture (Kellgren-Lawrence for
+     arthritis, ICRS for cartilage), not a measurement.
 3. Tap the exact spot. The injury snaps to the nearest surface and gets a numbered red tag with a one-sentence explanation.
    Use the **Undo** and **Redo** arrows at the top left, the **×** next to an injury, or the red **Clear all** button.
 
@@ -418,6 +430,20 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
   hamstring strain, calf strain, bruised thigh (dead leg), compartment syndrome of the shin, crushed lower leg (crushed
   muscle, shin bone in several pieces, broken fibula), open fracture of the shin, DVT, fibular nerve injury (foot drop),
   low back muscle strain and crushed fingertip. All soft tissue injuries and their wording are for doctor review.
+- v0.33.0-preview: Cartilage and arthritis across joints. New injury types on bones: arthritis early / moderate / severe (bone
+  on bone), inflammatory arthritis (rheumatoid pattern), gout, cartilage damage grade I to IV on any joint's cartilage and a
+  loose cartilage piece (OCD). 20 new quick picks: knee arthritis early and severe, knee cartilage damage, knee OCD, ankle
+  arthritis, talus OCD, big toe arthritis (hallux rigidus), gout in the big toe; shoulder, AC joint and elbow arthritis,
+  elbow OCD (capitellum); thumb-base arthritis, Heberden's and Bouchard's nodes, rheumatoid arthritis of the hand, wrist
+  arthritis; neck arthritis C5-C6, sacroiliitis; jaw joint (TMJ) arthritis. Doctor-only ICD-10-CM codes and grades beside
+  them (`src/joint-codes.js`). Screenshots: `screenshots-v0.33.0-preview` in the project files.
+  **For doctor review**: (1) the look of each stage, especially the severe stage's cysts and polished bone and the size of the
+    spurs; (2) whether the inflammatory picture (red lining plus pits) reads as rheumatoid to a patient; (3) gout tophus size
+    and place (beside the big toe joint, inner side); (4) the OCD spots (knee: inner condyle, notch side; talus: inner dome;
+    elbow: capitellum); (5) every card's wording; (6) the ICD-10-CM codes, especially the ones marked `?` (TMJ M26.64-,
+    sacral spondylosis M47.818, gout of the spine, spine inflammatory M45.9) and the grade mapping (early = K-L 1-2, moderate =
+    K-L 3, severe = K-L 4; OCD = ICRS OCD III). Not built yet: avascular necrosis (hip, knee), pseudogout (CPPD), psoriatic
+    arthritis pattern, a slider that ages a joint from healthy to severe.
 - v0.32.0-preview: Realistic fractures and dislocations. An AI-simulated orthopaedic surgeon reviewed all 90 quick picks and
   found most broken-bone pictures used one flat cut across the whole bone. Now: bones stored together (all 24 ribs, teeth,
   toes, nose bones) break only the one bone that was hit (a broken rib no longer cuts the whole chest); flat and irregular bones

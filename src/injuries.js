@@ -22,7 +22,14 @@ export const T = {
   // cartilage behind the kneecap (v0.26): chondromalacia patella, grades I to IV (modified Outerbridge), drawn on the
   // patellar cartilage, which shares the kneecap's injury slots
   CM1: 71, CM2: 72, CM3: 73, CM4: 74,
+  // cartilage and arthritis across joints (v0.33, for doctor review): cartilage damage grades I to IV on any joint's cartilage
+  // (drawn like chondromalacia), a loose osteochondral piece (OCD), arthritis in three stages (early, moderate = ARTHRITIS,
+  // severe), inflammatory arthritis (swollen lining, erosions) and gout (chalky crystal lumps, punched-out erosion)
+  CD1: 75, CD2: 76, CD3: 77, CD4: 78, OCD: 79, OA1: 81, OA3: 82, INFLAM: 83, GOUT: 84,
 };
+// injury types drawn on a joint's cartilage (a cartilage mesh shared by several bones shows these from all of them)
+export const CART_TYPES = new Set([26, 71, 72, 73, 74, 75, 76, 77, 78, 79, 81, 82, 83, 84]);
+const CD_SAY = 'Cartilage heals poorly on its own. Many people do well with exercises, weight control and pain relief; larger defects in active people can sometimes be repaired with surgery. Your clinician will say what applies to you.';
 // Dislocations (v0.30, simplified illustrations for doctor review): the whole bone turns about a pivot and shifts, so
 // its joint end comes out of the socket. pivot: a point as fractions of the bone's box (of `of`, when another bone's);
 // turn: rotation [x, y, z] in radians (axis times angle); shift: cm. A dislocation that moves two bones adds both.
@@ -154,7 +161,16 @@ export const INJURY_TYPES = {
     { type: T.CM2, only: 'chondro', label: 'Chondromalacia grade II', sub: 'Small surface cracks, less than half deep', say: () => `The cartilage behind the kneecap is softened, and its surface has started to roughen, with small cracks that go less than halfway into it (chondromalacia patella, grade II). ${CM_SAY}` },
     { type: T.CM3, only: 'chondro', label: 'Chondromalacia grade III', sub: 'Deep cracks, frayed surface', say: () => `The cartilage behind the kneecap has deeper cracks that reach more than halfway through it, and its surface is frayed (chondromalacia patella, grade III). The rough surface can grind or click as the kneecap moves. ${CM_SAY}` },
     { type: T.CM4, only: 'chondro', label: 'Chondromalacia grade IV', sub: 'Worn through to the bone', say: () => `In this area the cartilage behind the kneecap has worn away completely, so the bone underneath is showing (chondromalacia patella, grade IV). This is the same as arthritis of the joint between the kneecap and the thigh bone.` },
-    { type: T.ARTHRITIS, label: 'Arthritis (bone spurs)', sub: 'Worn joint edge, bony lumps', say: (s) => `The joint surface of the ${s} is worn here, and the bone has grown small lumps (bone spurs) at the edge. This is osteoarthritis; it can cause stiffness and aching.` },
+    { type: T.CD1, only: 'cart', label: 'Cartilage damage grade I', sub: 'Softened, still smooth', say: (s) => `The smooth cartilage that covers the joint end of the ${s} has become soft and slightly swollen in this area (grade I). Its surface is still smooth. Changes like this often cause few symptoms.` },
+    { type: T.CD2, only: 'cart', label: 'Cartilage damage grade II', sub: 'Small surface cracks, less than half deep', say: (s) => `The cartilage on the joint end of the ${s} is softened here, and its surface has started to roughen, with small cracks that go less than halfway into it (grade II). ${CD_SAY}` },
+    { type: T.CD3, only: 'cart', label: 'Cartilage damage grade III', sub: 'Deep cracks, frayed surface', say: (s) => `The cartilage on the joint end of the ${s} has deep cracks here that reach more than halfway through it, and its surface is frayed (grade III). The rough patch can catch, click or ache when the joint moves. ${CD_SAY}` },
+    { type: T.CD4, only: 'cart', label: 'Cartilage damage grade IV', sub: 'Worn through to the bone', say: (s) => `In this area the cartilage on the joint end of the ${s} has gone completely, so the bone underneath is showing (grade IV). A small patch like this is a cartilage defect; when it spreads over the joint it is arthritis. ${CD_SAY}` },
+    { type: T.OCD, only: 'cartAny', label: 'Loose cartilage piece (OCD)', sub: 'Cartilage and bone coming loose', say: (s) => `A small patch of cartilage, with a thin layer of the bone under it, is coming loose from the joint end of the ${s}: a crack runs all the way around it (an osteochondral lesion; in children and young adults this is often osteochondritis dissecans, OCD). If the piece comes free it can float in the joint and make it catch or lock. Small, stable pieces in young people often heal with rest; loose pieces may need surgery to fix or remove them.` },
+    { type: T.OA1, label: 'Arthritis: early', sub: 'Cartilage thinning, small spurs', say: (s) => `The cartilage on the joint surface of the ${s} has started to thin and roughen here, and the bone has grown small lumps (bone spurs) at the joint edge: early osteoarthritis. Many people with changes like this have only mild symptoms; regular exercise and a healthy weight help protect the joint.` },
+    { type: T.ARTHRITIS, label: 'Arthritis: moderate (bone spurs)', sub: 'Worn joint edge, bony lumps', say: (s) => `The joint surface of the ${s} is worn here, and the bone has grown small lumps (bone spurs) at the edge. This is osteoarthritis; it can cause stiffness and aching.` },
+    { type: T.OA3, label: 'Arthritis: severe (bone on bone)', sub: 'Cartilage gone, large spurs', say: (s) => `The cartilage on the joint surface of the ${s} has worn away here, so bone rubs on bone. The bone underneath has become hard and polished, small fluid-filled holes (cysts) can form in it, and large bony lumps (bone spurs) have grown around the edge. This is severe osteoarthritis; it often causes pain, stiffness and a change in the shape of the joint. When exercise, pain relief and injections no longer help, a joint replacement or other operation may be offered.` },
+    { type: T.INFLAM, label: 'Inflammatory arthritis (e.g. rheumatoid)', sub: 'Swollen joint lining, bone erosions', say: (s) => `The lining of the joint next to the ${s} is inflamed and swollen (shown in red). In inflammatory arthritis, such as rheumatoid arthritis, the body's own immune system attacks this lining. Over time it can thin the cartilage across the whole joint and eat small holes (erosions) into the bone at the joint edge. Medicines started early can control it and protect the joints.` },
+    { type: T.GOUT, label: 'Gout (crystal deposits)', sub: 'Chalky crystal lumps, inflamed joint', say: (s) => `Crystals of uric acid have built up in the joint next to the ${s}. They set off sudden attacks of a hot, red, very painful, swollen joint (gout). Over years they can form chalky lumps (tophi, shown in white) that wear holes in the bone. Medicines that lower uric acid prevent attacks and slowly dissolve the crystals.` },
     { type: T.PLATE, treatment: true, label: 'Plate and screws', sub: 'Metal plate on the bone', say: (s) => `A metal plate is screwed onto the ${s} to hold the broken pieces in line while the bone heals.` },
     { type: T.ROD, treatment: true, only: 'long', label: 'Rod inside the bone (nail)', sub: 'Metal rod down the middle', say: (s) => `A metal rod (an intramedullary nail) runs down the inside of the ${s}, locked with a screw at each end, to hold the break in line while it heals. It usually stays in.` },
     { type: T.SCREWS, treatment: true, label: 'Screws', sub: 'Screws across the break', say: (s) => `Metal screws hold the pieces of the ${s} together.` },
@@ -175,7 +191,9 @@ export const typeInfo = (kind, type) => INJURY_TYPES[kind].find((t) => t.type ==
 // stress fractures or bone bruises on skull bones or teeth). Saved injuries of other types still render through typeInfo.
 // `only`: a type for some structures only (`vertebra`: vertebrae; `long`: the long bones, which can take a rod)
 const LONG = new Set(['femur', 'tibia', 'humerus', 'radius', 'ulna', 'fibula']);
-const onlyOk = (t, id) => !t.only || (t.only === 'long' ? LONG.has(id) : STRUCTURES[id]?.[t.only]);
+// `cart`: bones with joint cartilage in the model (except the kneecap, whose cartilage types are chondromalacia); `cartAny`: with the kneecap
+const hasCart = (id) => (CARTILAGE_OF[id] || []).some((c) => c !== 'costal_cartilage');
+const onlyOk = (t, id) => !t.only || (t.only === 'long' ? LONG.has(id) : t.only === 'cart' ? hasCart(id) && !STRUCTURES[id]?.chondro : t.only === 'cartAny' ? hasCart(id) : STRUCTURES[id]?.[t.only]);
 export const injuryTypesFor = (id) => { const k = injuryKind(id), only = STRUCTURES[id]?.injuryTypes; return k ? INJURY_TYPES[k].filter((t) => (!only || only.includes(t.type) || (t.treatment && t.type !== T.ROD && t.type !== T.REPLACE)) && onlyOk(t, id)) : []; };
 
 // ---------------- GLSL ----------------
@@ -195,6 +213,7 @@ uniform vec4 uInjD[${MAX}];
 uniform vec4 uInjE[${MAX}];
 uniform vec4 uFlap;
 varying vec3 vIP; varying float vIU; varying float vIV; varying float vIR; varying float vSide; varying float vPiece; varying float vNear;
+const float INJ_SC = ${(CFG.injuryScale ?? 1).toFixed(3)}; // cartilage and arthritis patches are drawn smaller on small joints (hand, jaw)
 `;
 
 // bone: A = point.xyz, type   B = dir.xyz, seed   C = surface normal.xyz, sideSign
@@ -225,14 +244,49 @@ for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
     }
   }
   if (ty == 22) { float d = length(position - p); injPos += objectNormal * 0.14 * exp(-d * d / 0.35); }
-  if (ty == 26) { float d = length(position - p); float f = 1.0 - smoothstep(0.4, 1.4, d);
-    float bump = smoothstep(0.45, 0.8, inz(position * 3.2 + uInjB[i].w)); injPos += objectNormal * (0.1 + 0.5 * bump) * f; }
+  if (ty == 26) { float d = length(position - p) / INJ_SC; float f = 1.0 - smoothstep(0.4, 1.4, d);
+    float bump = smoothstep(0.45, 0.8, inz(position / INJ_SC * 3.2 + uInjB[i].w)); injPos += objectNormal * (0.1 + 0.5 * bump) * f * INJ_SC; }
+  // early arthritis: small spurs on the bone, slightly thinned cartilage
+  if (ty == 81) { float d = length(position - p) / INJ_SC; float f = 1.0 - smoothstep(0.3, 1.1, d);
+    #ifdef INJ_CART
+    injPos -= objectNormal * 0.04 * f * INJ_SC;
+    #else
+    float bump = smoothstep(0.55, 0.85, inz(position / INJ_SC * 3.6 + uInjB[i].w)); injPos += objectNormal * (0.03 + 0.2 * bump) * f * INJ_SC;
+    #endif
+  }
+  // severe arthritis: the worn middle is flattened, large spurs grow in a ring around it
+  if (ty == 82) { float d = length(position - p) / INJ_SC + (inz(position / INJ_SC * 1.3 + uInjB[i].w) - 0.5) * 0.5;
+    #ifndef INJ_CART
+    float ring = smoothstep(1.0, 1.6, d) * (1.0 - smoothstep(2.0, 2.9, d));
+    float bump = smoothstep(0.35, 0.8, inz(position / INJ_SC * 2.4 + uInjB[i].w));
+    injPos += objectNormal * ((0.25 + 0.85 * bump) * ring - 0.12 * (1.0 - smoothstep(0.6, 1.3, d))) * INJ_SC;
+    #endif
+  }
+  // inflammatory arthritis: small erosions (pits) at the joint edge; cartilage thinned evenly
+  if (ty == 83) { float d = length(position - p) / INJ_SC;
+    #ifdef INJ_CART
+    injPos -= objectNormal * 0.05 * (1.0 - smoothstep(1.6, 3.0, d)) * INJ_SC;
+    #else
+    float pit = smoothstep(0.66, 0.78, inz(position / INJ_SC * 3.0 + uInjB[i].w)) * (1.0 - smoothstep(0.8, 1.9, d));
+    injPos -= objectNormal * 0.16 * pit * INJ_SC;
+    #endif
+  }
+  // gout: one punched-out erosion with an overhanging edge
+  if (ty == 84) { float d = length(position - p) / INJ_SC;
+    #ifndef INJ_CART
+    injPos += objectNormal * (0.1 * smoothstep(0.35, 0.55, d) * (1.0 - smoothstep(0.55, 0.85, d)) - 0.3 * (1.0 - smoothstep(0.3, 0.5, d))) * INJ_SC;
+    #endif
+  }
   if (ty == 27) { injPos += vec3(0.0, 0.0, 0.75); }
   if (ty == 28) { float ang = length(uInjB[i].xyz); vec3 ax = ang > 0.0001 ? uInjB[i].xyz / ang : vec3(1.0, 0.0, 0.0);
     injPos = p + irot(injPos - p, ax, ang) + uInjC[i].xyz; objectNormal = irot(objectNormal, ax, ang); }
   #ifdef INJ_CART
-  if (ty >= 71 && ty <= 73) { float d = length(position - p); float R = ty == 71 ? 1.5 : ty == 72 ? 1.4 : 1.7;
-    injPos += objectNormal * (ty == 71 ? 0.11 : 0.06) * (1.0 - smoothstep(R * 0.35, R, d + (inz(position * 2.0 + uInjB[i].w) - 0.5) * 0.4)); }
+  int cg = ty >= 75 && ty <= 78 ? ty - 4 : ty; // cartilage damage grades I to IV are drawn like chondromalacia
+  if (cg >= 71 && cg <= 73) { float d = length(position - p) / INJ_SC; float R = cg == 71 ? 1.5 : cg == 72 ? 1.4 : 1.7;
+    injPos += objectNormal * (cg == 71 ? 0.11 : 0.06) * INJ_SC * (1.0 - smoothstep(R * 0.35, R, d + (inz(position / INJ_SC * 2.0 + uInjB[i].w) - 0.5) * 0.4)); }
+  // OCD: an island of cartilage, ringed by a crack, lifted and tilted a little (loose in its bed)
+  if (ty == 79) { vec3 r = position - p; float d = length(r) / INJ_SC + (inz(position / INJ_SC * 2.2 + uInjB[i].w) - 0.5) * 0.25;
+    if (d < 0.8) injPos += objectNormal * (0.1 * INJ_SC + 0.09 * dot(r, uInjB[i].xyz)); }
   #endif
   // soft tissue
   if (ty == 32) { vec3 r0 = position - p; float dy = r0.y; float rad = length(r0 - vec3(0.0, dy, 0.0));
@@ -298,13 +352,69 @@ const BONE_FRAG = /* glsl */ `
       col = mix(col, ty == 53 ? vec3(0.45, 0.02, 0.04) : vec3(0.8, 0.3, 0.3), (1.0 - smoothstep(0.3, 1.2, band)) * (1.0 - smoothstep(1.5, 2.5, length(rel))) * 0.8); }
     if (ty == 54) { float f = 1.0 - smoothstep(1.0, 3.6, length(rel)); col = mix(col, vec3(0.3, 0.03, 0.08), f * 0.9); }
     if (ty == 26) {
-      float d = length(rel); float f = 1.0 - smoothstep(0.4, 1.5, d);
+      float d = length(rel) / INJ_SC; float f = 1.0 - smoothstep(0.4, 1.5, d);
       #ifdef INJ_CART
-      if (d + (inz(vIP * 2.5 + seed) - 0.5) * 0.6 < 1.15) discard; // the cartilage is worn through here
+      if (d + (inz(vIP / INJ_SC * 2.5 + seed) - 0.5) * 0.6 < 1.15) discard; // the cartilage is worn through here
       #endif
-      col = mix(col, vec3(0.80, 0.72, 0.52), f * 0.55 * (0.6 + 0.4 * inz(vIP * 6.0)));
+      col = mix(col, vec3(0.80, 0.72, 0.52), f * 0.55 * (0.6 + 0.4 * inz(vIP / INJ_SC * 6.0)));
     }
-    if (ty >= 71 && ty <= 74) {
+    if (ty == 81) { // early arthritis
+      float d = length(rel) / INJ_SC + (inz(vIP / INJ_SC * 1.6 + seed) - 0.5) * 0.4; float f = 1.0 - smoothstep(0.5, 1.4, d);
+      #ifdef INJ_CART
+      col = mix(col, mix(vec3(0.84, 0.77, 0.58), vec3(0.74, 0.65, 0.48), inz(vIP / INJ_SC * 5.0 + seed)), f * 0.75);
+      float c1 = abs(inz(vIP / INJ_SC * 5.5 + seed) - 0.5);
+      col = mix(col, vec3(0.42, 0.32, 0.24), (1.0 - smoothstep(0.02, 0.05, c1)) * f * 0.6);
+      #else
+      col = mix(col, vec3(0.82, 0.74, 0.55), f * 0.35);
+      #endif
+    }
+    if (ty == 82) { // severe arthritis
+      float d = length(rel) / INJ_SC + (inz(vIP / INJ_SC * 1.3 + seed) - 0.5) * 0.5;
+      #ifdef INJ_CART
+      if (d < 2.0) discard; // cartilage gone: bone on bone
+      col = mix(col, vec3(0.55, 0.45, 0.33), (1.0 - smoothstep(2.0, 2.7, d)) * 0.8 * (0.6 + 0.4 * inz(vIP / INJ_SC * 12.0 + seed)));
+      #else
+      float core = 1.0 - smoothstep(1.2, 1.9, d);
+      // hard, polished bone (eburnation) with grooves, small cysts under it; yellowed spurs around
+      float groove = 1.0 - smoothstep(0.03, 0.09, abs(fract(dot(rel, dir) / INJ_SC * 2.2 + inz(vIP / INJ_SC * 2.0) * 0.6) - 0.5));
+      col = mix(col, mix(vec3(0.95, 0.91, 0.82), vec3(0.70, 0.60, 0.48), groove * 0.7), core * 0.9);
+      float cyst = (1.0 - smoothstep(0.05, 0.12, length(fract(vIP / INJ_SC * 1.7 + seed) - 0.5) - 0.16)) * (1.0 - smoothstep(0.6, 1.3, d));
+      col = mix(col, vec3(0.38, 0.27, 0.22), cyst * 0.85);
+      col = mix(col, vec3(0.80, 0.70, 0.50), smoothstep(1.4, 1.9, d) * (1.0 - smoothstep(2.4, 3.0, d)) * 0.55);
+      #endif
+    }
+    if (ty == 83) { // inflammatory arthritis
+      float d = length(rel) / INJ_SC;
+      #ifdef INJ_CART
+      col = mix(col, vec3(0.80, 0.70, 0.56), (1.0 - smoothstep(1.8, 3.2, d)) * 0.55); // thinned evenly, dull
+      #else
+      float pit = smoothstep(0.66, 0.78, inz(vIP / INJ_SC * 3.0 + seed)) * (1.0 - smoothstep(0.8, 1.9, d));
+      col = mix(col, vec3(0.86, 0.52, 0.48), (1.0 - smoothstep(1.0, 2.6, d)) * 0.4); // inflamed, more blood flow
+      col = mix(col, vec3(0.42, 0.18, 0.16), pit * 0.9);
+      #endif
+    }
+    if (ty == 84) { // gout
+      float d = length(rel) / INJ_SC;
+      #ifdef INJ_CART
+      col = mix(col, vec3(0.98, 0.97, 0.93), step(0.7, inz(vIP / INJ_SC * 9.0 + seed)) * (1.0 - smoothstep(1.0, 2.2, d)) * 0.9); // crystals on the cartilage
+      #else
+      col = mix(col, vec3(0.86, 0.52, 0.48), (1.0 - smoothstep(0.8, 2.2, d)) * 0.4);
+      col = mix(col, vec3(0.36, 0.2, 0.16), (1.0 - smoothstep(0.38, 0.5, d)) * 0.85);
+      #endif
+    }
+    if (ty == 79) { // OCD: crack around the island; bone under it darker (oedema, a thin layer coming away)
+      float d = length(rel) / INJ_SC + (inz(vIP / INJ_SC * 2.2 + seed) - 0.5) * 0.25;
+      #ifdef INJ_CART
+      if (abs(d - 0.8) < 0.09) discard;
+      col = mix(col, vec3(0.86, 0.78, 0.56), (1.0 - smoothstep(0.62, 0.8, d)) * 0.55);
+      col = mix(col, vec3(0.55, 0.45, 0.36), smoothstep(0.62, 0.71, d) * (1.0 - smoothstep(0.71, 0.8, d)) * 0.6); // the island's edge
+      #else
+      col = mix(col, vec3(0.30, 0.18, 0.14), (1.0 - smoothstep(0.06, 0.14, abs(d - 0.8))) * 0.9);
+      col = mix(col, vec3(0.62, 0.42, 0.36), (1.0 - smoothstep(0.6, 0.8, d)) * 0.5);
+      #endif
+    }
+    int cgf = ty >= 75 && ty <= 78 ? ty - 4 : ty; // cartilage damage grades I to IV are drawn like chondromalacia
+    if (cgf >= 71 && cgf <= 74) { int ty = cgf; vec3 rel = rel / INJ_SC; vec3 vIP = vIP / INJ_SC;
       // chondromalacia: patch on the cartilage behind the kneecap; size and depth grow with the grade
       float R = ty == 71 ? 1.7 : ty == 72 ? 1.7 : ty == 73 ? 1.9 : 2.0;
       float d = length(rel) + (inz(vIP * 1.6 + seed) - 0.5) * 0.45;
@@ -547,27 +657,35 @@ export class InjuryManager {
     this.metalMat = new THREE.MeshStandardMaterial({ color: 0xb9c2cc, metalness: 0.85, roughness: 0.28, side: THREE.DoubleSide });
     this.castMat = new THREE.MeshStandardMaterial({ color: 0xdfe8f2, roughness: 0.95, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
     this.braceMat = new THREE.MeshStandardMaterial({ color: 0x2c3e66, roughness: 0.7, side: THREE.DoubleSide });
-    const linkedCart = new Set();
+    this.swellMat = new THREE.MeshStandardMaterial({ color: 0xd2484a, roughness: 0.55, transparent: true, opacity: 0.45, depthWrite: false });
+    this.tophusMat = new THREE.MeshStandardMaterial({ color: 0xf3efe2, roughness: 1, flatShading: true });
+    const newUniforms = (id) => ({
+      uInjN: { value: 0 },
+      uInjA: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
+      uInjB: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
+      uInjC: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
+      uInjD: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
+      uInjE: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
+      uFlap: { value: STRUCTURES[id]?.flapToward ? new THREE.Vector4(...STRUCTURES[id].flapToward, 1) : new THREE.Vector4() },
+    });
+    // cartilage meshes have their own injury slots, filled from the bones they cover (see rebuild); a cartilage shared by several
+    // bones (the foot, the finger joints) shows the cartilage and arthritis injuries of all of them
+    this.carts = {};
+    for (const id of Object.keys(meshes)) if (injuryKind(id)) for (const c of CARTILAGE_OF[id] || []) if (meshes[c]) (this.carts[c] ||= { owners: [] }).owners.push(id);
+    for (const [c, k] of Object.entries(this.carts)) { k.uniforms = newUniforms(c); addPieceAttribute(meshes[c].geometry, false, -1); patchMaterial(meshes[c].material, k.uniforms, 'bone', true); }
+    this.cartOwner = {}; // for a tap on a cartilage: the bones under it
+    for (const [c, k] of Object.entries(this.carts)) this.cartOwner[c] = k.owners;
     for (const [id, mesh] of Object.entries(meshes)) {
       const kind = injuryKind(id);
       if (!kind) continue;
-      const uniforms = {
-        uInjN: { value: 0 },
-        uInjA: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
-        uInjB: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
-        uInjC: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
-        uInjD: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
-        uInjE: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
-        uFlap: { value: STRUCTURES[id].flapToward ? new THREE.Vector4(...STRUCTURES[id].flapToward, 1) : new THREE.Vector4() },
-      };
+      const uniforms = newUniforms(id);
       // soft tissue is drawn like bone (by position on the surface), whatever the mesh's shape
       const family = ['bone', 'muscle', 'skin', 'nerve', 'vessel'].includes(kind) ? 'bone' : 'sweep';
       if (family === 'sweep') addSweepAttributes(mesh.geometry);
       else addPieceAttribute(mesh.geometry, kind === 'bone');
       patchMaterial(mesh.material, uniforms, family);
-      const linked = [mesh];
-      // a cartilage mesh shared by several bones (foot) follows the first bone that claims it
-      for (const c of CARTILAGE_OF[id] || []) if (meshes[c] && !linkedCart.has(c)) { linkedCart.add(c); addPieceAttribute(meshes[c].geometry, false, -1); patchMaterial(meshes[c].material, uniforms, 'bone', true); linked.push(meshes[c]); }
+      // a cartilage that belongs to this bone only turns its back faces on with it (a break opens both)
+      const linked = [mesh, ...(CARTILAGE_OF[id] || []).filter((c) => this.carts[c]?.owners.length === 1).map((c) => meshes[c])];
       this.targets[id] = { kind, family, uniforms, linked };
     }
   }
@@ -584,14 +702,19 @@ export class InjuryManager {
   }
 
   // Chondromalacia sits on the cartilage behind the kneecap. A tap on the bone (often its front) moves to the
-  // matching spot on that cartilage: same height, same inner/outer side.
+  // matching spot on that cartilage: same height, same inner/outer side. Cartilage damage and OCD on other bones move to the
+  // nearest point of the bone's nearest cartilage.
   snapToCartilage(id, type, anchor) {
-    if (type < T.CM1 || type > T.CM4) return anchor;
-    const cid = (CARTILAGE_OF[id] || [])[0], cm = cid && this.meshes[cid], bm = this.meshes[id];
+    if (!(type >= T.CM1 && type <= T.OCD)) return anchor;
+    const p = new THREE.Vector3().fromArray(anchor.p), bm = this.meshes[id];
+    let cm = null, r = null;
+    for (const c of (CARTILAGE_OF[id] || []).filter((c) => c !== 'costal_cartilage')) {
+      const m = this.meshes[c]; if (!m) continue;
+      const rr = m.geometry.boundsTree.closestPointToPoint(p); if (!r || rr.distance < r.distance) { r = rr; cm = m; }
+    }
     if (!cm) return anchor;
-    const cg = cm.geometry, p = new THREE.Vector3().fromArray(anchor.p);
-    let r = cg.boundsTree.closestPointToPoint(p);
-    if (r.distance > 0.6) {
+    const cg = cm.geometry;
+    if (r.distance > 0.6 && STRUCTURES[id].chondro) {
       if (!cg.boundingBox) cg.computeBoundingBox(); if (!bm.geometry.boundingBox) bm.geometry.computeBoundingBox();
       const cc = cg.boundingBox.getCenter(new THREE.Vector3()), bc = bm.geometry.boundingBox.getCenter(new THREE.Vector3());
       const off = p.clone().sub(bc); off.z = 0;
@@ -710,6 +833,8 @@ export class InjuryManager {
             C.set(n.x, n.y, n.z, inj.type === T.SHATTERED ? (isLong(this.meshes[id].geometry) || this.meshes[id].geometry.boundingSphere.radius > 2.5 ? 1 : 0.55) : 1);
           }
           if (inj.type === T.SHATTERED) this.addFragments(p, n, dir, inj.seed, C.w);
+          if (inj.type === T.INFLAM || inj.type === T.GOUT) this.addSwelling(id, p, inj.type === T.GOUT ? 1.1 : 2.4);
+          if (inj.type === T.GOUT) this.addTophus(p, n, dir, inj.seed);
           if (inj.type >= 61 && inj.type <= 67) this.addTreatment(id, inj, p, n);
         } else {
           A.set(inj.anchor.u, 0, 0, inj.type); B.set(inj.seed * 10, 0, 0, 0);
@@ -717,6 +842,45 @@ export class InjuryManager {
           if (inj.type === T.GRAFT) this.addGraftScrews(id);
         }
       });
+    }
+    // cartilage: the injuries of the bone it covers (all of them: it moves with a break or dislocation), or for a cartilage
+    // shared by several bones, their cartilage and arthritis injuries
+    for (const k of Object.values(this.carts)) {
+      const U = k.uniforms, shared = k.owners.length > 1; let n = 0;
+      for (const o of k.owners) {
+        const t = this.targets[o]; if (!t) continue;
+        for (let i = 0; i < t.uniforms.uInjN.value && n < MAX; i++) {
+          if (shared && !CART_TYPES.has(Math.round(t.uniforms.uInjA.value[i].w))) continue;
+          for (const u of ['uInjA', 'uInjB', 'uInjC', 'uInjD', 'uInjE']) U[u].value[n].copy(t.uniforms[u].value[i]);
+          n++;
+        }
+      }
+      U.uInjN.value = n;
+    }
+  }
+
+  // ---------- inflammatory arthritis and gout: swollen joint lining, chalky crystal lumps (simplified, for doctor review) ----------
+  // the swollen lining: the bone's surface near the spot, pushed out and drawn see-through red (thickest in the middle)
+  addSwelling(id, p, R0) {
+    const sc = CFG.injuryScale ?? 1, R = R0 * sc, g = this.meshes[id].geometry, P = g.attributes.position.array, N = g.attributes.normal.array, I = g.index.array;
+    const pos = [], map = new Map(), idx = [];
+    const d2 = (i) => (P[i * 3] - p.x) ** 2 + (P[i * 3 + 1] - p.y) ** 2 + (P[i * 3 + 2] - p.z) ** 2;
+    const vert = (i) => { if (map.has(i)) return map.get(i); const k = pos.length / 3, f = 1 - d2(i) / (R * R), push = (0.12 + 0.5 * f * f) * sc;
+      pos.push(P[i * 3] + N[i * 3] * push, P[i * 3 + 1] + N[i * 3 + 1] * push, P[i * 3 + 2] + N[i * 3 + 2] * push); map.set(i, k); return k; };
+    for (let t = 0; t < I.length; t += 3) if (d2(I[t]) < R * R && d2(I[t + 1]) < R * R && d2(I[t + 2]) < R * R) idx.push(vert(I[t]), vert(I[t + 1]), vert(I[t + 2]));
+    if (!idx.length) return;
+    const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setIndex(idx); out.computeVertexNormals();
+    this._put(out, this.swellMat).renderOrder = 2;
+  }
+  // tophus: a cluster of chalky lumps beside the joint, next to the punched-out erosion
+  addTophus(p, n, dir, seed) {
+    const sc = CFG.injuryScale ?? 1, r = rng(seed + 0.53), perp = new THREE.Vector3().crossVectors(n, dir).normalize();
+    const c0 = p.clone().addScaledVector(dir, 0.75 * sc).addScaledVector(n, 0.25 * sc);
+    for (let k = 0; k < 7; k++) {
+      const a = r() * Math.PI * 2, d = r() * 0.45 * sc, size = (0.2 + r() * 0.22) * sc;
+      const c = c0.clone().addScaledVector(dir, Math.cos(a) * d).addScaledVector(perp, Math.sin(a) * d).addScaledVector(n, r() * 0.2 * sc);
+      const pts = []; for (let j = 0; j < 12; j++) { const v = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize().multiplyScalar(size * (0.75 + r() * 0.35)); pts.push(v); }
+      const g = new ConvexGeometry(pts); g.translate(c.x, c.y, c.z); this._put(g, this.tophusMat);
     }
   }
 
