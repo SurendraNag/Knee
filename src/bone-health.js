@@ -46,7 +46,7 @@ float bhPores(vec3 q, float loss, float density, float size){
   float hole = on * (1.0 - smoothstep(r - px, r + px, c.x));
   // far away a pore is smaller than a pixel: fade to the average darkening instead of flickering dots
   float far = smoothstep(0.25, 0.6, px);
-  return mix(hole, density * loss * r * r * 2.2, far);
+  return mix(hole, density * loss * 0.45, far);
 }`;
 
 // Patch a bone material. `world`: take positions in world space (the body page scales its meshes);
