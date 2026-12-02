@@ -833,7 +833,7 @@ export class InjuryManager {
             C.set(n.x, n.y, n.z, inj.type === T.SHATTERED ? (isLong(this.meshes[id].geometry) || this.meshes[id].geometry.boundingSphere.radius > 2.5 ? 1 : 0.55) : 1);
           }
           if (inj.type === T.SHATTERED) this.addFragments(p, n, dir, inj.seed, C.w);
-          if (inj.type === T.INFLAM || inj.type === T.GOUT) this.addSwelling(id, p, inj.type === T.GOUT ? 1.1 : 2.4);
+          if (inj.type === T.INFLAM || inj.type === T.GOUT) this.addSwelling(id, p, inj.type === T.GOUT ? 0.9 : 2.4, inj.type === T.GOUT ? 0.45 : 1);
           if (inj.type === T.GOUT) this.addTophus(p, n, dir, inj.seed);
           if (inj.type >= 61 && inj.type <= 67) this.addTreatment(id, inj, p, n);
         } else {
@@ -861,11 +861,11 @@ export class InjuryManager {
 
   // ---------- inflammatory arthritis and gout: swollen joint lining, chalky crystal lumps (simplified, for doctor review) ----------
   // the swollen lining: the bone's surface near the spot, pushed out and drawn see-through red (thickest in the middle)
-  addSwelling(id, p, R0) {
+  addSwelling(id, p, R0, thick = 1) {
     const sc = CFG.injuryScale ?? 1, R = R0 * sc, g = this.meshes[id].geometry, P = g.attributes.position.array, N = g.attributes.normal.array, I = g.index.array;
     const pos = [], map = new Map(), idx = [];
     const d2 = (i) => (P[i * 3] - p.x) ** 2 + (P[i * 3 + 1] - p.y) ** 2 + (P[i * 3 + 2] - p.z) ** 2;
-    const vert = (i) => { if (map.has(i)) return map.get(i); const k = pos.length / 3, f = 1 - d2(i) / (R * R), push = (0.12 + 0.5 * f * f) * sc;
+    const vert = (i) => { if (map.has(i)) return map.get(i); const k = pos.length / 3, f = 1 - d2(i) / (R * R), push = (0.12 + 0.5 * f * f) * sc * thick;
       pos.push(P[i * 3] + N[i * 3] * push, P[i * 3 + 1] + N[i * 3 + 1] * push, P[i * 3 + 2] + N[i * 3 + 2] * push); map.set(i, k); return k; };
     for (let t = 0; t < I.length; t += 3) if (d2(I[t]) < R * R && d2(I[t + 1]) < R * R && d2(I[t + 2]) < R * R) idx.push(vert(I[t]), vert(I[t + 1]), vert(I[t + 2]));
     if (!idx.length) return;
@@ -875,9 +875,9 @@ export class InjuryManager {
   // tophus: a cluster of chalky lumps beside the joint, next to the punched-out erosion
   addTophus(p, n, dir, seed) {
     const sc = CFG.injuryScale ?? 1, r = rng(seed + 0.53), perp = new THREE.Vector3().crossVectors(n, dir).normalize();
-    const c0 = p.clone().addScaledVector(dir, 0.75 * sc).addScaledVector(n, 0.25 * sc);
+    const c0 = p.clone().addScaledVector(dir, 0.55 * sc).addScaledVector(n, 0.5 * sc);
     for (let k = 0; k < 7; k++) {
-      const a = r() * Math.PI * 2, d = r() * 0.45 * sc, size = (0.2 + r() * 0.22) * sc;
+      const a = r() * Math.PI * 2, d = r() * 0.4 * sc, size = (0.22 + r() * 0.2) * sc;
       const c = c0.clone().addScaledVector(dir, Math.cos(a) * d).addScaledVector(perp, Math.sin(a) * d).addScaledVector(n, r() * 0.2 * sc);
       const pts = []; for (let j = 0; j < 12; j++) { const v = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize().multiplyScalar(size * (0.75 + r() * 0.35)); pts.push(v); }
       const g = new ConvexGeometry(pts); g.translate(c.x, c.y, c.z); this._put(g, this.tophusMat);

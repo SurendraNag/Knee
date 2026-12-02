@@ -728,7 +728,7 @@ function bestView(id, c = COMMON.find((x) => x.limb === LIMB && x.id === id)) {
   state.xray = !!c.xray; applyVisibility();
   const p = spotOn(id, c.at, c.from);
   zoomStack.length = 0;
-  flyTo(p, new THREE.Vector3(...c.from), c.dist || focusRadius(id) * 5 + 9, 800);
+  flyTo(p, new THREE.Vector3(...(c.look || c.from)), c.dist || focusRadius(id) * 5 + 9, 800);
   document.querySelectorAll('[data-view]').forEach((b) => b.classList.remove('on'));
   return true;
 }
