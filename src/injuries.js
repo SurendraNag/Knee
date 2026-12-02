@@ -254,12 +254,14 @@ for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
     float bump = smoothstep(0.55, 0.85, inz(position / INJ_SC * 3.6 + uInjB[i].w)); injPos += objectNormal * (0.03 + 0.2 * bump) * f * INJ_SC;
     #endif
   }
-  // severe arthritis: the worn middle is flattened, large spurs grow in a ring around it
+  // severe arthritis: the worn middle fills the cartilage gap (bone on bone), large spurs grow in a ring around it
   if (ty == 82) { float d = length(position - p) / INJ_SC + (inz(position / INJ_SC * 1.3 + uInjB[i].w) - 0.5) * 0.5;
     #ifndef INJ_CART
     float ring = smoothstep(1.0, 1.6, d) * (1.0 - smoothstep(2.0, 2.9, d));
     float bump = smoothstep(0.35, 0.8, inz(position / INJ_SC * 2.4 + uInjB[i].w));
-    injPos += objectNormal * ((0.25 + 0.85 * bump) * ring - 0.12 * (1.0 - smoothstep(0.6, 1.3, d))) * INJ_SC;
+    // the worn middle rises by about the lost cartilage's thickness (about 2 mm), so with both bones marked the joint gap
+    // closes as on an X-ray (narrowed joint space, bone on bone) instead of widening where the cartilage is gone
+    injPos += objectNormal * ((0.35 + 1.1 * bump) * ring + 0.22 * (1.0 - smoothstep(0.9, 1.6, d))) * INJ_SC;
     #endif
   }
   // inflammatory arthritis: small erosions (pits) at the joint edge; cartilage thinned evenly

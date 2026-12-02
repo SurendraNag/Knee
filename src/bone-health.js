@@ -1,5 +1,5 @@
 // Bone health meter: one slider from healthy bone to severe osteoporosis.
-// Illustrative only (education): the 3D bones get paler and porous, and at the severe end some vertebrae
+// Illustrative only (education): the 3D bones get paler and chalkier, and at the severe end some vertebrae
 // collapse into wedges. A magnified "inside the bone" picture shows the inner mesh (trabeculae) thinning
 // and breaking and the outer shell (cortex) getting thinner. Doctor-review items are listed in the README.
 import * as THREE from 'three';
@@ -27,7 +27,7 @@ export function tScoreOf(v) {
 }
 const fmtT = (t) => (t >= 0 ? '+' : '−') + Math.abs(t).toFixed(1);
 
-// ---------- 3D: porous, paler bone (shader patch) ----------
+// ---------- 3D: paler, chalkier bone (shader patch) ----------
 const BH_COMMON = /* glsl */ `
 uniform float uBoneLoss; uniform float uBHScale; uniform float uBHMark; varying vec3 vBH;
 vec3 bhHash3(vec3 p){ p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
@@ -69,16 +69,12 @@ export function patchBoneHealth(mat, { world = false, unit = 1, boneOnly = null 
           float L = uBoneLoss * bhOn;
           if (L > 0.001) {
             vec3 q = vBH * uBHScale;
-            float p1 = bhPores(q, L, 0.9, 0.26);
-            float p2 = bhPores(q * 0.55 + 5.3, smoothstep(0.3, 1.0, L), 0.5, 0.2);
-            float pore = clamp(p1 + p2, 0.0, 1.0);
-            // patchy, moth-eaten look: blotches where the bone is thinnest
-            float blot = smoothstep(0.25, 0.75, bhCell(q * 0.11 + 2.0).x);
-            // paler, chalkier, slightly grey bone
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.33))) * vec3(1.02, 1.0, 0.94) * 1.08, 0.6 * L);
-            diffuseColor.rgb *= 1.0 - 0.28 * L * blot;
-            // pores: dark, warm holes (marrow showing through)
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.22, 0.10, 0.07), pore * 0.92);
+            // The outside of a thin bone looks almost normal (doctor review: dark surface spots read as tumour or
+            // infection). Show only a paler, chalkier, slightly grey bone with a faint fine grain; the bone loss
+            // itself is shown in the magnified "Inside the bone" picture.
+            float grain = bhPores(q * 1.6, L, 0.9, 0.18);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.33))) * vec3(1.0, 1.0, 0.97) * 1.1, 0.55 * L);
+            diffuseColor.rgb *= 1.0 - 0.10 * grain;
           }
           // collapsed (wedge) vertebra: orange tint
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.45, 0.2), 0.45 * uBHMark);
@@ -167,7 +163,7 @@ export function mountBoneHealth({ side = 'left', onChange, note = '', spine = tr
       <div class="bh-text"><div class="bh-stage"></div><p class="bh-what"></p></div>
     </div>
     <p class="bh-extra"></p>
-    <p class="bh-note">Illustration for education, not a diagnosis. Bone density is measured with a DXA scan.${note ? ' ' + note : ''}</p>`;
+    <p class="bh-note">From the outside a thin bone looks almost normal: the loss is inside, as in the picture. Illustration for education, not a diagnosis. Bone density is measured with a DXA scan.${note ? ' ' + note : ''}</p>`;
   document.getElementById('app').appendChild(card);
   const range = card.querySelector('input'), cv = card.querySelector('canvas');
   const net = makeNetwork();
