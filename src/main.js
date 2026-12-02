@@ -15,6 +15,7 @@ import { APP_VERSION } from './version.js';
 import { snapshot, injuryList, encode, decode, listCases, saveCase, deleteCase, renameCase } from './cases.js';
 import { COMMON } from './catalog.js';
 import { otaCode, OTA_CREDIT } from './ota.js';
+import { jointCode, GRADE_NOTE } from './joint-codes.js';
 import { qrSvg, initBigText } from './qr.js';
 // every structure gets a short name for sentences ("the biceps femoris is …"); muscles, vessels and skin only have a full name
 for (const s of Object.values(STRUCTURES)) if (!s.short && s.name) s.short = s.name.replace(/^([A-Z])(?![A-Z])/, (c) => c.toLowerCase());
@@ -540,12 +541,19 @@ function injuryTap() {
   if (hit) chooseInjTarget(hit.object.userData.id);
 }
 // the first structure under the ray that can be injured
-const CART_PICK = { patellar_cartilage: 'patella' };
+// a tap on a joint's cartilage picks the bone under it (whose list holds chondromalacia, cartilage damage and arthritis);
+// a cartilage shared by several bones (foot, finger joints) picks the nearest of them
+function cartBone(h) {
+  const owners = (injuries.cartOwner[h.object.userData.id] || []).filter((o) => meshes[o] && meshes[o].visible);
+  if (!owners.length) return h;
+  let best = owners[0], bd = Infinity;
+  if (owners.length > 1) for (const o of owners) { const m = meshes[o]; const d = m.geometry.boundsTree.closestPointToPoint(m.worldToLocal(h.point.clone())).distance; if (d < bd) { bd = d; best = o; } }
+  return { ...h, object: meshes[best] };
+}
 function injuryHit() {
   const pickable = Object.values(meshes).filter((m) => m.visible && !m.userData.faded && injuryKind(m.userData.id));
   const hits = ray.intersectObjects(Object.values(meshes).filter((m) => m.visible && !m.userData.faded), false).filter((h) => fadeAt(h.point) > 0.5 && inJoint(h.point));
-  // the cartilage behind the kneecap picks the kneecap, whose list holds chondromalacia
-  return hits.map((h) => CART_PICK[h.object.userData.id] && meshes[CART_PICK[h.object.userData.id]] ? { ...h, object: meshes[CART_PICK[h.object.userData.id]] } : h).find((h) => pickable.includes(h.object)) || null;
+  return hits.map(cartBone).find((h) => pickable.includes(h.object)) || null;
 }
 
 // ---------- undo / redo of injuries (arrows at the top left, only while placing injuries) ----------
@@ -625,7 +633,11 @@ function injurySentence(inj) {
   const info = STRUCTURES[inj.id]; const t = typeInfo(injuryKind(inj.id), inj.type);
   // muscles, vessels and skin have no short name: use the full name, lower case unless it starts with an abbreviation
   const short = info.short || info.name.replace(/^([A-Z])(?![A-Z])/, (c) => c.toLowerCase());
-  return { title: `${short.replace(/^./, (c) => c.toUpperCase())}: ${t.label.replace(/^(?!Grade)./, (c) => c.toLowerCase())}`, text: t.say(short, info) };
+  // a quick pick can carry its own wording for its main structure (a typical fracture pattern, for example)
+  const pick = inj.k && COMMON.find((c) => c.key === inj.k && c.id === inj.id && c.type === inj.type && c.say);
+  let text = pick ? pick.say : t.say(short, info);
+  if (/[^su]s$/.test(short)) text = text.replace(new RegExp(`(The ${short}) is `), '$1 are ').replace(/\bits (fibres|soft)/, 'their $1');
+  return { title: pick ? pick.label : `${short.replace(/^./, (c) => c.toUpperCase())}: ${t.label.replace(/^(?!Grade)./, (c) => c.toLowerCase())}`, text };
 }
 // A herniated disc on the spine page links to Spine Movement with that disc pushed back toward its nerve root
 // (paracentral, a protrusion), so the patient can see which nerve it presses on.
@@ -641,9 +653,17 @@ function otaTag(inj) {
   if (PATIENT || !meshes[inj.id]) return '';
   const g = meshes[inj.id].geometry; if (!g.boundingBox) g.computeBoundingBox();
   const o = otaCode(LIMB, inj.id, inj.type, inj.anchor.p, g.boundingBox, inj.k);
-  if (!o) return '';
+  if (!o) return jointTag(inj, g.boundingBox);
   const tip = `${o.code.startsWith('AO') ? '' : 'AO/OTA '}${o.code}: ${o.name}.${o.ok ? '' : ' Numbering follows the compendium; a doctor still needs to check this code.'} Shown to clinicians only. ${OTA_CREDIT}`;
   return ` <span class="ota${o.ok ? '' : ' unchecked'}" title="${esc(tip)}">${o.code.startsWith('AO') ? '' : 'AO/OTA '}${esc(o.code)}${o.ok ? '' : '?'}</span>`;
+}
+// ICD-10-CM code and grade beside a cartilage or arthritis condition: for clinicians only
+function jointTag(inj, box) {
+  const o = jointCode(LIMB, inj.id, inj.type, inj.anchor.p, box, inj.k, CFG.sides === false ? null : state.side);
+  if (!o) return '';
+  const label = [o.code && `ICD-10 ${o.code}${o.ok ? '' : '?'}`, o.grade].filter(Boolean).join(' · ');
+  const tip = `${o.code ? `ICD-10-CM ${o.code}: ${o.name}.${o.ok ? '' : ' A doctor still needs to check this code.'} ` : ''}${o.grade ? `${o.grade}. ` : ''}Shown to clinicians only. ${GRADE_NOTE}`;
+  return ` <span class="ota${o.ok ? '' : ' unchecked'}" title="${esc(tip)}">${esc(label)}</span>`;
 }
 function renderInjuryList() {
   const list = injuries ? injuries.list : [];
