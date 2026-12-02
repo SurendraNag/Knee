@@ -833,7 +833,7 @@ export class InjuryManager {
             C.set(n.x, n.y, n.z, inj.type === T.SHATTERED ? (isLong(this.meshes[id].geometry) || this.meshes[id].geometry.boundingSphere.radius > 2.5 ? 1 : 0.55) : 1);
           }
           if (inj.type === T.SHATTERED) this.addFragments(p, n, dir, inj.seed, C.w);
-          if (inj.type === T.INFLAM || inj.type === T.GOUT) this.addSwelling(id, p, inj.type === T.GOUT ? 1.6 : 2.4);
+          if (inj.type === T.INFLAM || inj.type === T.GOUT) this.addSwelling(id, p, inj.type === T.GOUT ? 1.1 : 2.4);
           if (inj.type === T.GOUT) this.addTophus(p, n, dir, inj.seed);
           if (inj.type >= 61 && inj.type <= 67) this.addTreatment(id, inj, p, n);
         } else {
