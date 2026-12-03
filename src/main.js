@@ -31,6 +31,7 @@ import { createPose } from './pose.js';
 import { RIGS } from './pose-rigs.js';
 import { mountMovePanel } from './move-panel.js';
 import { XRAY, XRAY_DENSITY, patchXray, setXrayState, extraDensity } from './xray.js';
+import { mountXrayOverlay } from './xray-overlay.js';
 import { mountPainOverlay } from './pain-overlay.js';
 import { BONE_LOSS, patchBoneHealth, mountBoneHealth, WEDGES, makeCollapse, SPINE_ORDER, wedgeAmount, stageOf, tScoreOf } from './bone-health.js';
 lockPageZoom();
@@ -610,7 +611,8 @@ function cartBone(h) {
   return { ...h, object: meshes[best] };
 }
 function injuryHit() {
-  const pickable = Object.values(meshes).filter((m) => m.visible && !m.userData.faded && injuryKind(m.userData.id));
+  // tracing a break from the patient X-ray: only a bone can be picked (skin and muscle in front of it are passed through)
+  const pickable = Object.values(meshes).filter((m) => m.visible && !m.userData.faded && (state.traceNext ? injuryKind(m.userData.id) === 'bone' : injuryKind(m.userData.id)));
   const hits = ray.intersectObjects(Object.values(meshes).filter((m) => m.visible && !m.userData.faded), false).filter((h) => fadeAt(h.point) > 0.5 && inJoint(h.point));
   return hits.map(cartBone).find((h) => pickable.includes(h.object)) || null;
 }
@@ -661,7 +663,7 @@ function setMode(mode) {
   $('#injury').classList.toggle('hidden', mode !== 'injury');
   // vessels and nerves hide in injury mode so ligaments and bones are easy to reach (the button brings them back)
   if (mode === 'injury') { select(null); setVessels(false); setStep(state.injTarget ? 2 : 1); }
-  else { setVessels(true); setHighlight(null); frameFreeArea(); }
+  else { setTraceNext(false); setVessels(true); setHighlight(null); frameFreeArea(); }
   updateInjHist();
 }
 function setStep(n) {
@@ -691,6 +693,8 @@ function chooseInjTarget(id) {
     setStep(3);
   }));
   setStep(2);
+  // "Trace the break" from the patient X-ray: the bone tapped next goes straight to drawing its fracture line
+  if (state.traceNext) { setTraceNext(false); if (injuryTypesFor(id).some((t) => t.type === T.DRAWN)) { state.injType = T.DRAWN; startDraw(id); } }
 }
 function injurySentence(inj) {
   const info = STRUCTURES[inj.id]; const t = typeInfo(injuryKind(inj.id), inj.type);
@@ -771,8 +775,9 @@ const drawing = () => !!(state.draw && state.mode === 'injury' && state.step ===
 function mountDrawTools() {
   if ($('#inj-draw-tools')) return;
   const d = document.createElement('div'); d.id = 'inj-draw-tools'; d.className = 'actions draw-tools'; d.hidden = true;
-  d.innerHTML = '<button id="inj-draw-undo" disabled>Undo last line</button><button id="inj-draw-done" class="primary" disabled>Done</button>';
+  d.innerHTML = '<button id="inj-draw-undo" disabled>Undo last line</button><button id="inj-draw-done" class="primary" disabled>Done</button><button id="inj-draw-xray" title="Lay the patient\'s X-ray over the model and trace the break on it">Trace on the patient\'s X-ray…</button>';
   $('#inj-step3').prepend(d);
+  $('#inj-draw-xray').addEventListener('click', () => xo?.open());
   $('#inj-draw-undo').addEventListener('click', () => { if (!state.draw?.strokes.length) return; state.draw.strokes.pop(); applyDrawn(); });
   $('#inj-draw-done').addEventListener('click', () => { if (state.draw) state.draw.keep = true; setStep(2); });
 }
@@ -781,8 +786,11 @@ function startDraw(id) {
   state.draw = { id, strokes: [], cur: null, idx: null, before: injuries.list.slice(), keep: false, line: null };
   document.body.classList.add('drawing');
   const short = STRUCTURES[id].short || STRUCTURES[id].name;
-  $('#inj-tap-msg').innerHTML = `<b>Draw the fracture line on the ${esc(short)}.</b> Drag along the bone where the crack runs (as on the X-ray); it is tidied into a clean crack when you let go. Draw again for a branch. Drag beside the bone to turn it.`;
+  $('#inj-tap-msg').innerHTML = xo?.hasPicture()
+    ? `<b>Trace the break on the ${esc(short)}.</b> Drag along the line you see on the X-ray; it is built on the 3D bone when you let go. Draw again for a branch. Use Hide in the X-ray box to check the 3D bone.`
+    : `<b>Draw the fracture line on the ${esc(short)}.</b> Drag along the bone where the crack runs (as on the X-ray); it is tidied into a clean crack when you let go. Draw again for a branch. Drag beside the bone to turn it.`;
   setStep(3);
+  const xb = $('#inj-draw-xray'); if (xb) xb.hidden = !xo || xo.hasPicture();
 }
 function endDraw() {
   const d = state.draw; state.draw = null; controls.enabled = true; document.body.classList.remove('drawing');
@@ -793,10 +801,13 @@ function endDraw() {
 }
 function drawUpdateButtons() { const d = state.draw; $('#inj-draw-undo').disabled = !d?.strokes.length; $('#inj-draw-done').disabled = !d?.strokes.length; }
 // the drawn point on the bone under the pointer: { w: world point (for the live line), l: point in the bone's own coordinates }
-function drawHit(e) {
-  const r = canvas.getBoundingClientRect();
-  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-  const mesh = meshes[state.draw.id], h = mesh && ray.intersectObject(mesh, false)[0];
+// `near` (start of a line): a press just beside the bone's edge still starts the line on the edge (tracing a break on an
+// X-ray often starts right at the bone's outline)
+function drawHit(e, near = false) {
+  const r = canvas.getBoundingClientRect(), mesh = meshes[state.draw.id]; if (!mesh) return null;
+  const at = (dx, dy) => { ray.setFromCamera(new THREE.Vector2(((e.clientX + dx - r.left) / r.width) * 2 - 1, -((e.clientY + dy - r.top) / r.height) * 2 + 1), camera); return ray.intersectObject(mesh, false)[0]; };
+  let h = at(0, 0);
+  if (!h && near) for (const d of [5, 10, 15]) { for (let k = 0; k < 8 && !h; k++) h = at(d * Math.cos((k * Math.PI) / 4), d * Math.sin((k * Math.PI) / 4)); if (h) break; }
   return h ? { w: h.point.clone(), l: new THREE.Vector3().fromArray(injuries.anchorFor(state.draw.id, h.point).p) } : null;
 }
 function drawLive() {
@@ -823,7 +834,7 @@ function applyDrawn() {
 }
 canvas.addEventListener('pointerdown', (e) => {
   if (!drawing() || !e.isPrimary || e.button > 0) return;
-  const q = drawHit(e); if (!q) return; // off the bone: the view turns as usual
+  const q = drawHit(e, true); if (!q) return; // off the bone: the view turns as usual
   e.stopImmediatePropagation(); e.preventDefault();
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   controls.enabled = false;
@@ -1577,6 +1588,7 @@ function iframeCode(src) { return `<iframe src="${src}" title="${CFG.title}" wid
 async function shareLink(snap = getSnap()) { return `${location.origin}${location.pathname}${PATIENT ? '?patient=1' : ''}#c=${await encode(snap)}`; }
 async function openShare(snap = getSnap()) {
   closePopovers();
+  if (xo?.hasPicture()) toast('The patient X-ray is not included: only the 3D model and the injuries you made are shared.', 4800);
   // links never show the private parts unless the clinician ticks the box (only offered when they are shown now)
   const asked = !!snap.pp, sn = { ...snap, pp: undefined };
   let url = await shareLink(sn), purl = withParam(url, 'patient');
@@ -1612,6 +1624,7 @@ function wrapText(g, text, maxW) {
   if (line) lines.push(line); return lines;
 }
 async function saveImage() {
+  if (xo?.hasPicture()) toast('The saved image shows the 3D model only, not the patient X-ray.', 4200);
   const out = composeImage();
   const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
@@ -1819,6 +1832,46 @@ function syncBoneBtn() {
   frameFreeArea();
 }
 
+// ---------- patient X-ray overlay (v0.44) ----------
+// Clinician only. The picture stays in this tab (see xray-overlay.js); share links, cases and saved images never include it.
+let xo = null;
+// waiting for the bone to trace on: the step-1 list makes way for the X-ray (on a phone it would cover it)
+function setTraceNext(on) {
+  state.traceNext = !!on; document.body.classList.toggle('xo-trace-next', state.traceNext);
+  const lead = $('#inj-step1 .lead'); if (!lead) return;
+  lead.dataset.t0 ??= lead.textContent;
+  lead.textContent = state.traceNext ? 'Tap the broken bone under the X-ray, then drag along the break.' : lead.dataset.t0;
+}
+function traceFromXray() {
+  if (state.mode !== 'injury') setMode('injury');
+  if (state.draw) { toast('Drag along the break you see on the X-ray.', 3000); return; }
+  if (state.injTarget && injuryTypesFor(state.injTarget).some((t) => t.type === T.DRAWN)) { state.injType = T.DRAWN; startDraw(state.injTarget); return; }
+  setTraceNext(true); setStep(1);
+  toast('Tap the broken bone under the X-ray, then drag along the break.', 4200);
+}
+function mountXray() {
+  if (PATIENT || xo) return;
+  xo = mountXrayOverlay({
+    camera, toast,
+    getRadio: () => state.radio, setRadio,
+    onTrace: traceFromXray,
+    onChange: () => { if (!xo?.isOpen() && state.traceNext) setTraceNext(false); const b = $('#xo-open'); if (b) b.setAttribute('aria-pressed', String(!!xo?.isOpen())); const xb = $('#inj-draw-xray'); if (xb) xb.hidden = !!xo?.hasPicture(); },
+    getTrace: () => {
+      if (!drawing()) return null;
+      const d = state.draw, out = d.strokes.map((s) => s.map((q) => q.w));
+      if (d.cur && d.cur.length > 1) { out.push(d.cur.map((q) => q.w)); out.live = true; }
+      return out;
+    },
+  });
+  const row = document.querySelector('#display-panel .pop-row');
+  if (row && !$('#xo-open')) {
+    const b = document.createElement('button'); b.id = 'xo-open'; b.className = 'toggle'; b.setAttribute('aria-pressed', 'false');
+    b.title = "Lay a patient's X-ray over the model and trace the break (stays on this device)"; b.textContent = 'Patient X-ray…';
+    b.addEventListener('click', () => { closePopovers(); if (xo.isOpen()) xo.close(); else xo.open(); });
+    row.appendChild(b);
+  }
+}
+
 // fps counter (shown with ?fps)
 const fpsEl = $('#fps'); let frames = 0, fpsT = performance.now();
 if (new URLSearchParams(location.search).has('fps')) fpsEl.hidden = false;
@@ -1836,6 +1889,7 @@ function loop(now) {
     injuries.extraGroup.userData.xr = state.radio;
   }
   modesty.render(scene, camera);
+  xo?.frame();
   frames++;
   if (now - fpsT > 1000) { fpsEl.textContent = `${Math.round((frames * 1000) / (now - fpsT))} fps`; frames = 0; fpsT = now; }
   requestAnimationFrame(loop);
@@ -1855,8 +1909,9 @@ function loop(now) {
   computeLabelAnchors(); buildLabels();
   $('#inj-picker').innerHTML = '<option value="">Choose a structure…</option>' + groupedInjuryOptions();
   applyVisibility();
+  mountXray();
   // test hooks
-  window.__knee = { ensurePose, get pose() { return pose; }, modesty, meshes, setJoint, setTissues, openShow, getSnap, applySnap, shareLink, saveImage, openCases, openShare, goRegion, REGIONS, setVessels, injuries, state, setMode, chooseInjTarget, renderInjuryList, THREE, camera, controls, flyTo, VIEWS, setView,
+  window.__knee = { get xo() { return xo; }, ensurePose, get pose() { return pose; }, modesty, meshes, setJoint, setTissues, openShow, getSnap, applySnap, shareLink, saveImage, openCases, openShare, goRegion, REGIONS, setVessels, injuries, state, setMode, chooseInjTarget, renderInjuryList, THREE, camera, controls, flyTo, VIEWS, setView,
     look(i, dist = 9, dir) { const inj = injuries.list[i]; const p = injuries.tagPoint(inj); const n = dir ? new THREE.Vector3(...dir).normalize() : new THREE.Vector3().fromArray(inj.anchor.n);
       anim = null; controls.target.copy(p); camera.position.copy(p).addScaledVector(n, dist); controls.update(); },
     addAt(id, type, frac, side = 0) { // frac along a swept structure, or [x,y,z] near a bone
