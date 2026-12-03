@@ -355,6 +355,8 @@ for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
 }
 `;
 const BONE_FRAG = /* glsl */ `
+#define XR_MARK
+float xrMark = 0.0; // how dark this spot is on the X-ray view: a crack is a thin dark line right through the bone
 {
   vec3 col = diffuseColor.rgb; bool drawnIn = false;
   if (vSide > 0.001 && vSide < 0.999 && vNear > 0.05 || vSide > 1.5) discard; // open the break (only near a local break)
@@ -368,6 +370,7 @@ const BONE_FRAG = /* glsl */ `
       if (dj < gap && gl_FrontFacing) discard; // opens the crack; the inside of the bone shows dark through it
       drawnIn = true;
       col = mix(col, vec3(0.12, 0.06, 0.04), (1.0 - smoothstep(gap, gap + (st < 0.5 ? 0.04 : 0.07) * INJ_SC, dj)) * 0.95);
+      xrMark = max(xrMark, (1.0 - smoothstep(gap, gap + 0.09 * INJ_SC, dj)) * 0.9); // X-ray: the drawn line shows dark
       col = mix(col, vec3(0.78, 0.45, 0.42), 0.32 * (1.0 - smoothstep(0.05, 0.55 * INJ_SC, d)));
       continue;
     }
@@ -390,6 +393,10 @@ const BONE_FRAG = /* glsl */ `
         line = max(line, (1.0 - smoothstep(w * 0.3, w * 0.8, abs(bq - bj))) * step(0.0, bs) * (1.0 - smoothstep(0.35, 0.6, bs)) * step(depth, 0.9));
       }
       col = mix(col, vec3(0.16, 0.08, 0.06), line * (ty == 22 ? 0.55 : 0.92));
+      // X-ray: the crack is a plane through the whole bone, so it also darkens the far side (and is a bit wider to read)
+      float xw = w * 1.6;
+      float xl = (1.0 - smoothstep(xw * 0.4, xw, abs(q - jit))) * (1.0 - smoothstep(L * 0.75, L, abs(s))) * step(depth, 3.0);
+      xrMark = max(xrMark, xl * (ty == 22 ? 0.55 : 0.9));
       if (ty == 22) col = mix(col, vec3(0.78, 0.45, 0.42), 0.35 * exp(-dot(rel, rel) / 0.3));
     }
     if (ty == 31) { float d = length(rel) + (inz(vIP * 1.2 + seed) - 0.5) * 1.2; float f = 1.0 - smoothstep(1.2, 3.4, d);
@@ -961,8 +968,11 @@ export class InjuryManager {
           A.set(p.x, p.y, p.z, ty);
           if (ty === T.DISPLACED || ty === T.SHATTERED) F.x = 1; // these scale on this side (move, piece size)
           if (ty === T.DRAWN) { F.z = inj.path ? this.fillPath(id, t, i, inj) : 0; F.w = fixed ? 0 : drawnStage(sevOf(inj)); }
-          // crack direction: roughly around the bone (perpendicular to its long axis), randomised by seed
-          const axis = new THREE.Vector3(0, 1, 0);
+          // crack direction: roughly around the bone (perpendicular to its long axis), randomised by seed.
+          // Long bones that do not stand upright (foot and hand bones, collarbone, ribs) use their own axis there.
+          const g = this.meshes[id].geometry;
+          if (inj._axKey !== key) { inj._ax = isLong(g) && !pb ? localAxis(g, p, null, 2.5) : null; inj._axKey = key; }
+          const axis = inj._ax && Math.abs(inj._ax.y) < 0.8 ? inj._ax.clone() : new THREE.Vector3(0, 1, 0);
           let dir = new THREE.Vector3().crossVectors(n, axis);
           if (dir.lengthSq() < 0.05) dir.set(1, 0, 0);
           dir.normalize().applyAxisAngle(n, (inj.seed - 0.5) * 0.9);

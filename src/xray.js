@@ -23,6 +23,9 @@ const XR_FRAG = /* glsl */ `
     float edge = pow(rim, 1.4 + 2.2 * L);
     // soft tissue shows as an even faint shadow; only dense tissue (bone, metal) gets the bright edge
     float I = uXDens * (core + (uXDens > 0.05 ? 0.9 : 0.2) * edge);
+    #ifdef XR_MARK
+    I *= 1.0 - xrMark; // fracture lines (hairline, stress) show dark
+    #endif
     gl_FragColor = vec4(vec3(I) * vec3(0.96, 0.99, 1.0), 1.0);
   }`;
 

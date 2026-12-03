@@ -90,16 +90,28 @@ export function createModesty(renderer, { region, active = () => true, occluders
   }
 
   // Where the region falls on screen: an ellipse around its projected box, in drawing-buffer pixels.
+  // Corners behind the camera are cut off at the near plane (each box edge that crosses it adds its crossing
+  // point), so a region behind the viewer is not blurred, and one right in front of it still fills the screen.
+  const cs = Array.from({ length: 8 }, () => new THREE.Vector3()), pts = [];
   function screenEllipse(camera, W, H) {
     const { c, r } = st.region;
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     camera.updateMatrixWorld();
+    const zc = -camera.near * 1.01;
+    for (let i = 0; i < 8; i++) cs[i].set(c[0] + (i & 1 ? r[0] : -r[0]), c[1] + (i & 2 ? r[1] : -r[1]), c[2] + (i & 4 ? r[2] : -r[2])).applyMatrix4(camera.matrixWorldInverse);
+    pts.length = 0;
     for (let i = 0; i < 8; i++) {
-      v.set(c[0] + (i & 1 ? r[0] : -r[0]), c[1] + (i & 2 ? r[1] : -r[1]), c[2] + (i & 4 ? r[2] : -r[2]));
-      v.applyMatrix4(camera.matrixWorldInverse);
-      if (v.z > -camera.near) return { cx: W / 2, cy: H / 2, rx: W * 2, ry: H * 2 }; // too close: blur everything
-      v.applyMatrix4(camera.projectionMatrix);
-      const x = (v.x * 0.5 + 0.5) * W, y = (v.y * 0.5 + 0.5) * H;
+      if (cs[i].z <= zc) pts.push(cs[i].clone());
+      for (const bit of [1, 2, 4]) { // the 12 edges of the box, each once
+        if (i & bit) continue;
+        const a = cs[i], b = cs[i | bit];
+        if ((a.z <= zc) !== (b.z <= zc)) pts.push(a.clone().lerp(b, (zc - a.z) / (b.z - a.z)));
+      }
+    }
+    if (!pts.length) return null; // all of it behind the camera
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const q of pts) {
+      q.applyMatrix4(camera.projectionMatrix);
+      const x = (q.x * 0.5 + 0.5) * W, y = (q.y * 0.5 + 0.5) * H;
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
     }
     if (x1 < 0 || y1 < 0 || x0 > W || y0 > H) return null;
