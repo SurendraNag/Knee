@@ -411,3 +411,16 @@ html.bh-open .body-app .chat-fab { display: none; }
 .inj-rest > summary::-webkit-details-marker { display: none; }
 .inj-rest[open] { display: block; margin-top: 4px; }
 .inj-rest[open] > summary { display: none; }
+
+/* severity meter on each injury card, and the fracture-line drawing tools (v0.39) */
+#inj-list .sev { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+#inj-list .sev input { flex: 1 1 110px; min-width: 90px; accent-color: var(--red); height: 28px; }
+#inj-list .sev output { min-width: 7.5em; color: var(--text); font-weight: 600; }
+#inj-list .sev.ro { display: block; font-size: 13px; }
+.big-text #inj-list .sev { font-size: 14px; }
+.draw-tools { margin: 0 0 8px; }
+.draw-tools[hidden] { display: none; }
+.draw-tools .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.draw-tools button:disabled { opacity: 0.45; }
+body.drawing, body.drawing * { -webkit-user-select: none; user-select: none; }
+body.drawing #c { cursor: crosshair; }
