@@ -390,6 +390,40 @@ levels (T7, T12, L2, picked apart so each disc follows only one) and how much th
 height), the discs next to a collapsed vertebra getting taller at the front instead of the spine bending forward
 (real wedge fractures tip the spine into a rounded back), and the "4 cm or more" height loss sentence.
 
+## Healing week by week, with complications (v0.45.0-preview, for doctor review)
+
+On the injury card, **Healing week by week** opens a timeline for the injury being explained (fractures, ligament, tendon and
+muscle injuries, wounds, nerve injuries, dislocations, joint replacements and ligament reconstruction).
+
+- **Slider and play button** from the day of the injury to 1 to 2 years (day 0, day 3, weekly to week 4, then wider steps).
+  The stage is named (for a break: bleeding and swelling, soft bridge, hard bridge, joined, reshaping) with a plain-language
+  sentence and, for bones, what an X-ray would show.
+- **On the model**: the break line fills in, and a collar of new bone (callus) grows around the break and slims down again
+  during remodelling. Soft callus is grey-blue and see-through; it turns bone-coloured as it hardens. In **X-ray** view it is
+  faint at first and bright once mineralised. A displaced break is shown lined up while it heals. With a plate and screws the
+  collar is smaller (rigid fixation heals with little callus). A soft-tissue injury looks smaller and milder as it heals;
+  injuries that do not heal on their own (complete cruciate tear, meniscus) stay as they are.
+- **Milestones** follow the treatment chip: cast, brace, plate, screws, rod or replacement (for example cast off, some weight
+  on the leg, full weight, desk work, heavy work or sport; for a replacement: walking with a frame, stitches out, driving).
+  Leg, arm and other regions get different wording. Each shows its typical range; tap one to jump to it.
+- **How long**: each bone has a typical adult union range (by the common injury it came from, else by bone; long bones heal
+  faster near their ends); the severity meter places the injury inside that range.
+- **Complications** (the clinician picks one to show): slow healing, non-union, malunion, infection, DVT (leg), stiffness,
+  metal loosening or breaking, avascular necrosis (hip, scaphoid, talus), later arthritis (breaks into a joint), CRPS and
+  re-tear. Shown calmly: what it is, what to watch for, and what changes on the model (non-union keeps the line open with a
+  thin collar; malunion heals out of line; infection adds a red inflamed area; implant problems tint the metal orange).
+- **Patient links** keep the week and the complication; the patient can move the slider but does not see the complication
+  picker or the clinician box.
+- **Clinician box** (hidden on patient links): the range used, why the marker sits where it does, the complication rate and
+  sources. Times are typical teaching values; '?' marks figures not yet re-checked against their source (the PubMed Central
+  pages for Zura 2016 and Grindem 2016 were blocked from here). Sources: Royal Children's Hospital Melbourne fracture
+  education; StatPearls Fracture Healing Overview; Zura et al. JAMA Surg 2016 (non-union); Grindem et al. BJSM 2016 (ACL
+  return to sport).
+
+**For doctor review**: every union range and milestone timing in `src/healing.js`, the complication wording and rates, and
+the look of the callus at each stage. Not modelled: children's faster healing, bone-specific weight-bearing rules, a DVT
+clot drawn in the vein, avascular necrosis on the model.
+
 ## The injury card, Before / After and the patient story (v0.40.0-preview)
 
 From the product and experience audit of v0.39 (the "two-minute exam room" test).
@@ -669,6 +703,7 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
 - v0.48.0-preview: **frozen shoulder, trigger finger and De Quervain's** (from the two-surgeon review): modelled shoulder joint capsule, A1 pulleys and first dorsal compartment, three new injury types, quick picks and recovery plans. For doctor review.
 - v0.47.0-preview: **recovery plan, home exercises and printed handout** (from the two-surgeon review): the journey from injury to return to sport for 30 conditions, 62 home exercises, a printable patient handout with a QR code. See "Recovery plan" above. For doctor and physiotherapist review.
 - v0.46.0-preview: **children's fractures** (from the two-surgeon review): buckle, greenstick and growth-plate (Salter-Harris I to V) types and 11 quick picks, see "Children's fractures" above. For doctor review.
+- v0.45.0-preview: **healing week by week** with complications on the injury card (see "Healing week by week" above). For doctor review.
 - v0.44.0-preview: **pain map to injury view**: a doctor opening a patient's pain link can open the marks on the
   leg, shoulder, hand, spine or skull page, see them on the anatomy, and pick from the conditions nearest each mark
   (see "From the pain map to the injury view" above). Education only; for doctor review.

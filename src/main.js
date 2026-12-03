@@ -5,6 +5,7 @@ import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-
 import { STRUCTURES, LAYERS, CFG, LIMB, CARTILAGE_OF } from './limbs.js';
 import { makeMaterials } from './materials.js';
 import { InjuryManager, injuryTypesFor, injuryKind, typeInfo, T, sevOf, sevWord, hasSeverity, isTreatment } from './injuries.js';
+import { planFor, healState, COMPLICATIONS, compsFor, STOPS, weekLabel, SOURCES } from './healing.js';
 import './style.css';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -18,7 +19,7 @@ import { initEmbed, changed as embedChanged, post as embedPost, FRAMED } from '.
 import { otaCode, OTA_CREDIT } from './ota.js';
 import { jointCode, GRADE_NOTE } from './joint-codes.js';
 import { qrSvg, initBigText } from './qr.js';
-import { planFor, journeyHTML, exercisesOf, exerciseHTML, redFlags, stagesFor, RX_NOTE, EXERCISES } from './recovery.js';
+import { planFor as rxPlanFor, journeyHTML, exercisesOf, exerciseHTML, redFlags, stagesFor, RX_NOTE, EXERCISES } from './recovery.js';
 const EX_NAME = (id) => EXERCISES[id]?.name || id;
 // every structure gets a short name for sentences ("the biceps femoris is …"); muscles, vessels and skin only have a full name
 for (const s of Object.values(STRUCTURES)) if (!s.short && s.name) s.short = s.name.replace(/^([A-Z])(?![A-Z])/, (c) => c.toLowerCase());
@@ -859,6 +860,7 @@ function renderInjuryList() {
   $('#inj-listwrap').classList.toggle('only-focus', fi >= 0 && list.every(inCard));
   if (injuries?.hideTx) list.forEach((inj, i) => { if (isTreatment(inj.type)) $('#inj-list').children[i]?.classList.add('tx-hidden'); });
   $('#inj-list').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { recordInj(); injuries.remove(Number(b.dataset.rm)); state.lastQuick = null; $('#inj-move').hidden = true; renderInjuryList(); }));
+  renderHeal();
   wireSeverity();
   // tags
   const tags = $('#tags');
@@ -903,6 +905,7 @@ function mountFocus() {
     if (b.dataset.sev3) { recordInj(); setSev(i, Number(b.dataset.sev3)); renderInjuryList(); }
     else if (b.dataset.tx) setTreatment(i, Number(b.dataset.tx));
     else if (b.dataset.ba) setBefore(b.dataset.ba === 'before');
+    else if (b.hasAttribute('data-heal-open')) openHeal(i);
     else if (b.hasAttribute('data-rx')) openRecovery(injuries.list[i]);
     else if (b.hasAttribute('data-rm-focus')) { recordInj(); injuries.remove(i); state.focusInj = null; state.lastQuick = null; $('#inj-move').hidden = true; renderInjuryList(); }
   });
@@ -921,7 +924,8 @@ function renderFocus() {
     + (sv != null ? `<div class="fc-row"><span class="fc-lab">How bad</span><div class="seg" role="group" aria-label="How bad">${SEV3.map(([w, v], k) => `<button data-sev3="${v}" aria-pressed="${sev3Of(sv) === k}">${w}</button>`).join('')}</div>`
       + `<span class="sev fine"><input type="range" min="0" max="100" step="5" value="${sv}" data-sev="${i}" aria-label="Fine adjust how bad" aria-valuetext="${sevWord(sv)}"><output>${sevWord(sv)}</output></span></div>` : '')
     + (txTypes.length ? `<div class="fc-row"><span class="fc-lab">Treatment</span><div class="chips tx">${txTypes.map((t) => `<button data-tx="${t.type}" aria-pressed="${onTx.some((x) => x.type === t.type)}" title="${esc(t.sub)}">${TX_SHORT[t.type] || t.label}</button>`).join('')}</div></div>` : '')
-    + (onTx.length ? `<div class="fc-row">${baSwitch()}</div>` : '')
+    + (onTx.length && !Number.isFinite(inj.hw) ? `<div class="fc-row">${baSwitch()}</div>` : '')
+    + (healPlan(inj) && !Number.isFinite(inj.hw) ? '<div class="fc-row"><span class="fc-lab">Recovery</span><button class="heal-open" data-heal-open>📅 Healing week by week</button></div>' : '')
     + (planOf(inj) ? `<div class="fc-row"><button class="rx-open" data-rx>Recovery plan and exercises ›</button></div>` : '');
   return i;
 }
@@ -963,11 +967,129 @@ function collapseTypes(on) {
   b.setAttribute('aria-expanded', String(!(on && mine)));
 }
 
+// ---------- healing week by week (v0.45, for doctor review) ----------
+// A card under the focus card: a timeline from the day of the injury to remodelling, the stage at the chosen week, the
+// milestones, and a complication the clinician can choose to show. The model follows the week: the break line fills in, a
+// collar of new bone (callus) grows and slims down again, and in X-ray view the new bone shows brighter as it hardens.
+// Typical ranges only; the clinician-only box holds the ranges used, the sources and '?' marks for unchecked figures.
+function alongOf(inj) {
+  const g = meshes[inj.id]?.geometry; if (!g || !inj.anchor?.p) return 0.5;
+  if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox;
+  return (inj.anchor.p[1] - b.min.y) / Math.max(1e-6, b.max.y - b.min.y);
+}
+const healPlan = (inj) => planFor(inj, injuries ? injuries.list : [], alongOf(inj));
+const healIdx = () => (injuries ? injuries.list.findIndex((x) => Number.isFinite(x.hw)) : -1);
+const healStops = (plan) => STOPS.filter((s) => s <= plan.max);
+const stopIdx = (stops, w) => { let k = 0; for (let j = 0; j < stops.length; j++) if (Math.abs(stops[j] - w) < Math.abs(stops[k] - w)) k = j; return k; };
+const fracIdx = (stops, w) => { for (let j = 0; j < stops.length - 1; j++) if (w <= stops[j + 1]) return j + (w - stops[j]) / (stops[j + 1] - stops[j]); return stops.length - 1; };
+let healPlayT = null;
+function setHeal(i, patch) {
+  const old = injuries.list[i]; if (!old) return;
+  const nu = { ...old, ...patch }; for (const k of Object.keys(patch)) if (patch[k] === undefined) delete nu[k];
+  injuries.list[i] = nu; if (state.focusInj === old) state.focusInj = nu;
+  injuries.rebuild();
+}
+function openHeal(i) {
+  const inj = injuries.list[i]; if (!inj || !healPlan(inj)) return;
+  recordInj();
+  injuries.list.forEach((x, k) => { if (k !== i && Number.isFinite(x.hw)) { const y = { ...x }; delete y.hw; delete y.hc; injuries.list[k] = y; } });
+  injuries.hideTx = false;
+  // a break heals inside the bone: show the bone see-through (casts too) so the new bone can be seen
+  if (healPlan(inj).visual === 'bone' && !state.xray) { state.xray = true; applyVisibility(); }
+  setHeal(i, { hw: 0 });
+  renderInjuryList();
+  $('#heal')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+function closeHeal() {
+  stopHealPlay();
+  recordInj();
+  injuries.list.forEach((x, k) => { if (Number.isFinite(x.hw) || x.hc) { const y = { ...x }; delete y.hw; delete y.hc; if (state.focusInj === x) state.focusInj = y; injuries.list[k] = y; } });
+  injuries.rebuild(); renderInjuryList();
+}
+function stopHealPlay() { clearTimeout(healPlayT); healPlayT = null; const b = $('#heal [data-heal-play]'); if (b) { b.textContent = '▶'; b.setAttribute('aria-label', 'Play the healing'); } }
+function playHeal() {
+  if (healPlayT) { stopHealPlay(); return; }
+  const i = healIdx(), inj = injuries.list[i], plan = inj && healPlan(inj); if (!plan) return;
+  const stops = healStops(plan); let k = stopIdx(stops, inj.hw); if (k >= stops.length - 1) k = -1;
+  const b = $('#heal [data-heal-play]'); if (b) { b.textContent = '❚❚'; b.setAttribute('aria-label', 'Pause'); }
+  const step = () => {
+    k++; const j = healIdx(); if (j < 0 || k >= stops.length) { stopHealPlay(); return; }
+    setHeal(j, { hw: stops[k] }); updateHeal();
+    healPlayT = k < stops.length - 1 ? setTimeout(step, k < 4 ? 900 : 1300) : (stopHealPlay(), null);
+  };
+  step();
+}
+function mountHeal() {
+  if ($('#heal')) return;
+  const d = document.createElement('div'); d.id = 'heal'; d.className = 'heal'; d.hidden = true;
+  if (PATIENT) $('#inj-listwrap').after(d); else ($('#inj-focus') || $('#injury .steps')).after(d);
+  let raf = 0;
+  d.addEventListener('input', (e) => {
+    const r = e.target.closest('[data-heal-w]'); if (!r) return;
+    stopHealPlay();
+    const i = healIdx(), plan = healPlan(injuries.list[i]); if (!plan) return;
+    const w = healStops(plan)[Number(r.value)];
+    const old = injuries.list[i]; injuries.list[i] = { ...old, hw: w }; if (state.focusInj === old) state.focusInj = injuries.list[i];
+    updateHeal();
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(() => injuries.rebuild());
+  });
+  d.addEventListener('change', (e) => {
+    const s = e.target.closest('[data-heal-comp]'); if (!s) return;
+    const i = healIdx(); if (i < 0) return;
+    recordInj(); setHeal(i, { hc: s.value || undefined }); renderHeal();
+  });
+  d.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-heal-close')) closeHeal();
+    else if (b.hasAttribute('data-heal-play')) playHeal();
+    else if (b.dataset.healGo != null) { stopHealPlay(); const i = healIdx(); if (i >= 0) { setHeal(i, { hw: Number(b.dataset.healGo) }); updateHeal(); } }
+    else if (b.hasAttribute('data-heal-xray')) { setRadio(!state.radio); b.setAttribute('aria-pressed', String(state.radio)); }
+  });
+}
+// the whole card (on open, a new complication, a new treatment or severity)
+function renderHeal() {
+  const el = $('#heal'); if (!el) return;
+  const i = healIdx(), inj = i >= 0 ? injuries.list[i] : null, plan = inj && healPlan(inj);
+  if (!plan) { el.hidden = true; el.innerHTML = ''; stopHealPlay(); return; }
+  el.hidden = false;
+  const stops = healStops(plan), comps = compsFor(plan);
+  if (inj.hc && !comps.includes(inj.hc)) { const y = { ...inj }; delete y.hc; injuries.list[i] = y; }
+  const ticks = plan.milestones.map((m) => `<i style="left:${(fracIdx(stops, Math.min(m.at, plan.max)) / (stops.length - 1)) * 100}%" title="${esc(m.label)}"></i>`).join('');
+  const short = STRUCTURES[inj.id]?.short || '';
+  el.innerHTML = `<div class="hl-head"><div><div class="eyebrow">Healing, week by week</div><b>${esc(plan.title)}</b><small> · ${esc(short)}</small></div>${PATIENT ? '' : '<button class="rm" data-heal-close aria-label="Close the healing timeline">×</button>'}</div>
+    <div class="hl-time"><button class="hl-play" data-heal-play aria-label="Play the healing">▶</button><b class="hl-when"></b><span class="hl-phase"></span>${plan.visual === 'bone' ? `<button class="hl-xr" data-heal-xray aria-pressed="${state.radio}" title="See the new bone as on an X-ray">X-ray</button>` : ''}</div>
+    <div class="hl-track"><input type="range" min="0" max="${stops.length - 1}" step="1" data-heal-w aria-label="Time since the injury"><div class="hl-ticks" aria-hidden="true">${ticks}</div><div class="hl-ends"><span>Day 0</span><span>${weekLabel(stops[stops.length - 1])}</span></div></div>
+    <div class="hl-dyn"></div>
+    <p class="note">${esc(plan.sayRange)} These are typical times, not a prediction: your own team will say what applies to you.</p>
+    ${PATIENT ? '' : `<label class="hl-comp-pick"><span class="fc-lab">Show a complication</span><select data-heal-comp><option value="">None: typical healing</option>${comps.map((c) => `<option value="${c}"${inj.hc === c ? ' selected' : ''}>${esc(COMPLICATIONS[c].label)}</option>`).join('')}</select></label>`}
+    <div class="hl-comp-box"></div>
+    ${PATIENT ? '' : `<details class="hl-dr"><summary>For clinicians: ranges and sources</summary><p>${esc(plan.dr)}</p><p class="hl-dr-comp"></p><ul>${plan.src.map((k) => SOURCES[k]).filter(Boolean).map((s) => `<li>${s.url ? `<a href="${s.url}" target="_blank" rel="noopener">${esc(s.cite)}</a>` : esc(s.cite)}: ${esc(s.note)}</li>`).join('')}</ul><p class="muted">'?' = not yet checked against its source by a clinician. Hidden on patient links.</p></details>`}`;
+  updateHeal();
+}
+// the parts that follow the week (cheap, so dragging the slider stays smooth)
+function updateHeal() {
+  const el = $('#heal'); if (!el || el.hidden) return;
+  const i = healIdx(), inj = injuries.list[i], plan = inj && healPlan(inj); if (!plan) return;
+  const stops = healStops(plan), w = inj.hw, st = healState(plan, w, inj.hc), ph = plan.phases[st.phase];
+  const r = el.querySelector('[data-heal-w]'); r.value = String(stopIdx(stops, w)); r.setAttribute('aria-valuetext', `${weekLabel(w)}: ${ph.name}`);
+  el.querySelector('.hl-when').textContent = weekLabel(w);
+  el.querySelector('.hl-phase').textContent = ph.name;
+  const c = inj.hc && COMPLICATIONS[inj.hc];
+  const stages = plan.phases.map((p, k) => `<button class="hl-stage${k === st.phase ? ' on' : k < st.phase ? ' done' : ''}" data-heal-go="${p.from}" aria-pressed="${k === st.phase}">${esc(p.name)}</button>`).join('');
+  const nonu = c && (inj.hc === 'nonunion' || inj.hc === 'implant') && w >= plan.U;
+  const say = nonu ? 'The bone has not joined: the break line is still open and only a thin collar of new bone has formed.' : ph.say;
+  const ms = plan.milestones.map((m) => { const done = w >= m.at - 1e-6, now = Math.abs(w - m.at) < 0.75 || (m.at > w && !plan.milestones.some((x) => x.at > w && x.at < m.at));
+    return `<li class="${done ? 'done' : now ? 'next' : ''}"><button data-heal-go="${m.at}">${done ? '✓' : '○'} ${esc(m.label)}</button> <small>${esc(m.range)}</small>${m.say && now && !done ? `<span class="muted"> ${esc(m.say)}</span>` : ''}</li>`; }).join('');
+  el.querySelector('.hl-dyn').innerHTML = `<div class="hl-stages">${stages}</div><p class="hl-say">${esc(say)}</p>${plan.visual === 'bone' && ph.xray ? `<p class="hl-xray"><b>On an X-ray:</b> ${esc(nonu ? 'A gap or line is still seen across the bone.' : ph.xray)}</p>` : ''}<div class="hl-ms"><b>Milestones</b><ul>${ms}</ul></div>`;
+  el.querySelector('.hl-comp-box').innerHTML = c ? `<div class="hl-comp"><b>${esc(c.label)}</b><p>${esc(c.sayPt)}</p><p><b>Watch for:</b> ${esc(c.signs)}</p><small class="muted">On the model: ${esc(c.visual)}</small></div>` : '';
+  const drc = el.querySelector('.hl-dr-comp'); if (drc) drc.textContent = c ? `${c.label}: ${c.dr} Source: ${SOURCES[c.src]?.cite || ''}.` : '';
+}
+
 // ---------- recovery plan and handout (v0.47): injury -> treatment -> rehab -> return to sport, home exercises, printed handout ----------
 function planOf(inj) {
   if (!inj || isTreatment(inj.type)) return null;
   const c = inj.k && COMMON.find((x) => x.key === inj.k);
-  return planFor({ key: inj.k, kind: injuryKind(inj.id), type: inj.type, limb: LIMB, kids: !!c?.kids });
+  return rxPlanFor({ key: inj.k, kind: injuryKind(inj.id), type: inj.type, limb: LIMB, kids: !!c?.kids });
 }
 // the injury the patient's plan is about: the first one with a plan
 function rxInjury() { return (injuries ? injuries.list : []).find((x) => planOf(x)) || null; }
@@ -1397,7 +1519,7 @@ function wireUI() {
   buildFind();
   wireInjuryUI();
   wireShareUI();
-  mountFocus(); mountPatientStory();
+  mountFocus(); mountHeal(); mountPatientStory();
   // phones: the data credit folds behind a small button (it used to run into the toolbar); wider screens show it as before
   { const c = $('.credit'); if (c && !c.querySelector('.credit-btn')) {
     const body = document.createElement('span'); body.className = 'credit-body'; body.append(...c.childNodes);
@@ -1727,6 +1849,7 @@ function loop(now) {
   const t0 = performance.now();
   await loadAnatomy();
   injuries = new InjuryManager(scene, meshes);
+  injuries.healOf = (inj) => (Number.isFinite(inj.hw) ? healState(healPlan(inj), inj.hw, inj.hc) : null);
   wirePose();
   setupBoneHealth();
   computeLabelAnchors(); buildLabels();

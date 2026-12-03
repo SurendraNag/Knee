@@ -271,6 +271,7 @@ uniform vec4 uInjB[${MAX}];
 uniform vec4 uInjC[${MAX}];
 uniform vec4 uInjD[${MAX}];
 uniform vec4 uInjE[${MAX}];
+uniform float uInjH[${MAX}]; // healing (v0.45): how far a break line has filled in, 0..1
 uniform vec4 uInjF[${MAX}]; // severity (v0.39): x = size, y = amount; drawn fracture: z = point count, w = stage
 uniform sampler2D uDraw; // drawn fracture lines: row i = points of injury i (w: 1 = joined to the last point, 2 = a new stroke), row i + ${MAX} = normals
 uniform vec4 uFlap;
@@ -435,12 +436,13 @@ float xrMark = 0.0; // how dark this spot is on the X-ray view: a crack is a thi
     if (ty == 29) { // drawn fracture line: a clean, slightly jagged crack along the drawn path; it opens wider the more severe it is
       vec3 c, nn; float sd, tip; float d = injPath(i, vIP, c, nn, sd, tip); float st = uInjF[i].w;
       float dj = d + (inz(vIP * 16.0 / INJ_SC + uInjB[i].w) - 0.5) * 0.035 * INJ_SC + (inz(vIP * 5.0 / INJ_SC + uInjB[i].w) - 0.5) * 0.03 * INJ_SC;
-      float gap = (st < 0.5 ? 0.016 : st < 1.5 ? 0.05 : 0.09) * INJ_SC * uInjF[i].x;
-      if (dj < gap && gl_FrontFacing) discard; // opens the crack; the inside of the bone shows dark through it
+      float HL = 1.0 - uInjH[i]; // healing fills the line in
+      float gap = (st < 0.5 ? 0.016 : st < 1.5 ? 0.05 : 0.09) * INJ_SC * uInjF[i].x * HL;
+      if (dj < gap && gl_FrontFacing && HL > 0.6) discard; // opens the crack; the inside of the bone shows dark through it
       drawnIn = true;
-      col = mix(col, vec3(0.12, 0.06, 0.04), (1.0 - smoothstep(gap, gap + (st < 0.5 ? 0.04 : 0.07) * INJ_SC, dj)) * 0.95);
-      xrMark = max(xrMark, (1.0 - smoothstep(gap, gap + 0.09 * INJ_SC, dj)) * 0.9); // X-ray: the drawn line shows dark
-      col = mix(col, vec3(0.78, 0.45, 0.42), 0.32 * (1.0 - smoothstep(0.05, 0.55 * INJ_SC, d)));
+      col = mix(col, vec3(0.12, 0.06, 0.04), (1.0 - smoothstep(gap, gap + (st < 0.5 ? 0.04 : 0.07) * INJ_SC, dj)) * 0.95 * HL);
+      xrMark = max(xrMark, (1.0 - smoothstep(gap, gap + 0.09 * INJ_SC, dj)) * 0.9 * HL); // X-ray: the drawn line shows dark
+      col = mix(col, vec3(0.78, 0.45, 0.42), 0.32 * HL * (1.0 - smoothstep(0.05, 0.55 * INJ_SC, d)));
       continue;
     }
     vec3 dir = uInjB[i].xyz; vec3 n0 = uInjC[i].xyz; float seed = uInjB[i].w;
@@ -483,7 +485,7 @@ float xrMark = 0.0; // how dark this spot is on the X-ray view: a crack is a thi
       float d = length(rel) + (inz(vIP * 3.0 + seed) - 0.5) * 0.5;
       float f = 1.0 - smoothstep(0.3, 1.5, d);
       vec3 bruise = mix(vec3(0.72, 0.62, 0.30), vec3(0.42, 0.16, 0.30), smoothstep(0.2, 0.75, f));
-      col = mix(col, bruise, f * 0.85 * (0.75 + 0.25 * inz(vIP * 9.0)));
+      col = mix(col, bruise, f * 0.85 * (1.0 - uInjH[i]) * (0.75 + 0.25 * inz(vIP * 9.0)));
     }
     if (ty == 22 || ty == 23) {
       float L = ty == 22 ? 0.7 : 1.8; float w = ty == 22 ? 0.03 : 0.04;
@@ -494,12 +496,13 @@ float xrMark = 0.0; // how dark this spot is on the X-ray view: a crack is a thi
         float bj = (inz(vec3(bs * 6.0, seed, 7.0)) - 0.5) * 0.1;
         line = max(line, (1.0 - smoothstep(w * 0.3, w * 0.8, abs(bq - bj))) * step(0.0, bs) * (1.0 - smoothstep(0.35, 0.6, bs)) * step(depth, 0.9));
       }
+      line *= 1.0 - uInjH[i]; // healing: the line fills in with new bone
       col = mix(col, vec3(0.16, 0.08, 0.06), line * (ty == 22 ? 0.55 : 0.92));
       // X-ray: the crack is a plane through the whole bone, so it also darkens the far side (and is a bit wider to read)
       float xw = w * 1.6;
       float xl = (1.0 - smoothstep(xw * 0.4, xw, abs(q - jit))) * (1.0 - smoothstep(L * 0.75, L, abs(s))) * step(depth, 3.0);
-      xrMark = max(xrMark, xl * (ty == 22 ? 0.55 : 0.9));
-      if (ty == 22) col = mix(col, vec3(0.78, 0.45, 0.42), 0.35 * exp(-dot(rel, rel) / 0.3));
+      xrMark = max(xrMark, xl * (ty == 22 ? 0.55 : 0.9) * (1.0 - uInjH[i]));
+      if (ty == 22) col = mix(col, vec3(0.78, 0.45, 0.42), 0.35 * (1.0 - uInjH[i]) * exp(-dot(rel, rel) / 0.3));
     }
     if (ty == 31) { float d = length(rel) + (inz(vIP * 1.2 + seed) - 0.5) * 1.2; float f = 1.0 - smoothstep(1.2, 3.4, d);
       float fib = inz(vec3(vIP.x * 6.0, vIP.y * 0.9, vIP.z * 6.0) + seed);
@@ -625,7 +628,7 @@ float xrMark = 0.0; // how dark this spot is on the X-ray view: a crack is a thi
     if (ty == 24 && abs(uInjC[i].w) < 1.5) {
       float sd = dot(rel, uInjB[i].xyz) + (inz(vIP * 4.0 + seed) - 0.5) * (uInjE[i].w > 0.0 || uInjD[i].w > 0.5 ? 0.18 : 0.5);
       float near = uInjE[i].w > 0.0 ? 1.0 - smoothstep(min(uInjE[i].w * 0.6, 2.0), min(uInjE[i].w, 3.0), length(rel)) : 1.0;
-      col = mix(col, vec3(0.35, 0.2, 0.15), (1.0 - smoothstep(0.0, 0.16, abs(sd))) * 0.7 * near);
+      col = mix(col, vec3(0.35, 0.2, 0.15), (1.0 - smoothstep(0.0, 0.16, abs(sd))) * 0.7 * near * (1.0 - uInjH[i]));
     }
     if (ty == 25) {
       vec3 flat_ = rel - n0 * dot(rel, n0); float d = length(flat_);
@@ -870,6 +873,7 @@ export class InjuryManager {
       uInjD: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
       uInjE: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
       uInjF: { value: Array.from({ length: MAX }, () => new THREE.Vector4(1, 1, 0, 0)) },
+      uInjH: { value: new Array(MAX).fill(0) },
       uDraw: { value: this.noDraw },
       uFlap: { value: STRUCTURES[id]?.flapToward ? new THREE.Vector4(...STRUCTURES[id].flapToward, 1) : new THREE.Vector4() },
     });
@@ -1081,7 +1085,7 @@ export class InjuryManager {
   }
 
   rebuild() {
-    for (const c of [...this.extraGroup.children]) { this.extraGroup.remove(c); c.geometry.dispose(); }
+    for (const c of [...this.extraGroup.children]) { this.extraGroup.remove(c); c.geometry.dispose(); if (c.material?.userData.xdens != null) c.material.dispose(); }
     for (const [id, t] of Object.entries(this.targets)) {
       // Before / After (v0.40): "before" hides the treatment parts, so a fixed break shows out of line again
       const mine = this.list.filter((x) => x.id === id && !(this.hideTx && isTreatment(x.type)));
@@ -1091,9 +1095,17 @@ export class InjuryManager {
       const needsBack = mine.some((x) => isKidType(x.type) || [T.REPLACE, T.G2, T.G3, T.SPLIT, T.BUCKET, T.FLAP, T.DISPLACED, T.SHATTERED, T.DRAWN, T.STRAIN, T.MTEAR, T.CUT, T.OPENFX, T.DEGLOVE, T.NCUT, T.VTEAR].includes(x.type));
       for (const m of t.linked) { if (m.material.side !== (needsBack ? THREE.DoubleSide : THREE.FrontSide)) { m.material.side = needsBack ? THREE.DoubleSide : THREE.FrontSide; m.material.needsUpdate = true; } }
       this._owner = id;
+      // healing week by week (v0.45): the page sets healOf(inj) -> the state at the chosen week, or null when not shown
+      const hsOf = (x) => (this.healOf && !isTreatment(x.type) ? this.healOf(x) : null);
+      const boneHs = mine.map(hsOf).find(Boolean) || null;
+      const healAligned = !!boneHs && !boneHs.malunion;
       mine.forEach((inj, i) => {
         const A = t.uniforms.uInjA.value[i], B = t.uniforms.uInjB.value[i], C = t.uniforms.uInjC.value[i], D = t.uniforms.uInjD.value[i], F = t.uniforms.uInjF.value[i];
-        const sf = hasSeverity(inj.type) ? sevFactors(sevOf(inj)) : { size: 1, amount: 1, move: 1 };
+        const hs = hsOf(inj);
+        t.uniforms.uInjH.value[i] = hs ? hs.fade : 0;
+        // a healing soft-tissue injury looks smaller and milder week by week
+        const sv0 = hs && hs.soft ? sevOf(inj) * (1 - 0.85 * hs.soft) : sevOf(inj);
+        const sf = hasSeverity(inj.type) ? sevFactors(sv0) : { size: 1, amount: 1, move: 1 };
         F.set(sf.size, sf.amount, 0, 0);
         const p = new THREE.Vector3().fromArray(inj.anchor.p), n = new THREE.Vector3().fromArray(inj.anchor.n);
         const group = this.meshes[id].geometry.userData.pieces > 1 && inj.type !== T.DISLOC;
@@ -1104,16 +1116,18 @@ export class InjuryManager {
         if (t.family === 'bone' && inj.type === T.DISLOC) {
           const x = this.dislocXf(id, sf.move); A.set(x.pivot.x, x.pivot.y, x.pivot.z, T.DISLOC); B.set(...x.turn, 0); C.set(...x.shift, 0); F.x = 1;
         } else if (t.family === 'bone') {
-          const ty = fixed && (inj.type === T.DISPLACED || inj.type === T.SHATTERED) ? T.HAIRLINE : inj.type;
+          const mal = hs && hs.malunion && (inj.type === T.DISPLACED || inj.type === T.SHATTERED);
+          const ty = mal ? T.DISPLACED : (fixed || healAligned) && (inj.type === T.DISPLACED || inj.type === T.SHATTERED) ? T.HAIRLINE : inj.type;
+          if (mal) sf.move *= 0.6; // healed out of line: often partly lined up, then set in that position
           A.set(p.x, p.y, p.z, ty);
           if (ty === T.DISPLACED || ty === T.SHATTERED) F.x = 1; // these scale on this side (move, piece size)
-          if (ty === T.DRAWN) { F.z = inj.path ? this.fillPath(id, t, i, inj) : 0; F.w = fixed ? 0 : drawnStage(sevOf(inj)); }
+          if (ty === T.DRAWN) { F.z = inj.path ? this.fillPath(id, t, i, inj) : 0; F.w = hs && hs.malunion ? 2 : fixed || healAligned ? 0 : drawnStage(sevOf(inj)); }
           // crack direction: roughly around the bone (perpendicular to its long axis), randomised by seed.
           // Long bones that do not stand upright (foot and hand bones, collarbone, ribs) use their own axis there.
           const g = this.meshes[id].geometry;
           if (inj._axKey !== key) { inj._ax = isLong(g) && !pb ? localAxis(g, p, null, 2.5) : null; inj._axKey = key; }
           const axis = inj._ax && Math.abs(inj._ax.y) < 0.8 ? inj._ax.clone() : new THREE.Vector3(0, 1, 0);
-          let dir = new THREE.Vector3().crossVectors(n, axis);
+          let dir = new THREE.Vector3().crossVectors(n, axis), crackN = null;
           if (dir.lengthSq() < 0.05) dir.set(1, 0, 0);
           dir.normalize().applyAxisAngle(n, (inj.seed - 0.5) * 0.9);
           if (isKidType(ty)) { // children's fractures: no random turn; E = direction to the bone's nearer end, half width there
@@ -1123,7 +1137,7 @@ export class InjuryManager {
             if (k.shift) D.set(k.shift.x, k.shift.y, k.shift.z, D.w); // the way the end slips (a pick's own, for example the hip's growth plate)
             if (fixed && KID_MOVES.has(ty)) F.y = 0.04; // put back in line by the cast, pins or screws
           } else if (ty === T.DISPLACED) {
-            const k = this.breakFor(id, inj, p, n, pb), E = t.uniforms.uInjE.value[i];
+            const k = this.breakFor(id, inj, p, n, pb), E = t.uniforms.uInjE.value[i]; crackN = k.pn.clone();
             if (k.side === 4) k.t.z = Math.min(0.7, k.t.z * sf.move); else { k.t.multiplyScalar(sf.move); k.rv.multiplyScalar(sf.move); }
             B.set(k.pn.x, k.pn.y, k.pn.z, inj.seed * 10); C.set(k.t.x, k.t.y, k.t.z, k.side);
             D.set(k.pivot.x, k.pivot.y, k.pivot.z, pb ? pb.piece + 1 : 0); E.set(k.rv.x, k.rv.y, k.rv.z, k.R);
@@ -1133,10 +1147,17 @@ export class InjuryManager {
             C.set(n.x, n.y, n.z, ty === T.SHATTERED ? (isLong(this.meshes[id].geometry) || this.meshes[id].geometry.boundingSphere.radius > 2.5 ? 1 : 0.55) * sf.size : 1);
           }
           if (ty === T.SHATTERED) this.addFragments(p, n, dir, inj.seed, C.w);
+          // healing: a collar of new bone (callus) around the break; an inflamed area when infection is shown
+          if (hs && hs.callus * hs.callusK > 0.02) this.addCallus(id, p, crackN || new THREE.Vector3().crossVectors(dir, n).normalize(), hs.callus * hs.callusK * Math.min(1.3, sf.size), hs.mineral, inj.seed);
+          if (hs && hs.infect > 0.05) this.addCallus(id, p, crackN || new THREE.Vector3().crossVectors(dir, n).normalize(), 0.6 + 1.6 * hs.infect, 0, inj.seed + 1, this.swellMat);
           if (inj.type === T.INFLAM || inj.type === T.GOUT) this.addSwelling(id, p, (inj.type === T.GOUT ? 0.9 : 2.4) * sf.size, (inj.type === T.GOUT ? 0.45 : 1) * sf.amount);
           if (inj.type === T.GOUT) this.addTophus(p, n, dir, inj.seed);
-          if (inj.type >= 61 && inj.type <= 67) {
+          // healing: the cast or brace comes off at its milestone
+          if ((inj.type === T.CAST || inj.type === T.BRACE) && boneHs && boneHs.castOff && boneHs.w >= boneHs.castOff) { /* off */ } else if (inj.type >= 61 && inj.type <= 67) {
+            const before = this.extraGroup.children.length;
             const res = this.addTreatment(id, inj, p, n);
+            // implant problem (healing complication): the metal shown loosened, tinted orange and backed out a little
+            if (boneHs && boneHs.implant) for (const c of this.extraGroup.children.slice(before)) if (c.material && c.material.metalness > 0.5) { c.material = this.warnMetal(); c.geometry.translate(n.x * 0.12, n.y * 0.12, n.z * 0.12); }
             if (inj.type === T.REPLACE) { const c = res?.cut; if (c) { A.set(c.p.x, c.p.y, c.p.z, T.REPLACE); B.set(c.n.x, c.n.y, c.n.z, 0); } else B.set(0, 0, 0, 0); }
           }
         } else {
@@ -1155,6 +1176,7 @@ export class InjuryManager {
         for (let i = 0; i < t.uniforms.uInjN.value && n < MAX; i++) {
           if (shared && !CART_TYPES.has(Math.round(t.uniforms.uInjA.value[i].w))) continue;
           for (const u of ['uInjA', 'uInjB', 'uInjC', 'uInjD', 'uInjE', 'uInjF']) U[u].value[n].copy(t.uniforms[u].value[i]);
+          U.uInjH.value[n] = t.uniforms.uInjH.value[i];
           n++;
         }
       }
@@ -1188,6 +1210,41 @@ export class InjuryManager {
       const g = new ConvexGeometry(pts); g.translate(c.x, c.y, c.z); this._put(g, this.tophusMat);
     }
   }
+
+  // ---------- healing (v0.45): callus, a collar of new bone around a break (simplified, for doctor review) ----------
+  // A smooth spindle around the bone at the break: the bone's own cross-section there (measured from its surface, angle by
+  // angle), swollen outward most at the break and tapering onto the bone either side. Early it is soft (grey-blue, see-through,
+  // faint on X-ray); as it turns into bone it becomes bone-coloured and bright on X-ray.
+  addCallus(id, p, pn, amount, mineral, seed = 0, redMat = null) {
+    const sc = CFG.injuryScale ?? 1, g = this.meshes[id].geometry, P = g.attributes.position.array;
+    const hb = (redMat ? 2.0 : 1.45) * sc, Rlim = 3.4 * sc, thick = 0.24 * sc * amount, NB = 48, NA = 16;
+    const ax = pn.clone().normalize(), u = new THREE.Vector3().crossVectors(ax, Math.abs(ax.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize(), v = new THREE.Vector3().crossVectors(ax, u);
+    const pts = [], d = new THREE.Vector3();
+    for (let k = 0; k < P.length; k += 3) { d.set(P[k] - p.x, P[k + 1] - p.y, P[k + 2] - p.z); if (Math.abs(d.dot(ax)) < 0.35 * sc && d.length() < Rlim) pts.push([d.dot(u), d.dot(v)]); }
+    if (pts.length < 12) return;
+    let mx = 0, my = 0; for (const [x, y] of pts) { mx += x; my += y; } mx /= pts.length; my /= pts.length;
+    const rad = new Array(NB).fill(-1);
+    for (const [x, y] of pts) { const b = Math.floor(((Math.atan2(y - my, x - mx) / (2 * Math.PI)) + 1) % 1 * NB) % NB; rad[b] = Math.max(rad[b], Math.hypot(x - mx, y - my)); }
+    for (let pass = 0; pass < NB && rad.some((r) => r < 0); pass++) for (let b = 0; b < NB; b++) if (rad[b] < 0) { const a = rad[(b + NB - 1) % NB], c = rad[(b + 1) % NB]; if (a >= 0 || c >= 0) rad[b] = Math.max(a, c); }
+    let sm = rad; for (let pass = 0; pass < 3; pass++) sm = sm.map((r, b) => Math.max(r, (sm[(b + NB - 1) % NB] + r + sm[(b + 1) % NB]) / 3));
+    const c = p.clone().addScaledVector(u, mx).addScaledVector(v, my), pos = [], idx = [];
+    for (let ia = 0; ia <= NA; ia++) {
+      const a = -hb + (2 * hb * ia) / NA, f = Math.max(0, 1 - (a / hb) ** 2) ** 1.5;
+      for (let b = 0; b < NB; b++) {
+        const ang = (b + 0.5) / NB * 2 * Math.PI, lump = 0.8 + 0.2 * Math.sin(3 * ang + seed * 5) * Math.cos(Math.PI * a / hb + seed * 2);
+        const r = sm[b] * (1 - 0.05 * (1 - f)) + 0.015 * sc + thick * f * lump;
+        pos.push(c.x + ax.x * a + (u.x * Math.cos(ang) + v.x * Math.sin(ang)) * r, c.y + ax.y * a + (u.y * Math.cos(ang) + v.y * Math.sin(ang)) * r, c.z + ax.z * a + (u.z * Math.cos(ang) + v.z * Math.sin(ang)) * r);
+      }
+    }
+    for (let ia = 0; ia < NA; ia++) for (let b = 0; b < NB; b++) { const q = ia * NB + b, w = ia * NB + (b + 1) % NB; idx.push(q, w, q + NB, w, w + NB, q + NB); }
+    const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setIndex(idx); out.computeVertexNormals();
+    if (redMat) { this._put(out, redMat).renderOrder = 3; return; } // infection: a red inflamed swelling around the break
+    const col = new THREE.Color(0x9fb3c9).lerp(new THREE.Color(0xe9dfc6), mineral);
+    const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.92, transparent: mineral < 0.6, opacity: 0.5 + 0.5 * mineral, depthWrite: mineral >= 0.6, side: THREE.DoubleSide });
+    mat.userData.xdens = 0.012 + 0.11 * mineral; // X-ray: soft callus barely shows, mineralised callus shows like bone
+    this._put(out, mat).renderOrder = 2;
+  }
+  warnMetal() { return (this._warn ||= new THREE.MeshStandardMaterial({ color: 0xd9822b, emissive: 0x7a2e00, emissiveIntensity: 0.5, metalness: 0.7, roughness: 0.35 })); }
 
   // ---------- after treatment: implants, casts and braces (simplified illustrations, for doctor review) ----------
   _put(geom, mat) { const m = new THREE.Mesh(geom, mat); m.userData.owner = this._owner; this.extraGroup.add(m); return m; }
