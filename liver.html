@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" class="mv lv">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>Liver Fibrosis</title>
+<meta name="theme-color" content="#0b0f14" />
+<meta name="description" content="Move a 3D liver from healthy (F0) through fibrosis (F1 to F3) to cirrhosis (F4), see what happens inside the liver at each stage, and the usual test ranges for each stage. Educational, not for diagnosis." />
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+
+  <header class="topbar">
+    <div class="brand"><a class="home" href="./" aria-label="Home" title="Home">⌂</a> Liver Fibrosis <span id="version" class="ver"></span></div>
+    <div class="disclaimer" role="note">Educational demo, not for diagnosis</div>
+  </header>
+
+  <nav class="mv-views" aria-label="Views">
+    <button data-view="front">Front</button>
+    <button data-view="under" title="The underside of the liver, where the gallbladder and the caudate lobe are">Underside</button>
+    <button data-view="right">Right side</button>
+    <button data-view="back">Back</button>
+  </nav>
+
+  <section id="panel" class="mv-panel" aria-label="Controls">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="stage" aria-selected="true">Stage</button>
+      <button role="tab" data-tab="ranges" aria-selected="false" class="doc-only">Ranges</button>
+      <button role="tab" data-tab="show" aria-selected="false">Show</button>
+      <button id="fold" class="fold" aria-expanded="true" aria-label="Fold the panel" title="Fold the panel">▾</button>
+    </div>
+
+    <div class="tab" data-pane="stage">
+      <div id="stage-o" class="lv-stage" aria-live="polite"></div>
+      <label class="sl lv-sl"><span class="sl-name">Stage</span><span class="end">healthy</span><input id="s" type="range" min="0" max="99.9" step="0.1" value="0" aria-label="Fibrosis stage, from healthy to cirrhosis" /><span class="end">cirrhosis</span><output id="s-o"></output></label>
+      <div class="lv-ticks" role="group" aria-label="Go to a stage">
+        <button data-f="0">F0</button><button data-f="1">F1</button><button data-f="2">F2</button><button data-f="3">F3</button><button data-f="4">F4</button>
+      </div>
+      <div class="lv-cause" role="group" aria-label="Cause">
+        <span class="q">Cause:</span>
+        <div class="seg"><button data-cause="masld" title="Metabolic dysfunction-associated steatotic liver disease, or alcohol">Fatty liver or alcohol</button><button data-cause="viral">Hepatitis B or C</button></div>
+        <button id="play" aria-pressed="false" title="Move slowly from here to cirrhosis">Play</button>
+      </div>
+      <div id="status" class="status"></div>
+    </div>
+
+    <div class="tab" data-pane="ranges" hidden>
+      <div id="ranges"></div>
+    </div>
+
+    <div class="tab" data-pane="show" hidden>
+      <div class="row toggles">
+        <button id="t-micro" class="toggle">Microscope view</button>
+        <button id="t-inside" class="toggle">See the blood vessels inside</button>
+        <button id="t-spleen" class="toggle">Spleen</button>
+        <button id="t-labels" class="toggle">Labels</button>
+      </div>
+      <div class="row"><button id="share" title="Copy a link for a patient that opens this stage">Copy patient link</button><button id="snap">Save image</button><a class="btn" href="./body.html">Whole body</a></div>
+      <p class="small">Scar tissue (fibrosis) builds up slowly over years when the liver is hurt again and again, for example by fat, alcohol or a hepatitis virus. Stages F0 to F3 are seen under the microscope; the liver only becomes hard and lumpy from the outside in cirrhosis (F4). Nodules are drawn larger than life so they can be seen.</p>
+      <p class="small credit-in">Liver, gallbladder, spleen and vessels: <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (modified). The changes with each stage, the microscope drawings and the ranges are simplified to explain, and wait for review by a liver specialist.</p>
+    </div>
+  </section>
+
+  <figure id="micro" class="lv-micro" aria-label="Under the microscope">
+    <figcaption>Under the microscope</figcaption>
+    <canvas id="micro-c"></canvas>
+    <div id="micro-k" class="lv-key"></div>
+  </figure>
+  <div id="labels" class="mv-labels" aria-hidden="true"></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div class="hint">Drag to turn · pinch or scroll to zoom</div>
+  <div id="loading"><div class="spinner"></div>Loading the liver…</div>
+</div>
+<script type="module" src="/src/liver.js"></script>
+</body>
+</html>
