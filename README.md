@@ -455,7 +455,7 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
   hamstring strain, calf strain, bruised thigh (dead leg), compartment syndrome of the shin, crushed lower leg (crushed
   muscle, shin bone in several pieces, broken fibula), open fracture of the shin, DVT, fibular nerve injury (foot drop),
   low back muscle strain and crushed fingertip. All soft tissue injuries and their wording are for doctor review.
-- v0.35.0-preview: **X-ray view** (Display → X-ray view, on the leg, hand, shoulder and elbow, spine and skull pages):
+- v0.36.0-preview: **X-ray view** (Display → X-ray view, on the leg, hand, shoulder and elbow, spine and skull pages):
   every structure is drawn like a plain X-ray: bone white with a brighter outer shell where the view grazes it, soft
   tissue a faint shadow, metal implants bright white, vessels and nerves left out. Fractures, dislocations, arthritis,
   wedge vertebrae and implants keep their shape; with the bone health meter the bone turns darker inside and its shell
