@@ -24,6 +24,7 @@ import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-
 import { makeMaterials } from './materials.js';
 import { fade } from './spine-structures.js';
 import { APP_VERSION } from './version.js';
+import { initEmbed } from './embed.js';
 import { tapStart, isTap, fingerPick, lockPageZoom } from './touch.js';
 import { mountChat } from './chat.js';
 lockPageZoom();
@@ -1080,6 +1081,7 @@ controls.addEventListener('change', schedule);
     const t = FOCUS.hips[0](), hh = FOCUS.hips[1]; state.focus = 'hips'; camera.position.copy(t).addScaledVector(new THREE.Vector3(...VIEWS.side).normalize(), fitDist(hh)); controls.target.copy(t);
     if (h.play) startPlay(h.play);
     $('#loading').classList.add('done');
+    initEmbed({ name: 'back-move' });
     window.__back = { state, wear, config, anglesFor, segAngles: () => segAngles, sci: () => sci, contact, onPose, addCycles, focus, flyTo, VIEWS, FOCUS, camera, controls, setTab, applyVisibility, syncCauseUI, meshes, facets, hip, M, updateUI, startPlay, stopPlay };
     schedule();
   } catch (err) {

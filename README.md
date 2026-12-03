@@ -570,6 +570,15 @@ The **Share** dialog also gives:
 Example: `<iframe src="https://knee.surendranag.workers.dev/hand.html?embed=1&patient=1" title="Hand Explainer" width="100%" height="640" style="border:0" allow="fullscreen; clipboard-write"></iframe>`.
 Adding `#c=...` from a share link opens that exact view and injuries. Nothing about the patient is stored or sent anywhere.
 
+**Embed kit (v0.49.0-preview).** `embed.html` is a builder for hospital and clinic web teams: pick the body part, injury,
+severity, treatment, before or after, side and audience, add the clinic's name, logo and colour, see a live preview, and copy
+a two-line snippet (`<script src=".../embed.js">` + `<knee-explainer injury="acl-tear" …>`), a plain iframe or a link.
+Links take `injury=` (same as `pick=`), `severity=`, `treatment=`, `show=before|after`, `style=xray|see-through`, `side=`,
+`view=`, `brand=`, `logo=`, `accent=` and `lang=`; branding shows only inside a frame. The page sends `ready`, `change`,
+`select` and `state` messages to the host page and accepts `show`, `reset` and `getState`. All options: [EMBED.md](EMBED.md).
+`privacy.html` is the privacy and security brief (data flow, HIPAA and GDPR, third parties, education-only stance,
+accessibility, licensing; not legal advice). `public/_headers` sets the security headers.
+
 ## Running it locally
 
 ```bash
@@ -651,6 +660,12 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
+
+- v0.49.0-preview: **embed kit and privacy brief** for hospital and clinic websites: the `embed.html` builder with live preview
+  and copyable snippets, the `<knee-explainer>` web component (`embed.js`), deep links that open straight to an injury at a
+  chosen severity with a treatment and before/after (`injury=`, `severity=`, `treatment=`, `show=`, `style=`), clinic
+  name, logo and colour inside frames, messages to and from the host page, sandboxed snippets, security headers
+  (`public/_headers`), and `privacy.html`. Quick-pick links now also work in the patient view. See [EMBED.md](EMBED.md).
 - v0.48.0-preview: **frozen shoulder, trigger finger and De Quervain's** (from the two-surgeon review): modelled shoulder joint capsule, A1 pulleys and first dorsal compartment, three new injury types, quick picks and recovery plans. For doctor review.
 - v0.47.0-preview: **recovery plan, home exercises and printed handout** (from the two-surgeon review): the journey from injury to return to sport for 30 conditions, 62 home exercises, a printable patient handout with a QR code. See "Recovery plan" above. For doctor and physiotherapist review.
 - v0.46.0-preview: **children's fractures** (from the two-surgeon review): buckle, greenstick and growth-plate (Salter-Harris I to V) types and 11 quick picks, see "Children's fractures" above. For doctor review.
