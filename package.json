@@ -13,7 +13,8 @@
     "build:spine": "node scripts/build-spine.mjs",
     "build:head": "node scripts/build-head.mjs",
     "build:knee-move": "node scripts/build-knee-move.mjs",
-    "build:back-move": "node scripts/build-back-move.mjs"
+    "build:back-move": "node scripts/build-back-move.mjs",
+    "check:attachments": "node scripts/check-attachments.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {
