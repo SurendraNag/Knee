@@ -262,6 +262,49 @@ flexors (psoas, iliacus) and the low back muscles. Opened from the home page and
   central stenosis. The left leg is the right leg mirrored. Data: `public/back-move/` (`node scripts/build-back-move.mjs`,
   6 MB), spine parts from `public/spine/` and leg parts from `public/anatomy/`, lined up by the hip bone they share.
 
+## Moving the hand, fingers and head (Move panel, v0.38.0-preview)
+
+The **Hand** and **Skull and face** pages have a **Move** button next to Display. It bends the model in place: bones turn at
+their joints, and the skin, muscles, tendons, vessels, nerves, cartilage and ligaments bend with them. Everything else keeps
+working on a moved model: tapping parts, labels, Injury mode (injuries can be placed on a bent finger and stay on it), share
+links, patient links, cases and saved images (the position is saved with them).
+
+**Hand** (`hand.html`)
+- Quick positions: **Straight**, **Fist**, **Point**, **Pinch**, **Spread**, and **Open and close** (plays a fist opening
+  and closing).
+- **Wrist bend**: 70° back (extension) to 80° toward the palm (flexion). **Wrist tilt**: 30° toward the little finger (ulnar
+  deviation) to 20° toward the thumb (radial deviation). The motion is shared about half and half between the joint of the
+  radius with the first row of wrist bones and the joint between the two rows (centre in the head of the capitate).
+- **Fingers**: **All** or one finger (Index, Middle, Ring, Little); **Curl** 0 to 100% (at 100%: knuckle 90°, middle joint
+  100°, end joint 80°; the end joint starts a little after the others). **Spread** up to about 20° at the little finger.
+- **Thumb**: **Across palm** (opposition: the thumb metacarpal swings across the palm toward the ring and little fingers and
+  turns its pad toward them, up to about 50° of turn) and **Bend** (thumb knuckle up to 55°, end joint up to 80°).
+- Forearm turning (palm up, palm down) is not in this version.
+
+**Head** (`head.html`)
+- Quick positions: **Straight**, **Chin down**, **Look up**, **Turn left**, **Turn right**, **Open mouth**, and **Turn side to
+  side** (plays a slow head turn).
+- **Nod**: 50° chin down (flexion) to 60° looking up (extension). **Turn**: 80° each way. **Tilt**: 45° ear toward each
+  shoulder. Only the skull, C1 and C2 are in this model, so each movement is split: the joint between the skull and C1 takes
+  about 22% of flexion and 25% of extension (nodding), 4% of turning and 10% of tilting; C1-C2 (around the dens) takes about
+  12% of flexion and extension, 50% of turning and 6% of tilting; the rest happens lower in the neck (C3 to C7, not in the
+  model) and is drawn as a smooth bend of the neck below C2. The panel says how many degrees each top joint takes.
+- **Jaw open** 0 to 100% (about 48 mm between the front teeth): the lower jaw turns about 28° at its joints, and from about a
+  quarter open the condyles glide forward and down onto the eminence (about 1.5 cm at full opening). The jaw joint discs
+  glide forward with them, as a normal disc does. The hyoid follows the jaw by
+  about a third.
+
+**For doctor review**
+- All ranges above (typical adult active ranges, rounded) and the split of each head movement between C0-C1, C1-C2 and
+  the lower neck.
+- Joint centres are worked out from the bone shapes (inside the head of the bone before each joint); the wrist uses a fixed
+  half-and-half split between its two rows in every direction.
+- The finger curl ratios (knuckle, middle joint, end joint) and the opposition path of the thumb.
+- Jaw opening: how much the jaw turns before it glides, the glide length and direction, and the disc moving with the condyle.
+- Soft tissue is bent by blending between the nearest bones (illustrative): it does not slide, wrinkle or show tendons
+  gliding; at the extremes the skin can look stretched (for example the thumb web at full opposition) and a vessel can
+  show through the skin there.
+
 ## Skull and Face Explainer (`head.html`)
 
 Pick **Skull and face** from the body-part menu (or open `/head.html`). It shows the skull, face and jaw with the top of the neck.
@@ -446,6 +489,10 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
+- v0.38.0-preview: **Move** panel on the Hand and Skull and face pages: bend the wrist, curl, spread and point the
+  fingers, move the thumb across the palm, nod, turn and tilt the head and open the mouth, with quick positions and a play
+  button. Injuries, labels, links and cases work on the moved model. See *Moving the hand, fingers and head*, including what
+  is for doctor review.
 - v0.20.0-preview: genitals blurred by default on every page that shows them (body, leg and spine skin, pain map,
   saved images, patient and share links), with a clinician-only *Private parts* switch.
 - v0.23.0-preview: panel fixes round 3, soft tissue. Muscles, skin, nerves and blood vessels can now be injured:
