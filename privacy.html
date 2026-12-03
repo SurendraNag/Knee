@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Privacy and Security</title>
+<meta name="description" content="How the Anatomy Explainer handles data: no server storage, no cookies, no analytics. A brief for hospital IT, privacy and compliance teams." />
+<meta name="theme-color" content="#0b0f14" />
+</head>
+<body>
+<div class="ek ek-doc">
+  <header class="ek-top">
+    <a class="ek-home" href="./">← Anatomy Explainer</a>
+    <span class="ek-ver" id="version"></span>
+    <span class="ek-note" role="note">Not legal advice</span>
+  </header>
+
+  <section class="ek-hero">
+    <h1>Privacy and security brief</h1>
+    <p>For hospital IT, information governance and compliance teams. It describes how the software works today; your own counsel and data protection officer should still review it.</p>
+  </section>
+
+  <section class="ek-card">
+    <h2>In one paragraph</h2>
+    <p>The Anatomy Explainer is a set of static web pages. It has <b>no server code, no database, no accounts, no cookies and no analytics</b>. Everything a clinician or patient does happens inside their own browser. Views and injuries travel only inside share links that people send through their own channels, and the part of the link that holds them (after the <code>#</code>) is never sent to any server.</p>
+  </section>
+
+  <section class="ek-card ek-docs">
+    <h2>Where data goes</h2>
+    <p>The only thing the server ever sees is a request for a file: the page, the 3D model, the code. No form, chat or upload sends anything back to it.</p>
+    <table>
+      <thead><tr><th>What</th><th>Where it lives</th><th>Leaves the device?</th></tr></thead>
+      <tbody>
+        <tr><td>3D models, pages, code</td><td>Downloaded from the Cloudflare host</td><td>No (download only)</td></tr>
+        <tr><td>The view and injuries shown</td><td>Browser memory while the page is open</td><td>Only if someone shares a link</td></tr>
+        <tr><td>Share link and QR code (<code>#c=…</code>)</td><td>In the link itself, after the <code>#</code></td><td>Only through the channel the clinician chooses. The <code>#</code> part is never sent to a server</td></tr>
+        <tr><td>Patient pain map (<code>#p=…</code>), with the patient's own short notes</td><td>In the link the patient makes and sends</td><td>Only through the patient's own message or email</td></tr>
+        <tr><td>Named cases</td><td>That browser's local storage (view, injuries and the name typed)</td><td>No</td></tr>
+        <tr><td>X-ray-style view</td><td>Drawn by the browser from the 3D model; no real X-ray is uploaded or read</td><td>No</td></tr>
+        <tr><td>Saved image (PNG)</td><td>Made in the browser, downloaded to the device</td><td>No</td></tr>
+        <tr><td>Ask AI (clinician view only)</td><td>An AI server the clinician sets up; by default a program on their own computer. Off for patients and in embeds</td><td>Only to that AI server</td></tr>
+        <tr><td>Embed messages</td><td>What is on screen (body part, injury, severity, treatment)</td><td>To the host page, in the same browser</td></tr>
+        <tr><td>Hospital logo (embed)</td><td>Loaded by the visitor's browser from the hospital's own site, with no referrer</td><td>Request goes to the hospital's server</td></tr>
+      </tbody>
+    </table>
+    <p>Two cautions. Case names and pain-map notes are free text, so staff should not type names or record numbers there. The simple embed options (for example <code>?injury=acl-tear</code>) are in the normal part of the address, so they reach the host's standard request records like any web address; they describe an injury on a model, not a person. For one patient's view, use the Share link, which keeps everything after the <code>#</code>.</p>
+  </section>
+
+  <section class="ek-card">
+    <h2>HIPAA and GDPR</h2>
+    <p>Our reading is that the operator does not receive or store patient health information, so it should sit outside HIPAA business-associate rules; under GDPR the only personal data the operator touches is the visitor's IP address, needed to deliver the files. Counsel must confirm both.</p>
+    <p><b>HIPAA (United States).</b> A business associate creates, receives, keeps or sends protected health information for a covered entity. The explainer does none of these: views are built in the browser and share links go through the hospital's own email or messaging, which the hospital already governs.</p>
+    <p><b>GDPR and UK GDPR.</b> Serving any web page involves the visitor's IP address and browser details reaching the host (Cloudflare) for delivery and security. No cookies, tracking or profiling are used, so the explainer itself needs no cookie banner. Local storage is used only when a clinician saves a case or sets up Ask AI.</p>
+    <p><b>What a hospital would normally do:</b> mention the embedded explainer and its host in the website's privacy notice; tell staff not to type patient identifiers into case names; send share links through approved channels; or, for full control, host its own copy (the app is static files).</p>
+  </section>
+
+  <section class="ek-card ek-docs">
+    <h2>Third parties and security</h2>
+    <p>Cloudflare is the only third party. There are no ad networks, analytics, font services, chat widgets or tracking pixels.</p>
+    <table>
+      <tbody>
+        <tr><td>Host</td><td>Cloudflare Workers static assets, built from the source repository on each release</td></tr>
+        <tr><td>Transport</td><td>HTTPS only</td></tr>
+        <tr><td>Framing</td><td><code>Content-Security-Policy: frame-ancestors *</code>, so any hospital site may embed it</td></tr>
+        <tr><td>Other headers</td><td><code>nosniff</code>, <code>strict-origin-when-cross-origin</code> referrer policy, camera, microphone, location, payment and USB turned off</td></tr>
+        <tr><td>Embed frame</td><td>Sandboxed: it cannot navigate, read or script the host page, or see the host's cookies</td></tr>
+        <tr><td>Messages</td><td>Sent only to the page that framed it; commands accepted only from that page</td></tr>
+        <tr><td>Branding</td><td>Shown only inside a frame, so a plain link cannot be dressed up as a hospital's. Logos must be https; colours too light for readable buttons are refused</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="ek-card">
+    <h2>Education only, not a medical device</h2>
+    <p>The explainer helps a clinician explain a diagnosis they have already made. It does not diagnose, measure or recommend treatment, and nothing reads a patient's own images or data. Every page says "not for diagnosis". That purpose is what keeps general education software outside medical-device rules in the US (FD&amp;C Act section 520(o)) and the EU (MDR; guidance MDCG 2019-11). A regulatory adviser should confirm this before a commercial launch, and features such as importing a real X-ray, automatic grading or patient-specific fracture codes would need a fresh look.</p>
+  </section>
+
+  <section class="ek-card">
+    <h2>Accessibility</h2>
+    <p>No formal WCAG 2.2 AA audit has been done yet, so no conformance is claimed. In place: a written description of every injury shown on the model, screen-reader labels on controls, a larger-text button, finger-sized tap targets, a titled embed frame, and a contrast check on hospital colours. Still to do: screen-reader and keyboard-only testing of the 3D view, a reduced-motion setting, and dark-theme contrast checks.</p>
+  </section>
+
+  <section class="ek-card">
+    <h2>Licensing</h2>
+    <p>3D anatomy from <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (modified): the credit line must stay visible, including on embedding sites. The female body also uses CC BY 4.0 models from the Visible Human Female project (University of Denver) and the Human Reference Atlas. AO/OTA fracture codes (clinician view only) come from the AO/OTA Fracture and Dislocation Compendium 2018, free for education; commercial use needs the publisher's permission.</p>
+  </section>
+
+  <footer class="ek-foot">Not legal advice. A starting point for a hospital's own legal, privacy and regulatory review. Embedding: see the <a href="./embed.html">embed kit</a>.</footer>
+</div>
+<script type="module">
+  import './src/embed-builder.css';
+  import { APP_VERSION } from './src/version.js';
+  document.getElementById('version').textContent = `v${APP_VERSION}`;
+</script>
+</body>
+</html>

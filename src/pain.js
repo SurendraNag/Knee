@@ -7,6 +7,7 @@ import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import './style.css';
 import './pain.css';
 import { APP_VERSION } from './version.js';
+import { initEmbed } from './embed.js';
 import { qrSvg, initBigText } from './qr.js';
 import { createModesty, REGIONS as PRIVATE } from './modesty.js';
 import { tapStart, isTap, fingerPick, lockPageZoom } from './touch.js';
@@ -725,6 +726,7 @@ function loop(now) {
   if (!(await openFromHash())) await loadBody();
   renderList();
   $('#loading').classList.add('done');
+  initEmbed({ name: 'pain' });
   if (!viewOnly && !EMBED && !qs.has('quiet')) toast('Tap where it hurts. Turn the body to mark the back.', 4200);
   window.__pain = { marks, get list() { return marks; }, whereIs, normalAt, repaint, renderList, openEditor, closeEditor, openSend, picture, link, setView, goRegion, flyTo, camera, controls, THREE, setTool,
     add(kind, pts, level = 5, extra = {}) { const P = pts.map((p) => { const v = V(...p); return snapToSkin(v) || v; }); marks.push({ kind, pts: P, nrm: P.map((p) => normalAt(p)), r: kind === 'spot' ? SPOT_R : extra.r || 0.045, level, types: new Set(extra.types || []), when: new Set(extra.when || []), note: extra.note || '' }); repaint(); renderList(); return marks.length - 1; },

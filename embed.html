@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Embed Kit</title>
+<meta name="description" content="Put the 3D anatomy explainer on a hospital or clinic website: pick what it opens to, add your name and colour, copy one snippet." />
+<meta name="theme-color" content="#0b0f14" />
+</head>
+<body>
+<div class="ek">
+  <header class="ek-top">
+    <a class="ek-home" href="./">← Anatomy Explainer</a>
+    <span class="ek-ver" id="version"></span>
+    <span class="ek-note" role="note">Educational demo, not for diagnosis</span>
+  </header>
+
+  <section class="ek-hero">
+    <h1>Put the explainer on your website</h1>
+    <p>Choose what it opens to, add your clinic's name and colour, then copy one snippet into your web page. Nothing is stored, no cookies are set, and visitors never type in personal details. Read the <a href="./privacy.html">privacy and security brief</a> for your IT and compliance teams.</p>
+  </section>
+
+  <div class="ek-grid">
+    <form id="opts" class="ek-card ek-opts" autocomplete="off">
+      <h2>1. What it opens to</h2>
+      <label>Body part <select name="part" id="part"></select></label>
+      <label data-for="injury">Injury <select name="injury" id="injury"></select></label>
+      <fieldset data-for="severity"><legend>How bad</legend>
+        <div class="ek-seg">
+          <label><input type="radio" name="severity" value="" checked /> Not set</label>
+          <label><input type="radio" name="severity" value="mild" /> Mild</label>
+          <label><input type="radio" name="severity" value="moderate" /> Moderate</label>
+          <label><input type="radio" name="severity" value="severe" /> Severe</label>
+        </div>
+      </fieldset>
+      <label data-for="treatment">Treatment <select name="treatment" id="treatment"><option value="">None</option></select></label>
+      <fieldset data-for="show"><legend>Show</legend>
+        <div class="ek-seg">
+          <label><input type="radio" name="show" value="" checked /> After treatment</label>
+          <label><input type="radio" name="show" value="before" /> Before treatment</label>
+        </div>
+      </fieldset>
+      <fieldset data-for="side"><legend>Side</legend>
+        <div class="ek-seg">
+          <label><input type="radio" name="side" value="" checked /> Right</label>
+          <label><input type="radio" name="side" value="left" /> Left</label>
+        </div>
+      </fieldset>
+      <fieldset><legend>Who uses it</legend>
+        <div class="ek-seg">
+          <label><input type="radio" name="audience" value="patient" checked /> Patients (view only)</label>
+          <label><input type="radio" name="audience" value="" /> Clinicians (full tools)</label>
+        </div>
+      </fieldset>
+
+      <h2>2. Your branding</h2>
+      <label>Name shown <input name="brand" type="text" maxlength="60" placeholder="e.g. Riverside Orthopaedics" /></label>
+      <label>Logo link <input name="logo" type="url" placeholder="https://your-site.example/logo.png" /><small>Must start with https://. Shown about 26 pixels tall.</small></label>
+      <label class="ek-color">Main colour <input name="accent" type="color" value="#3d8bff" /> <output id="accent-out">#3d8bff</output></label>
+      <p class="ek-warn" id="accent-warn" hidden>This colour is too light for white button text, so the default blue will be used. Pick a darker shade.</p>
+      <label>Height <select name="height"><option value="520">Short (520 px)</option><option value="640" selected>Medium (640 px)</option><option value="760">Tall (760 px)</option></select></label>
+    </form>
+
+    <div class="ek-card ek-preview">
+      <h2>Preview</h2>
+      <div id="stage"></div>
+      <p class="ek-status" id="status" aria-live="polite">Loading the 3D model…</p>
+    </div>
+  </div>
+
+  <section class="ek-card">
+    <h2>3. Copy the snippet</h2>
+    <div class="ek-tabs" role="tablist">
+      <button type="button" role="tab" data-tab="component" aria-selected="true">Recommended: two lines</button>
+      <button type="button" role="tab" data-tab="iframe" aria-selected="false">Plain iframe</button>
+      <button type="button" role="tab" data-tab="link" aria-selected="false">Link only</button>
+    </div>
+    <pre class="ek-code"><code id="code"></code></pre>
+    <div class="ek-row"><button type="button" class="ek-primary" id="copy">Copy snippet</button><span id="copied" class="ek-ok" aria-live="polite"></span></div>
+    <p class="ek-help" id="tab-help"></p>
+  </section>
+
+  <section class="ek-card ek-docs">
+    <h2>For your web team</h2>
+    <details open>
+      <summary>Link options</summary>
+      <p>Every option works the same way as an attribute on <code>&lt;knee-explainer&gt;</code> and in the iframe link (<code>?injury=acl-tear&amp;severity=moderate</code>).</p>
+      <table>
+        <thead><tr><th>Option</th><th>Values</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>part</code></td><td>leg, shoulder, hand, spine, head, body, pain, knee-move, spine-move, back-move</td><td>Which page opens (attribute only; in a link it is the page name, e.g. <code>leg.html</code>).</td></tr>
+          <tr><td><code>injury</code></td><td>an injury key, e.g. <code>acl-tear</code>, <code>meniscus-tear</code>, <code>distal-radius-fracture</code></td><td>Opens with that injury marked and the camera on it. The keys are listed in the Injury menu above and in EMBED.md.</td></tr>
+          <tr><td><code>severity</code></td><td>mild, moderate, severe, or 0 to 100</td><td>How bad the injury looks.</td></tr>
+          <tr><td><code>treatment</code></td><td>plate, rod (or nail), screws, cast, brace (or splint), graft, replacement</td><td>Puts that treatment on the injury, if it fits (a graft on a ligament, a plate on a bone).</td></tr>
+          <tr><td><code>show</code></td><td>before, after</td><td>Before or after the treatment. Default after.</td></tr>
+          <tr><td><code>side</code></td><td>left, right</td><td>Leg, hand and shoulder pages. Default right.</td></tr>
+          <tr><td><code>view</code></td><td>front, back, inside, outside</td><td>Camera direction, when no injury is given.</td></tr>
+          <tr><td><code>style</code></td><td>xray, see-through</td><td>X-ray-style picture, or see-through bone.</td></tr>
+          <tr><td><code>audience</code></td><td>patient, clinician</td><td>Patient view hides the editing tools (attribute; in a link use <code>patient=1</code>).</td></tr>
+          <tr><td><code>brand</code>, <code>logo</code>, <code>accent</code></td><td>text up to 60 characters; an https image link; a colour like <code>#0a6e5c</code></td><td>Your name, logo and main colour. Shown only inside a frame on a website.</td></tr>
+          <tr><td><code>lang</code></td><td>en</td><td>Language. Only English is written today; other codes fall back to English.</td></tr>
+          <tr><td><code>height</code></td><td>pixels, or any CSS height</td><td>Height of the box (attribute only). Width fills its container.</td></tr>
+        </tbody>
+      </table>
+    </details>
+    <details>
+      <summary>Messages to your page (optional)</summary>
+      <p>The explainer tells your page what is on screen, so you can show matching text next to it. Nothing about the visitor is ever sent.</p>
+      <pre class="ek-code"><code>const ex = document.querySelector('knee-explainer');
+ex.addEventListener('knee-ready',  (e) =&gt; console.log('ready', e.detail.state));
+ex.addEventListener('knee-change', (e) =&gt; console.log('injuries now', e.detail.state.injuries));
+ex.addEventListener('knee-select', (e) =&gt; console.log('tapped', e.detail.name));
+
+// change it without reloading
+ex.show({ injury: 'meniscus-tear', severity: 'severe' });
+ex.reset();
+const state = await ex.getState();</code></pre>
+      <p>With a plain iframe, listen for <code>message</code> events whose <code>data.source</code> is <code>"knee-explainer"</code>, and send <code>{ target: "knee-explainer", type: "show", injury: "acl-tear" }</code> with <code>iframe.contentWindow.postMessage</code>.</p>
+      <h3>Live messages from the preview</h3>
+      <ol class="ek-log" id="log" reversed></ol>
+    </details>
+    <details>
+      <summary>Security, privacy and accessibility</summary>
+      <ul>
+        <li>The frame is sandboxed: it cannot move your page, read your page, or see your cookies.</li>
+        <li>The site sends <code>Content-Security-Policy: frame-ancestors *</code> so any site may frame it, plus <code>nosniff</code>, a strict referrer policy, and camera, microphone and location turned off.</li>
+        <li>No cookies, no analytics, no accounts. Share links keep the view after the <code>#</code>, which browsers never send to a server.</li>
+        <li>Your logo is loaded by the visitor's browser straight from your site, with no referrer.</li>
+        <li>The frame has a title for screen readers, works with the keyboard, and the colour you choose is checked for contrast.</li>
+      </ul>
+      <p>The full brief, with HIPAA and GDPR notes, is on the <a href="./privacy.html">privacy page</a>.</p>
+    </details>
+  </section>
+
+  <footer class="ek-foot">
+    Anatomy: BodyParts3D, © The Database Center for Life Science, CC BY 4.0 (modified). Keep the credit line visible when you embed. Fracture codes (clinician view only): AO/OTA Compendium 2018, for education.
+  </footer>
+</div>
+<script type="module" src="./src/embed-builder.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# Response headers for every page (Cloudflare Workers static assets read this file; it is not served).
+# frame-ancestors *: any hospital or clinic website may show the explainer in a frame (that is the point of the embed kit).
+# A hospital that wants only its own sites to frame a copy can host the build itself and list its domains here instead.
+/*
+  Content-Security-Policy: frame-ancestors *
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
+/embed.js
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600

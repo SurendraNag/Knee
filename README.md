@@ -478,6 +478,15 @@ The **Share** dialog also gives:
 Example: `<iframe src="https://knee.surendranag.workers.dev/hand.html?embed=1&patient=1" title="Hand Explainer" width="100%" height="640" style="border:0" allow="fullscreen; clipboard-write"></iframe>`.
 Adding `#c=...` from a share link opens that exact view and injuries. Nothing about the patient is stored or sent anywhere.
 
+**Embed kit (v0.47.0-preview).** `embed.html` is a builder for hospital and clinic web teams: pick the body part, injury,
+severity, treatment, before or after, side and audience, add the clinic's name, logo and colour, see a live preview, and copy
+a two-line snippet (`<script src=".../embed.js">` + `<knee-explainer injury="acl-tear" …>`), a plain iframe or a link.
+Links take `injury=` (same as `pick=`), `severity=`, `treatment=`, `show=before|after`, `style=xray|see-through`, `side=`,
+`view=`, `brand=`, `logo=`, `accent=` and `lang=`; branding shows only inside a frame. The page sends `ready`, `change`,
+`select` and `state` messages to the host page and accepts `show`, `reset` and `getState`. All options: [EMBED.md](EMBED.md).
+`privacy.html` is the privacy and security brief (data flow, HIPAA and GDPR, third parties, education-only stance,
+accessibility, licensing; not legal advice). `public/_headers` sets the security headers.
+
 ## Running it locally
 
 ```bash
@@ -558,6 +567,12 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 ## Versions
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
+
+- v0.47.0-preview: **embed kit and privacy brief** for hospital and clinic websites: the `embed.html` builder with live preview
+  and copyable snippets, the `<knee-explainer>` web component (`embed.js`), deep links that open straight to an injury at a
+  chosen severity with a treatment and before/after (`injury=`, `severity=`, `treatment=`, `show=`, `style=`), clinic
+  name, logo and colour inside frames, messages to and from the host page, sandboxed snippets, security headers
+  (`public/_headers`), and `privacy.html`. Quick-pick links now also work in the patient view. See [EMBED.md](EMBED.md).
 
 - v0.42.0-preview: **attachment check**: an automatic check that every tendon, ligament and muscle reaches its bone (305 attachments in the leg, shoulder, hand, spine and head models), with a close-up picture of each (see "Attachment check" above). Found and fixed: the three bands of the inner ankle ligament (deltoid ligament) started under the tip of the inner ankle bone instead of on it; they now fan out from the inner face of the medial malleolus to the navicular, the heel bone and the back of the talus. Two left as they are, both expected: the serratus anterior's lower slips end 3 mm from the ribs (the shoulder model only has the upper ribs), and palmaris longus ends 5 mm short of the flexor retinaculum (it really ends in the palm's fascia, which is not modelled). **For doctor review**: all close-ups; the check cannot judge appearance.
 - v0.41.0-preview: **quadriceps tendon joined up**. The tendon above the kneecap was a narrow 5 cm strip, and the four thigh muscles stopped in red, rounded ends beside it (their own thin tendon ends in the scan run hidden behind the kneecap), so the muscles looked cut off from the kneecap. The tendon is now one broad band from the top of the kneecap, curved around the thigh bone and fanning out to sit under the ends of all four quadriceps muscles, and each muscle turns tendon-coloured where it runs into it (musculotendinous junction). Same model on the Kneecap Movement page; the left leg is the mirror, so it is fixed too. Patellar tendon (kneecap to shin bump) checked: already joined at both ends. **For doctor review**: tendon width and length; the side sheets of the kneecap (medial and lateral retinaculum) and the joint capsule are still not modelled, so the sides of the thigh-bone ends show as bare bone.
