@@ -7,6 +7,8 @@
 body.chat-open .chat-fab { display: none; }
 /* keep the button clear of a card or the injury panel on the right (it used to sit on top of the card text) */
 @media (min-width: 761px) {
+  /* v0.40: low on the right, above the view cube, so it never sits on the injury in the middle of the view */
+  .chat-fab { top: auto; bottom: calc(var(--tbh, 64px) + 130px + env(safe-area-inset-bottom)); }
   body:has(.info:not(.hidden)) .chat-fab { right: calc(16px + 340px + 12px); }
 }
 

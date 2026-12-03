@@ -380,6 +380,36 @@ levels (T7, T12, L2, picked apart so each disc follows only one) and how much th
 height), the discs next to a collapsed vertebra getting taller at the front instead of the spine bending forward
 (real wedge fractures tip the spine into a rounded back), and the "4 cm or more" height loss sentence.
 
+## The injury card, Before / After and the patient story (v0.40.0-preview)
+
+From the product and experience audit of v0.39 (the "two-minute exam room" test).
+
+**Injury card at the top of the panel.** The injury being explained (the last one picked, placed or drawn) is pinned above
+the steps, with everything a consult needs in a few taps:
+- **How bad**: Mild, Moderate and Severe buttons (the meter at 15, 50 and 85), with the fine slider under them.
+- **Treatment**: chips for the treatments that fit this structure (Plate, Rod (nail), Screws, Cast, Brace, Graft,
+  Replacement). A chip puts the part straight onto the injury, with no "tap the spot" step; tap another chip to swap,
+  or the same one to take it off. One treatment per structure from the chips (the list still allows more). Metal parts turn on
+  see-through bone, as before.
+- **Before / After treatment**: appears once a treatment is on. Before hides the treatment parts, so a fixed break shows out
+  of line again; After shows them. Changing anything else goes back to After first. Links and cases always keep the treatment.
+- After a quick pick or a new injury, the long list of injury types folds behind **Other injury types for the …**.
+  The list below the card ("Injuries shown") leaves out what the card already shows.
+
+**Patient links.** A patient link now opens with a short replay: the whole leg (or arm, spine, head) with the numbers on it,
+then a flight into the clinician's view; with a treatment on, it starts at Before and turns to After. **Play the
+explanation** replays it, and the Before / After switch is there for the patient too. **Keep this explanation**: Send to my
+family (the phone's share menu), Copy link and Save picture, with "This link is your copy. Nothing about you is stored on our
+server".
+
+**Smaller fixes.** Ask AI sits low on the right on iPad and desktop (it used to sit in the middle of the view) and hides
+while the Display panel, ⋯ menu or a dialog is open (on iPhones it covered the panel's Close button). The panel's Back
+(leave the spot or drawing step) is now **Cancel**, so it cannot be confused with the Back view button. **Clear all** is a
+quiet text link. Close, Undo/Redo and remove buttons are at least 44 px on touch screens. The gesture hint sits bottom left
+above the toolbar (it ran under the toolbar on desktop). On phones the data credit folds behind **Credits**.
+
+For doctor review: the wording "Before" / "After treatment" and of the patient replay.
+
 ## How bad is it? Severity meter and drawn fracture lines (v0.39.0-preview)
 
 **Severity meter.** In Injury mode every injury card has a **Mild ↔ Severe** slider (not the after-treatment parts: plates,
@@ -511,6 +541,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
+- v0.40.0-preview: **injury card** pinned at the top of the panel (Mild / Moderate / Severe, treatment chips that place the implant on the break, **Before / After treatment**); patient links open with a short replay (whole part, then the injury, then before and after) and **Keep this explanation** (send, copy, save picture); Ask AI no longer covers the view or the Display panel; Cancel instead of a second Back; quiet Clear all; 44 px touch targets.
 - v0.39.2-preview: hip replacement stem reshaped like a real tapered-wedge stem (wide at the top with a curved inner edge, flat front to back, rough coated top third, polished below), and the hip view opens wider so the whole stem shows. Knee replacement now keeps the kneecap and shows a white plastic button (dome with three pegs) on its back, the usual kneecap resurfacing; the knee view opens see-through. **For doctor review**: stem size and shape, whether to show kneecap resurfacing by default (some surgeons leave the kneecap unresurfaced).
 - v0.39.1-preview: **X-ray view fixes**: zooming in close no longer turns the picture grey and blank (the private-parts blur mistook a region behind the camera for one right in front of it and blurred the whole screen). Hairline cracks, stress fractures and drawn fracture lines now show as a dark line through the bone on the X-ray view. Cracks in foot and hand bones (and other bones that lie flat) now run across the bone, not along it.
 - v0.39.0-preview: **severity meter** (Mild to Severe) on every injury card, and **Draw the fracture line**: trace the crack seen on the X-ray, tidied into a clean crack, from hairline to displaced. Both saved in share links, cases and Undo.
