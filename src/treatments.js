@@ -458,7 +458,7 @@ export class TreatmentBuilder {
     const test = { inside: (q) => planes.every((pl) => dist(q, pl) <= 0),
       clamp: (q) => { q = q.clone(); for (let k = 0; k < 3; k++) for (const pl of planes) { const d = dist(q, pl); if (d > 0) q.addScaledVector(pl[1], -d); } return q; } };
     const col = new THREE.Color(0x3b6fb6), white = new THREE.Color(0xf1f0ea);
-    const colorAt = (q) => { const e = Math.min(...planes.map((pl) => -dist(q, pl))); const c = e < 1.0 ? white : col; return [c.r, c.g, c.b]; };
+    const colorAt = (q) => { const e = Math.min(...planes.map((pl) => -dist(q, pl))); const c = e < 0.05 ? white : col; return [c.r, c.g, c.b]; };
     const g = this.skinPart(test, 0.15, 0.75, colorAt, 12); if (g) this.put(g, this.mats.cast);
     return { reduce: true };
   }
