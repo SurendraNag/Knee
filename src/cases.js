@@ -1,7 +1,7 @@
 // Share codes and named cases. A "case" is the view plus the injuries shown: no patient details.
 // Share code: JSON -> deflate -> base64url, carried in the link's #c= part (never sent to the server).
 const r3 = (v) => Math.round(v * 1000) / 1000;
-// v0.44: hw = the week shown on the healing timeline, hc = a complication shown on it
+// v0.45: hw = the week shown on the healing timeline, hc = a complication shown on it
 const extraOf = (j) => { const sv = Number.isFinite(j.sv) && j.sv !== 50 ? j.sv : undefined, d = j.path || undefined, hw = Number.isFinite(j.hw) ? j.hw : undefined, hc = j.hc || undefined;
   return sv !== undefined || d || hw !== undefined ? { sv, d, hw, hc } : null; };
 

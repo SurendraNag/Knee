@@ -1,4 +1,4 @@
-// Healing week by week (v0.44, for doctor review). A timeline from the day of the injury through remodelling, with the
+// Healing week by week (v0.45, for doctor review). A timeline from the day of the injury through remodelling, with the
 // typical stages, plain-language milestones (weight-bearing, cast off, back to work, back to sport) and complications that
 // can be shown on purpose (slow healing, non-union, malunion, infection, DVT, stiffness, implant problems and others).
 // Every time here is a TYPICAL RANGE for an adult, from teaching sources and consensus; '?' marks a figure not yet checked

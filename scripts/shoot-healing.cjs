@@ -1,4 +1,4 @@
-// Screenshots of the healing timeline (v0.44): `npx vite build && npx vite preview --port 4173`, then `node scripts/shoot-healing.cjs shots`
+// Screenshots of the healing timeline (v0.45): `npx vite build && npx vite preview --port 4173`, then `node scripts/shoot-healing.cjs shots`
 const { chromium } = require('playwright');
 const OUT = process.argv[2] || 'shots';
 (async () => {

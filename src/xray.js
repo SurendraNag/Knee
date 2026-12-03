@@ -61,7 +61,7 @@ export function setXrayState(mat, on) {
 
 // density for the extra pieces the injury layer draws (implants, casts, bone fragments, swelling)
 export function extraDensity(mat, inj) {
-  if (mat.userData.xdens != null) return mat.userData.xdens; // healing callus (v0.44): brighter as it turns into bone
+  if (mat.userData.xdens != null) return mat.userData.xdens; // healing callus (v0.45): brighter as it turns into bone
   if (mat === inj.metalMat) return 0.75;
   if (mat === inj.fragMat) return XRAY_DENSITY.bone;
   if (mat === inj.castMat) return 0.05;

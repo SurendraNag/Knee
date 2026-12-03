@@ -958,7 +958,7 @@ function collapseTypes(on) {
   b.setAttribute('aria-expanded', String(!(on && mine)));
 }
 
-// ---------- healing week by week (v0.44, for doctor review) ----------
+// ---------- healing week by week (v0.45, for doctor review) ----------
 // A card under the focus card: a timeline from the day of the injury to remodelling, the stage at the chosen week, the
 // milestones, and a complication the clinician can choose to show. The model follows the week: the break line fills in, a
 // collar of new bone (callus) grows and slims down again, and in X-ray view the new bone shows brighter as it hardens.

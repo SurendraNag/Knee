@@ -238,7 +238,7 @@ uniform vec4 uInjB[${MAX}];
 uniform vec4 uInjC[${MAX}];
 uniform vec4 uInjD[${MAX}];
 uniform vec4 uInjE[${MAX}];
-uniform float uInjH[${MAX}]; // healing (v0.44): how far a break line has filled in, 0..1
+uniform float uInjH[${MAX}]; // healing (v0.45): how far a break line has filled in, 0..1
 uniform vec4 uInjF[${MAX}]; // severity (v0.39): x = size, y = amount; drawn fracture: z = point count, w = stage
 uniform sampler2D uDraw; // drawn fracture lines: row i = points of injury i (w: 1 = joined to the last point, 2 = a new stroke), row i + ${MAX} = normals
 uniform vec4 uFlap;
@@ -958,7 +958,7 @@ export class InjuryManager {
       const needsBack = mine.some((x) => [T.REPLACE, T.G2, T.G3, T.SPLIT, T.BUCKET, T.FLAP, T.DISPLACED, T.SHATTERED, T.DRAWN, T.STRAIN, T.MTEAR, T.CUT, T.OPENFX, T.DEGLOVE, T.NCUT, T.VTEAR].includes(x.type));
       for (const m of t.linked) { if (m.material.side !== (needsBack ? THREE.DoubleSide : THREE.FrontSide)) { m.material.side = needsBack ? THREE.DoubleSide : THREE.FrontSide; m.material.needsUpdate = true; } }
       this._owner = id;
-      // healing week by week (v0.44): the page sets healOf(inj) -> the state at the chosen week, or null when not shown
+      // healing week by week (v0.45): the page sets healOf(inj) -> the state at the chosen week, or null when not shown
       const hsOf = (x) => (this.healOf && !isTreatment(x.type) ? this.healOf(x) : null);
       const boneHs = mine.map(hsOf).find(Boolean) || null;
       const healAligned = !!boneHs && !boneHs.malunion;
@@ -1068,7 +1068,7 @@ export class InjuryManager {
     }
   }
 
-  // ---------- healing (v0.44): callus, a collar of new bone around a break (simplified, for doctor review) ----------
+  // ---------- healing (v0.45): callus, a collar of new bone around a break (simplified, for doctor review) ----------
   // A smooth spindle around the bone at the break: the bone's own cross-section there (measured from its surface, angle by
   // angle), swollen outward most at the break and tapering onto the bone either side. Early it is soft (grey-blue, see-through,
   // faint on X-ray); as it turns into bone it becomes bone-coloured and bright on X-ray.
