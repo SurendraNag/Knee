@@ -8,6 +8,7 @@ import { STRUCTURES, CARTILAGE_OF, CFG, LIMB } from './limbs.js';
 const MAX = 6;
 export const T = {
   G1: 1, G2: 2, G3: 3, // ligament / tendon
+  TENDINO: 4, // tendon (v0.37): tendinopathy, worn and thickened from overuse, no clean tear
   SPLIT: 11, BUCKET: 12, FLAP: 13, // meniscus
   BRUISE: 21, STRESS: 22, HAIRLINE: 23, DISPLACED: 24, SHATTERED: 25, // bone
   ARTHRITIS: 26, SLIP: 27, DISLOC: 28, // DISLOC (v0.30): a bone moved out of its joint
@@ -16,7 +17,7 @@ export const T = {
   // soft tissue (v0.23): muscle, skin, nerve, blood vessel
   STRAIN: 31, MTEAR: 32, CONTUSION: 33, CRUSH: 34, COMPART: 35,
   CUT: 41, OPENFX: 42, GRAZE: 43, DEGLOVE: 44,
-  NBRUISE: 51, NCUT: 52, VTEAR: 53, CLOT: 54,
+  NBRUISE: 51, NCUT: 52, VTEAR: 53, CLOT: 54, NCOMP: 55, // NCOMP (v0.37): a nerve squeezed in a tunnel
   // after treatment (v0.24): drawn as extra parts (metal, cast, brace) on top of the anatomy
   PLATE: 61, ROD: 62, SCREWS: 63, CAST: 64, BRACE: 65, GRAFT: 66, REPLACE: 67,
   // cartilage behind the kneecap (v0.26): chondromalacia patella, grades I to IV (modified Outerbridge), drawn on the
@@ -112,6 +113,7 @@ export const INJURY_TYPES = {
   ],
   nerve: [
     { type: T.NBRUISE, label: 'Bruised or stretched nerve', sub: 'Swollen, not cut', say: (s) => `The ${s} is bruised or stretched but not cut. This can cause numbness, tingling or weakness, which often recovers slowly.` },
+    { type: T.NCOMP, label: 'Pinched nerve (compression)', sub: 'Squeezed in a tight space', say: (s) => `The ${s} is squeezed here, where it runs through a tight space. The pinched part is flattened and the nerve just before it swells. This causes tingling, numbness and, if it goes on, weakness in the area the nerve supplies. Splints, avoiding the position that presses on it, an injection or a small operation to free the nerve can help.` },
     { type: T.NCUT, label: 'Nerve cut through', sub: 'Ends separated', say: (s) => `The ${s} is cut through, so feeling and movement it controls are lost below this point until it is repaired and regrows.` },
   ],
   vessel: [
@@ -125,6 +127,7 @@ export const INJURY_TYPES = {
     { type: T.GRAFT, treatment: true, label: 'Reconstructed (graft)', sub: 'New ligament from a tendon', say: (s) => `The torn ${s} has been replaced by a graft (usually a piece of tendon) held in tunnels in the bone with screws: a reconstruction.` },
   ],
   tendon: [
+    { type: T.TENDINO, label: 'Tendinopathy (overuse)', sub: 'Thickened, worn, no clean tear', say: (s) => `The ${s} is worn from overuse (tendinopathy): this part is thickened and swollen, its fibres are disorganised and small new blood vessels grow into it, but it is not torn through. It hurts with use and is often stiff in the morning. Most people get better over weeks to months with a graded loading exercise programme; rest alone rarely fixes it.` },
     { type: T.G2, label: 'Partial tear', sub: 'Frayed fibres', say: (s) => `The ${s} is partly torn: some fibres are frayed and broken.` },
     { type: T.G3, label: 'Complete tear', sub: 'Torn through', say: (s, i = {}) => `The ${s} is torn all the way through, so ${i.tearEffect || CFG.defaultTearEffect}.` },
   ],
@@ -293,6 +296,10 @@ for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
   // soft tissue
   if (ty == 32) { vec3 r0 = position - p; float dy = r0.y; float rad = length(r0 - vec3(0.0, dy, 0.0));
     injPos += vec3(0.0, sign(dy) * 0.6 * exp(-abs(dy) / 2.5), 0.0) * (1.0 - smoothstep(2.5, 5.0, rad)); }
+  // pinched nerve: flattened where it is squeezed, swollen just before it
+  if (ty == 55) { float d = length(position - p);
+    injPos -= objectNormal * 0.11 * (1.0 - smoothstep(0.35, 0.9, d));
+    injPos += objectNormal * 0.12 * exp(-pow((d - 1.6) / 0.7, 2.0)); }
   if (ty == 33 || ty == 34 || ty == 35 || ty == 51 || ty == 54) { float d = length(position - p);
     float R = ty == 35 ? 7.0 : ty == 34 ? 4.5 : ty == 33 ? 2.5 : ty == 54 ? 3.0 : 1.6; float a = ty == 35 ? 0.65 : ty == 34 ? 0.5 : ty == 33 ? 0.25 : ty == 54 ? 0.25 : 0.12;
     injPos += objectNormal * a * (1.0 - smoothstep(R * 0.3, R, d)); }
@@ -349,6 +356,8 @@ const BONE_FRAG = /* glsl */ `
     if (ty == 43) { float d = length(rel) + (inz(vIP * 2.0 + seed) - 0.5) * 0.9; float f = 1.0 - smoothstep(0.6, 2.0, d);
       col = mix(col, mix(vec3(0.85, 0.42, 0.4), vec3(0.62, 0.15, 0.15), inz(vIP * 14.0)), f * 0.85); }
     if (ty == 51) { float f = 1.0 - smoothstep(0.3, 1.6, length(rel)); col = mix(col, vec3(0.8, 0.35, 0.35), f * 0.7); }
+    if (ty == 55) { float d = length(rel); col = mix(col, vec3(0.93, 0.90, 0.82), (1.0 - smoothstep(0.3, 0.8, d)) * 0.6);
+      col = mix(col, vec3(0.85, 0.40, 0.38), (1.0 - smoothstep(0.9, 3.0, d)) * smoothstep(0.5, 1.0, d) * 0.6); }
     if (ty == 52 || ty == 53) { float band = abs(rel.y) - (inz(vIP * 4.0 + seed) - 0.5) * 0.15;
       if (band < 0.3 && length(rel) < 2.5) discard;
       col = mix(col, ty == 53 ? vec3(0.45, 0.02, 0.04) : vec3(0.8, 0.3, 0.3), (1.0 - smoothstep(0.3, 1.2, band)) * (1.0 - smoothstep(1.5, 2.5, length(rel))) * 0.8); }
@@ -478,6 +487,8 @@ vec3 cen = aCen; vec3 tg = normalize(aTan);
 for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
   int ty = int(uInjA[i].w + 0.5); float du = uv.x - uInjA[i].x; float ad = abs(du); float sg = du < 0.0 ? -1.0 : 1.0;
   if (ty == 1) { float w = 1.0 - smoothstep(0.0, 0.9, ad); injPos = mix(injPos, cen + (injPos - cen) * 0.8, w); }
+  if (ty == 4) { float w = 1.0 - smoothstep(0.2, 1.3, ad); // tendinopathy: a spindle-shaped swelling, slightly lumpy
+    injPos = cen + (injPos - cen) * (1.0 + 0.55 * w) + normal * w * (inz(vec3(uv.y * 18.0, uv.x * 6.0, 3.0)) - 0.5) * 0.08; }
   if (ty == 2) { float w = 1.0 - smoothstep(0.0, 0.7, ad); injPos = mix(injPos, cen + (injPos - cen) * 0.62, w);
     injPos += normal * w * (inz(vec3(uv.y * 40.0, uv.x * 4.0, 1.0)) - 0.5) * 0.12; }
   if (ty == 3) { float gap = 0.32, L = 1.0;
@@ -511,6 +522,9 @@ const SWEEP_FRAG = /* glsl */ `
   for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
     int ty = int(uInjA[i].w + 0.5); float du = vIU - uInjA[i].x; float ad = abs(du);
     if (ty == 1) col = mix(col, col * vec3(1.0, 0.82, 0.8), (1.0 - smoothstep(0.0, 0.9, ad)) * 0.7);
+    if (ty == 4) { float w = 1.0 - smoothstep(0.2, 1.3, ad); // dull, yellowish, with small new vessels
+      float vess = 1.0 - smoothstep(0.0, 0.05, abs(inz(vec3(vIV * 9.0, vIU * 7.0, uInjB[i].x)) - 0.5));
+      col = mix(col, vec3(0.80, 0.68, 0.50), w * 0.65); col = mix(col, vec3(0.70, 0.22, 0.22), vess * w * 0.55); }
     if (ty == 2) { float w = 1.0 - smoothstep(0.0, 0.55, ad);
       if (w > 0.05 && inz(vec3(vIV * 46.0, 0.0, uInjB[i].x)) > 0.74 - 0.16 * w) discard;
       col = mix(col, vec3(0.72, 0.35, 0.33), w * 0.6); }

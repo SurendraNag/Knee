@@ -455,6 +455,15 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
   hamstring strain, calf strain, bruised thigh (dead leg), compartment syndrome of the shin, crushed lower leg (crushed
   muscle, shin bone in several pieces, broken fibula), open fracture of the shin, DVT, fibular nerve injury (foot drop),
   low back muscle strain and crushed fingertip. All soft tissue injuries and their wording are for doctor review.
+- v0.37.0-preview: common clinic conditions (from the two-surgeon review). Two new injury types: **tendinopathy** on
+  tendons and the plantar fascia (a spindle-shaped, dull yellowish thickening with small new vessels, no tear) and a
+  **pinched nerve** (flattened where squeezed, swollen beside it). 9 new quick picks: jumper's knee, Achilles
+  tendinopathy, plantar fasciitis, Jones fracture, high ankle sprain (AITFL); rotator cuff tendinopathy (impingement),
+  cubital tunnel syndrome; carpal tunnel syndrome, mallet finger. **For doctor review**: every card's wording, the look
+  of tendinopathy and of the pinched nerve, the spot of each pick (Achilles mid-portion about 4 cm above the heel,
+  plantar fascia at the heel, Jones about 1.5 to 2 cm from the base, ulnar nerve behind the inner elbow bump). Not yet:
+  frozen shoulder (no shoulder capsule in the model), trigger finger and De Quervain's (no separate tendons), hip
+  impingement (FAI), hip avascular necrosis, bunion.
 - v0.36.0-preview: **X-ray view** (Display → X-ray view, on the leg, hand, shoulder and elbow, spine and skull pages):
   every structure is drawn like a plain X-ray: bone white with a brighter outer shell where the view grazes it, soft
   tissue a faint shadow, metal implants bright white, vessels and nerves left out. Fractures, dislocations, arthritis,
