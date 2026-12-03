@@ -690,7 +690,7 @@ function injurySentence(inj) {
   // muscles, vessels and skin have no short name: use the full name, lower case unless it starts with an abbreviation
   const short = info.short || info.name.replace(/^([A-Z])(?![A-Z])/, (c) => c.toLowerCase());
   // a break on a bone that also has a plate, nail, screws, cast or replacement is shown lined up: say so
-  const fix = [23, 24, 25, 29].includes(inj.type) && !injuries.hideTx && injuries.list.find((x) => x.id === inj.id && [61, 62, 63, 64, 67].includes(x.type));
+  const fix = ([23, 24, 25, 29, 86, 91, 92, 93, 94].includes(inj.type)) && !injuries.hideTx && injuries.list.find((x) => x.id === inj.id && [61, 62, 63, 64, 67].includes(x.type));
   if (fix) { const how = { 61: 'the plate and screws', 62: 'the rod', 63: 'the screws', 64: 'the cast', 67: 'the new joint' }[fix.type];
     return { title: `${short.replace(/^./, (c) => c.toUpperCase())}: break, now held in line`, text: `A break in the ${short}, now held in line by ${how} while it heals.` }; }
   // a quick pick can carry its own wording for its main structure (a typical fracture pattern, for example)

@@ -410,6 +410,28 @@ above the toolbar (it ran under the toolbar on desktop). On phones the data cred
 
 For doctor review: the wording "Before" / "After treatment" and of the patient replay.
 
+## Children's fractures (v0.46.0-preview)
+
+Children's bones are softer and bend, and they grow from **growth plates** (layers of cartilage near the ends of the bones), so
+they break in their own ways. Injury mode has seven new bone types on the long bones, the collarbone and the hand and foot bones:
+
+- **Buckle fracture (child)** (torus): the thin wall is squashed into a ring-shaped bulge, no crack through.
+- **Greenstick fracture (child)**: the bone bends, cracked open on the tapped side only; the far side holds like a hinge.
+- **Growth plate: Salter-Harris I to V**: a pale band shows where the growth plate is (the model is an adult skeleton) and the
+  break follows the classic pattern: I along the plate; II along the plate and out through a corner of the shaft side
+  (Thurston-Holland piece); III along part of the plate and down into the joint; IV straight through shaft side, plate and
+  joint end; V the plate crushed (darker band, no line). In I to IV the end piece slips a little, more when severe. Each line
+  shows dark in the X-ray view, and the growth plate shows as a dark band there too.
+
+A cast, nail, plate or screws on the same bone shows a greenstick or growth-plate break back in line. Eleven new quick picks:
+leg (ankle growth plate SH II of the tibia, outer ankle SH I of the fibula, knee SH II of the femur, **slipped upper femoral
+epiphysis** (SCFE), **toddler's fracture**), shoulder (**supracondylar elbow fracture**, drawn as Gartland II with the back of
+the bone hinged; collarbone greenstick) and hand (**wrist buckle**, **forearm greenstick** of both bones, wrist SH II, little
+finger SH II). Search finds them as "torus", "greenstick", "salter harris", "SCFE", "paediatric" and so on.
+
+For doctor review: everything in this section, in particular the drawings on an adult skeleton, the direction each piece slips
+(SH II toward its corner piece, SCFE backward and down), the healing times in the card texts, and the supracondylar wording.
+
 ## How bad is it? Severity meter and drawn fracture lines (v0.39.0-preview)
 
 **Severity meter.** In Injury mode every injury card has a **Mild ↔ Severe** slider (not the after-treatment parts: plates,
@@ -559,6 +581,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
+- v0.46.0-preview: **children's fractures** (from the two-surgeon review): buckle, greenstick and growth-plate (Salter-Harris I to V) types and 11 quick picks, see "Children's fractures" above. For doctor review.
 - v0.42.0-preview: **attachment check**: an automatic check that every tendon, ligament and muscle reaches its bone (305 attachments in the leg, shoulder, hand, spine and head models), with a close-up picture of each (see "Attachment check" above). Found and fixed: the three bands of the inner ankle ligament (deltoid ligament) started under the tip of the inner ankle bone instead of on it; they now fan out from the inner face of the medial malleolus to the navicular, the heel bone and the back of the talus. Two left as they are, both expected: the serratus anterior's lower slips end 3 mm from the ribs (the shoulder model only has the upper ribs), and palmaris longus ends 5 mm short of the flexor retinaculum (it really ends in the palm's fascia, which is not modelled). **For doctor review**: all close-ups; the check cannot judge appearance.
 - v0.41.0-preview: **quadriceps tendon joined up**. The tendon above the kneecap was a narrow 5 cm strip, and the four thigh muscles stopped in red, rounded ends beside it (their own thin tendon ends in the scan run hidden behind the kneecap), so the muscles looked cut off from the kneecap. The tendon is now one broad band from the top of the kneecap, curved around the thigh bone and fanning out to sit under the ends of all four quadriceps muscles, and each muscle turns tendon-coloured where it runs into it (musculotendinous junction). Same model on the Kneecap Movement page; the left leg is the mirror, so it is fixed too. Patellar tendon (kneecap to shin bump) checked: already joined at both ends. **For doctor review**: tendon width and length; the side sheets of the kneecap (medial and lateral retinaculum) and the joint capsule are still not modelled, so the sides of the thigh-bone ends show as bare bone.
 - v0.40.0-preview: **injury card** pinned at the top of the panel (Mild / Moderate / Severe, treatment chips that place the implant on the break, **Before / After treatment**); patient links open with a short replay (whole part, then the injury, then before and after) and **Keep this explanation** (send, copy, save picture); Ask AI no longer covers the view or the Display panel; Cancel instead of a second Back; quiet Clear all; 44 px touch targets.
