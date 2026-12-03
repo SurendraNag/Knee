@@ -1,7 +1,9 @@
 // Share codes and named cases. A "case" is the view plus the injuries shown: no patient details.
 // Share code: JSON -> deflate -> base64url, carried in the link's #c= part (never sent to the server).
 const r3 = (v) => Math.round(v * 1000) / 1000;
-const extraOf = (j) => { const sv = Number.isFinite(j.sv) && j.sv !== 50 ? j.sv : undefined, d = j.path || undefined; return sv !== undefined || d ? { sv, d } : null; };
+// v0.44: hw = the week shown on the healing timeline, hc = a complication shown on it
+const extraOf = (j) => { const sv = Number.isFinite(j.sv) && j.sv !== 50 ? j.sv : undefined, d = j.path || undefined, hw = Number.isFinite(j.hw) ? j.hw : undefined, hc = j.hc || undefined;
+  return sv !== undefined || d || hw !== undefined ? { sv, d, hw, hc } : null; };
 
 export function snapshot({ state, camera, controls, injuries }) {
   return {
@@ -22,7 +24,7 @@ export function snapshot({ state, camera, controls, injuries }) {
 export function injuryList(snap) {
   // k: the common injury it came from (picks a finer AO/OTA code), added in v0.30
   return (snap.i || []).map(([id, type, seed, p, n, u, k, x]) => ({ id, type, seed, anchor: u === null || u === undefined ? { p, n } : { u, p, n }, ...(k ? { k } : {}),
-    ...(x && Number.isFinite(x.sv) ? { sv: x.sv } : {}), ...(x && Array.isArray(x.d) ? { path: x.d } : {}) }));
+    ...(x && Number.isFinite(x.sv) ? { sv: x.sv } : {}), ...(x && Array.isArray(x.d) ? { path: x.d } : {}), ...(x && Number.isFinite(x.hw) ? { hw: x.hw } : {}), ...(x && typeof x.hc === 'string' ? { hc: x.hc } : {}) }));
 }
 
 const b64u = (bytes) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };

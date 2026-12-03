@@ -380,6 +380,40 @@ levels (T7, T12, L2, picked apart so each disc follows only one) and how much th
 height), the discs next to a collapsed vertebra getting taller at the front instead of the spine bending forward
 (real wedge fractures tip the spine into a rounded back), and the "4 cm or more" height loss sentence.
 
+## Healing week by week, with complications (v0.44.0-preview, for doctor review)
+
+On the injury card, **Healing week by week** opens a timeline for the injury being explained (fractures, ligament, tendon and
+muscle injuries, wounds, nerve injuries, dislocations, joint replacements and ligament reconstruction).
+
+- **Slider and play button** from the day of the injury to 1 to 2 years (day 0, day 3, weekly to week 4, then wider steps).
+  The stage is named (for a break: bleeding and swelling, soft bridge, hard bridge, joined, reshaping) with a plain-language
+  sentence and, for bones, what an X-ray would show.
+- **On the model**: the break line fills in, and a collar of new bone (callus) grows around the break and slims down again
+  during remodelling. Soft callus is grey-blue and see-through; it turns bone-coloured as it hardens. In **X-ray** view it is
+  faint at first and bright once mineralised. A displaced break is shown lined up while it heals. With a plate and screws the
+  collar is smaller (rigid fixation heals with little callus). A soft-tissue injury looks smaller and milder as it heals;
+  injuries that do not heal on their own (complete cruciate tear, meniscus) stay as they are.
+- **Milestones** follow the treatment chip: cast, brace, plate, screws, rod or replacement (for example cast off, some weight
+  on the leg, full weight, desk work, heavy work or sport; for a replacement: walking with a frame, stitches out, driving).
+  Leg, arm and other regions get different wording. Each shows its typical range; tap one to jump to it.
+- **How long**: each bone has a typical adult union range (by the common injury it came from, else by bone; long bones heal
+  faster near their ends); the severity meter places the injury inside that range.
+- **Complications** (the clinician picks one to show): slow healing, non-union, malunion, infection, DVT (leg), stiffness,
+  metal loosening or breaking, avascular necrosis (hip, scaphoid, talus), later arthritis (breaks into a joint), CRPS and
+  re-tear. Shown calmly: what it is, what to watch for, and what changes on the model (non-union keeps the line open with a
+  thin collar; malunion heals out of line; infection adds a red inflamed area; implant problems tint the metal orange).
+- **Patient links** keep the week and the complication; the patient can move the slider but does not see the complication
+  picker or the clinician box.
+- **Clinician box** (hidden on patient links): the range used, why the marker sits where it does, the complication rate and
+  sources. Times are typical teaching values; '?' marks figures not yet re-checked against their source (the PubMed Central
+  pages for Zura 2016 and Grindem 2016 were blocked from here). Sources: Royal Children's Hospital Melbourne fracture
+  education; StatPearls Fracture Healing Overview; Zura et al. JAMA Surg 2016 (non-union); Grindem et al. BJSM 2016 (ACL
+  return to sport).
+
+**For doctor review**: every union range and milestone timing in `src/healing.js`, the complication wording and rates, and
+the look of the callus at each stage. Not modelled: children's faster healing, bone-specific weight-bearing rules, a DVT
+clot drawn in the vein, avascular necrosis on the model.
+
 ## The injury card, Before / After and the patient story (v0.40.0-preview)
 
 From the product and experience audit of v0.39 (the "two-minute exam room" test).
@@ -559,6 +593,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
+- v0.44.0-preview: **healing week by week** with complications on the injury card (see "Healing week by week" above). For doctor review.
 - v0.42.0-preview: **attachment check**: an automatic check that every tendon, ligament and muscle reaches its bone (305 attachments in the leg, shoulder, hand, spine and head models), with a close-up picture of each (see "Attachment check" above). Found and fixed: the three bands of the inner ankle ligament (deltoid ligament) started under the tip of the inner ankle bone instead of on it; they now fan out from the inner face of the medial malleolus to the navicular, the heel bone and the back of the talus. Two left as they are, both expected: the serratus anterior's lower slips end 3 mm from the ribs (the shoulder model only has the upper ribs), and palmaris longus ends 5 mm short of the flexor retinaculum (it really ends in the palm's fascia, which is not modelled). **For doctor review**: all close-ups; the check cannot judge appearance.
 - v0.41.0-preview: **quadriceps tendon joined up**. The tendon above the kneecap was a narrow 5 cm strip, and the four thigh muscles stopped in red, rounded ends beside it (their own thin tendon ends in the scan run hidden behind the kneecap), so the muscles looked cut off from the kneecap. The tendon is now one broad band from the top of the kneecap, curved around the thigh bone and fanning out to sit under the ends of all four quadriceps muscles, and each muscle turns tendon-coloured where it runs into it (musculotendinous junction). Same model on the Kneecap Movement page; the left leg is the mirror, so it is fixed too. Patellar tendon (kneecap to shin bump) checked: already joined at both ends. **For doctor review**: tendon width and length; the side sheets of the kneecap (medial and lateral retinaculum) and the joint capsule are still not modelled, so the sides of the thigh-bone ends show as bare bone.
 - v0.40.0-preview: **injury card** pinned at the top of the panel (Mild / Moderate / Severe, treatment chips that place the implant on the break, **Before / After treatment**); patient links open with a short replay (whole part, then the injury, then before and after) and **Keep this explanation** (send, copy, save picture); Ask AI no longer covers the view or the Display panel; Cancel instead of a second Back; quiet Clear all; 44 px touch targets.

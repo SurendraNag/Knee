@@ -485,3 +485,43 @@ body:has(#display-panel:not(.hidden)) .chat-fab, body:has(#dlg:not(.hidden)) .ch
   .pt-keep .pt-row button { flex: 1 1 auto; min-height: 40px; padding: 6px 10px; }
   .pt-keep .note { font-size: 11.5px; }
 }
+
+/* ---------- healing week by week (v0.44) ---------- */
+#inj-focus .heal-open { min-height: 40px; justify-self: start; border-radius: 999px; padding: 6px 14px; }
+.heal { border: 1px solid rgba(47,158,111,0.5); background: rgba(47,158,111,0.08); border-radius: 12px; padding: 10px; margin-bottom: 12px; display: grid; gap: 8px; font-size: 14px; line-height: 1.4; }
+.heal[hidden] { display: none; }
+.heal .eyebrow { color: #46c08c; }
+.heal .hl-head { display: grid; grid-template-columns: 1fr 32px; gap: 8px; align-items: start; }
+.heal .hl-head small { color: var(--muted); }
+.heal .rm { min-height: 32px; width: 32px; padding: 0; border-radius: 50%; }
+.heal .hl-time { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.heal .hl-play { min-height: 36px; width: 36px; padding: 0; border-radius: 50%; }
+.heal .hl-when { font-size: 17px; }
+.heal .hl-phase { color: #46c08c; font-weight: 600; }
+.heal .hl-xr { margin-left: auto; min-height: 32px; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; }
+.heal .hl-track { position: relative; padding-bottom: 16px; }
+.heal .hl-track input { width: 100%; accent-color: #2f9e6f; height: 30px; margin: 0; position: relative; z-index: 1; }
+.heal .hl-ticks { position: absolute; left: 9px; right: 9px; top: 24px; height: 8px; pointer-events: none; }
+.heal .hl-ticks i { position: absolute; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #e7b84a; }
+.heal .hl-ends { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+.heal .hl-stages { display: flex; flex-wrap: wrap; gap: 4px; }
+.heal .hl-stage { min-height: 30px; padding: 3px 9px; font-size: 12px; border-radius: 999px; color: var(--muted); }
+.heal .hl-stage.done { color: var(--text); border-color: rgba(47,158,111,0.6); }
+.heal .hl-stage.on { background: #2f9e6f; border-color: #2f9e6f; color: #fff; }
+.heal p { margin: 0; }
+.heal .hl-xray { font-size: 13px; color: var(--muted); }
+.heal .hl-ms ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+.heal .hl-ms li { font-size: 13px; }
+.heal .hl-ms li button { min-height: 30px; padding: 2px 9px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+.heal .hl-ms li.done button { color: #46c08c; }
+.heal .hl-ms li.next button { border-color: #e7b84a; }
+.heal .hl-ms small { color: var(--text); opacity: 0.8; }
+.heal .note { font-size: 12.5px; color: var(--muted); }
+.heal .hl-comp-pick { display: grid; gap: 4px; }
+.heal .hl-comp-pick select { min-height: 38px; }
+.heal .hl-comp { border-left: 3px solid #e7b84a; background: rgba(231,184,74,0.08); padding: 8px 10px; border-radius: 6px; display: grid; gap: 4px; font-size: 13.5px; }
+.heal .hl-dr { font-size: 12.5px; color: var(--muted); }
+.heal .hl-dr summary { cursor: pointer; }
+.heal .hl-dr ul { padding-left: 18px; margin: 4px 0; }
+.heal .hl-dr a { color: #8fb8ff; }
+.heal .muted { color: var(--muted); }
