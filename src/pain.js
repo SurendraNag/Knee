@@ -11,6 +11,7 @@ import { initEmbed } from './embed.js';
 import { qrSvg, initBigText } from './qr.js';
 import { createModesty, REGIONS as PRIVATE } from './modesty.js';
 import { tapStart, isTap, fingerPick, lockPageZoom } from './touch.js';
+import { TYPES, WHEN, STARTED, pageFor, sideOf, toPage, packFor, FIT, PAGE_NAME, PAGE_FILE } from './pain-link.js';
 lockPageZoom();
 
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
@@ -22,9 +23,7 @@ $('#version').textContent = 'v' + APP_VERSION;
 let SEX = qs.get('sex') === 'female' ? 'female' : 'male';
 
 // ---------- words ----------
-const TYPES = ['Sharp or stabbing', 'Dull ache', 'Burning', 'Throbbing', 'Shooting or spreading', 'Tingling, pins and needles', 'Numb', 'Stiff', 'Sore to touch', 'Cramping'];
-const WHEN = ['All the time', 'When moving', 'When resting', 'At night', 'In the morning', 'Sitting', 'Standing or walking', 'Lifting or bending'];
-const STARTED = ['', 'today', 'in the last few days', '1 to 4 weeks ago', '1 to 3 months ago', '3 to 12 months ago', 'more than a year ago'];
+// (the words live in pain-link.js, so the injury pages read the same bit numbers)
 const LEVEL_WORD = (l) => (l === 0 ? 'no pain' : l <= 3 ? 'mild' : l <= 6 ? 'moderate' : l <= 8 ? 'severe' : 'very severe');
 // pain colour: yellow (mild) to deep red (worst)
 const STOPS = [[0, 0xf7e26b], [3, 0xf5c542], [5, 0xf08c2e], [7, 0xe5484d], [10, 0x9e0f2e]];
@@ -680,7 +679,41 @@ function setViewOnly(on, s) {
     $('#fp-meta').textContent = `Marked by the patient on ${s.d ? new Date(s.d + 'T12:00').toLocaleDateString() : 'an unknown date'}. ${marks.length} ${marks.length === 1 ? 'mark' : 'marks'}. ${st}`;
     $('#fp-msg').hidden = !s.g; $('#fp-msg').textContent = s.g ? `“${s.g}”` : '';
   } else $('#fp-msg').hidden = true;
+  renderAnatomyLinks();
   closeEditor();
+}
+// ---------- open the marks on the injury pages (leg, shoulder, hand, spine, head) ----------
+// Each mark goes to the page that shows that part; the marks travel inside the link (#pm=), as the map itself does.
+function anatomyGroups() {
+  const groups = new Map();
+  marks.forEach((m, i) => {
+    const a = anchorOf(m), p = m.pts[a], { seg, t } = nearestAxis(p);
+    const page = pageFor(seg.k, t, p), side = sideOf(page, p), key = page + (side ? ':' + side : '');
+    if (!groups.has(key)) groups.set(key, { page, side, items: [] });
+    groups.get(key).items.push({ m, i });
+  });
+  return [...groups.values()];
+}
+async function anatomyHref(g) {
+  const pts = (m) => m.pts.map((q) => toPage(g.page, q, g.side));
+  const code = await packFor(g.page, g.side, { d: received?.d, st: Number($('#started').value) || 0, g: $('#msg').value.trim() },
+    g.items.map(({ m, i }) => ({ n: i + 1, kind: m.kind, level: m.level, types: bits(m.types), when: bits(m.when), where: markWhere(m), note: m.note, pts: pts(m), r: m.r * FIT_SCALE(g.page) })));
+  const u = new URL(PAGE_FILE[g.page], location.href); u.search = ''; if (g.side === 'left') u.searchParams.set('side', 'left');
+  u.hash = 'pm=' + code; return u.toString();
+}
+const FIT_SCALE = (page) => FIT[page].s; // metres -> page cm
+function renderAnatomyLinks() {
+  let box = $('#fp-anatomy');
+  if (!box) { box = document.createElement('div'); box.id = 'fp-anatomy'; box.className = 'fp-anatomy'; $('#from-patient').appendChild(box); }
+  if (!viewOnly || !marks.length) { box.hidden = true; return; }
+  const groups = anatomyGroups();
+  box.hidden = false;
+  box.innerHTML = `<h3>See it in 3D anatomy</h3><p class="note">Opens the marks on the bones, muscles and ligaments underneath, with the conditions found near each spot. For the clinician to choose from: not a diagnosis.</p>
+    <div class="fp-links">${groups.map((g, k) => `<a class="btnlink" data-g="${k}" href="#">${esc((g.side ? cap(g.side) + ' ' : '') + PAGE_NAME[g.page].replace(/^./, (c) => (g.side ? c.toLowerCase() : c)))} <small>${g.items.length === 1 ? 'mark' : 'marks'} ${g.items.map((x) => x.i + 1).join(', ')}</small></a>`).join('')}</div>`;
+  box.querySelectorAll('[data-g]').forEach((a) => {
+    const g = groups[Number(a.dataset.g)];
+    anatomyHref(g).then((h) => { a.href = h; });
+  });
 }
 $('#edit-copy').addEventListener('click', () => { setViewOnly(false); toast('You can change the marks now. Send creates a new link.'); });
 $('#new-map').addEventListener('click', () => { undoStack.length = redoStack.length = 0; updateHist(); marks = []; $('#msg').value = ''; $('#started').value = ''; history.replaceState(null, '', location.pathname + location.search); setViewOnly(false); });
