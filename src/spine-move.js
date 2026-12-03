@@ -13,6 +13,7 @@ import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-
 import { makeMaterials } from './materials.js';
 import { fade } from './spine-structures.js';
 import { APP_VERSION } from './version.js';
+import { initEmbed } from './embed.js';
 import { tapStart, isTap, fingerPick, lockPageZoom } from './touch.js';
 import { mountChat } from './chat.js';
 lockPageZoom();
@@ -763,6 +764,7 @@ controls.addEventListener('change', schedule);
     camera.position.copy(HOME.target).addScaledVector(new THREE.Vector3(...VIEWS.side).normalize(), fitDist(78)); controls.target.copy(HOME.target);
     if (h.sel) { state.top = h.top; $('#disc-top').setAttribute('aria-pressed', String(state.top)); const x = state.xray; selectDisc(h.sel, { fly: false }); if (!x && !new URLSearchParams(location.hash.slice(1)).has('x')) { /* keep see-through on for a picked disc */ } lookAtDisc(h.sel); fly.ms = 1; }
     $('#loading').classList.add('done');
+    initEmbed({ name: 'spine-move' });
     window.__spine = { state, herni, contact, selectDisc, setTop, onPose, changeDisc, focus, flyTo, VIEWS, discWorld, camera, controls, setTab, setXray, syncSliders, M };
     schedule();
   } catch (err) {

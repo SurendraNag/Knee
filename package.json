@@ -14,6 +14,7 @@
     "build:head": "node scripts/build-head.mjs",
     "build:knee-move": "node scripts/build-knee-move.mjs",
     "build:back-move": "node scripts/build-back-move.mjs",
+    "build:liver": "node scripts/build-liver.mjs",
     "check:attachments": "node scripts/check-attachments.mjs"
   },
   "license": "UNLICENSED",
