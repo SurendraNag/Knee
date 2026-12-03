@@ -39,6 +39,8 @@ export const SEV_DEFAULT = 50;
 export const sevOf = (inj) => (inj && Number.isFinite(inj.sv) ? Math.max(0, Math.min(100, inj.sv)) : SEV_DEFAULT);
 export const sevWord = (v) => (v < 20 ? 'Mild' : v < 40 ? 'Mild to moderate' : v <= 60 ? 'Moderate' : v <= 80 ? 'Moderate to severe' : 'Severe');
 export const hasSeverity = (type) => !(type >= 61 && type <= 67);
+// after-treatment parts (plate, nail, screws, cast, brace, graft, replacement)
+export const isTreatment = (type) => type >= 61 && type <= 67;
 // 0..100 -> a factor that is `lo` at 0, 1 at 50 and `hi` at 100
 const sevK = (v, lo, hi) => (v <= 50 ? lo + (1 - lo) * (v / 50) : 1 + (hi - 1) * ((v - 50) / 50));
 export const sevFactors = (v) => ({ size: sevK(v, 0.6, 1.5), amount: sevK(v, 0.35, 1.7), move: sevK(v, 0.2, 1.8) });
@@ -733,7 +735,7 @@ function rng(seed) { let s = Math.floor(seed * 1e6) || 1; return () => ((s = (s 
 
 export class InjuryManager {
   constructor(scene, meshes) {
-    this.scene = scene; this.meshes = meshes; this.list = []; this.targets = {};
+    this.scene = scene; this.meshes = meshes; this.list = []; this.targets = {}; this.hideTx = false;
     this.extraGroup = new THREE.Group(); scene.add(this.extraGroup);
     this.fiberMat = new THREE.MeshStandardMaterial({ color: 0xd9b9ae, roughness: 0.6 });
     this.fragMat = new THREE.MeshStandardMaterial({ color: 0xd8ccb2, roughness: 0.85, flatShading: true });
@@ -944,7 +946,8 @@ export class InjuryManager {
   rebuild() {
     for (const c of [...this.extraGroup.children]) { this.extraGroup.remove(c); c.geometry.dispose(); }
     for (const [id, t] of Object.entries(this.targets)) {
-      const mine = this.list.filter((x) => x.id === id);
+      // Before / After (v0.40): "before" hides the treatment parts, so a fixed break shows out of line again
+      const mine = this.list.filter((x) => x.id === id && !(this.hideTx && isTreatment(x.type)));
       t.uniforms.uInjN.value = mine.length;
       // after fixation (plate, nail, screws, cast, replacement) a broken bone is shown lined up again, with a faint healing line
       const fixed = mine.some((x) => [T.PLATE, T.ROD, T.SCREWS, T.CAST, T.REPLACE].includes(x.type));
