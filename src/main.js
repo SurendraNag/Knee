@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { STRUCTURES, LAYERS, CFG, LIMB, CARTILAGE_OF } from './limbs.js';
 import { makeMaterials } from './materials.js';
-import { InjuryManager, injuryTypesFor, injuryKind, typeInfo } from './injuries.js';
+import { InjuryManager, injuryTypesFor, injuryKind, typeInfo, T, sevOf, sevWord, hasSeverity } from './injuries.js';
 import './style.css';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -505,7 +505,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (!down || !e.isPrimary) return;
   const d = down; down = null;
   pose?.refit();
-  if (!isTap(d, e)) return;
+  if (!isTap(d, e) || drawing()) return; // while drawing a fracture line, a tap off the bone does nothing
   const r = canvas.getBoundingClientRect();
   const aim = (x, y) => ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
   // a fingertip is wider than a ligament or nerve: if the exact point misses, aim at the nearest part around it
@@ -621,7 +621,7 @@ function placeInjHist() { // just below the mode buttons, wherever they wrap to
 }
 function recordInj() { injUndo.push(injuries.list.slice()); if (injUndo.length > 200) injUndo.shift(); injRedo.length = 0; updateInjHist(); }
 function resetInjHist() { injUndo.length = 0; injRedo.length = 0; updateInjHist(); }
-function restoreInj(list) { injuries.set(list); state.lastQuick = null; $('#inj-move').hidden = true; renderInjuryList(); updateInjHist(); }
+function restoreInj(list) { if (state.draw) { state.draw.idx = null; state.draw.strokes = []; } injuries.set(list); state.lastQuick = null; $('#inj-move').hidden = true; renderInjuryList(); updateInjHist(); }
 function injUndoStep() { if (!injUndo.length) return; injRedo.push(injuries.list.slice()); restoreInj(injUndo.pop()); }
 function injRedoStep() { if (!injRedo.length) return; injUndo.push(injuries.list.slice()); restoreInj(injRedo.pop()); }
 function mountInjHist() {
@@ -660,6 +660,8 @@ function setStep(n) {
   document.querySelectorAll('.steps span').forEach((sp) => { const k = Number(sp.dataset.step); sp.classList.toggle('on', k === n); sp.classList.toggle('done', k < n); });
   if (n === 1) { state.injTarget = null; setHighlight(null); $('#inj-picker').value = ''; }
   if (n !== 2) $('#inj-move').hidden = true;
+  if (n !== 3 && state.draw) endDraw();
+  const dt = $('#inj-draw-tools'); if (dt) dt.hidden = !(n === 3 && state.draw);
   renderInjuryList();
   frameFreeArea();
 }
@@ -673,6 +675,7 @@ function chooseInjTarget(id) {
   { let hdr = false; $('#inj-types').innerHTML = injuryTypesFor(id).map((t) => { const h = t.treatment && !hdr ? (hdr = true, '<div class="inj-types-head">After treatment</div>') : ''; return `${h}<button data-type="${t.type}">${t.label}<small>${t.sub}</small></button>`; }).join(''); }
   $('#inj-types').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
     state.injType = Number(b.dataset.type);
+    if (state.injType === T.DRAWN) return startDraw(id);
     $('#inj-tap-msg').textContent = `Now tap the exact spot on the ${info.short} where the ${typeInfo(kind, state.injType).label.toLowerCase()} should appear.`;
     setStep(3);
   }));
@@ -683,14 +686,14 @@ function injurySentence(inj) {
   // muscles, vessels and skin have no short name: use the full name, lower case unless it starts with an abbreviation
   const short = info.short || info.name.replace(/^([A-Z])(?![A-Z])/, (c) => c.toLowerCase());
   // a break on a bone that also has a plate, nail, screws, cast or replacement is shown lined up: say so
-  const fix = [23, 24, 25].includes(inj.type) && injuries.list.find((x) => x.id === inj.id && [61, 62, 63, 64, 67].includes(x.type));
+  const fix = [23, 24, 25, 29].includes(inj.type) && injuries.list.find((x) => x.id === inj.id && [61, 62, 63, 64, 67].includes(x.type));
   if (fix) { const how = { 61: 'the plate and screws', 62: 'the rod', 63: 'the screws', 64: 'the cast', 67: 'the new joint' }[fix.type];
     return { title: `${short.replace(/^./, (c) => c.toUpperCase())}: break, now held in line`, text: `A break in the ${short}, now held in line by ${how} while it heals.` }; }
   // a quick pick can carry its own wording for its main structure (a typical fracture pattern, for example)
   const pick = inj.k && COMMON.find((c) => c.key === inj.k && c.id === inj.id && c.type === inj.type && c.say);
-  let text = pick ? pick.say : t.say(short, info);
+  let text = pick ? pick.say : t.say(short, info, sevOf(inj));
   if (/[^su]s$/.test(short)) text = text.replace(new RegExp(`(The ${short}) is `), '$1 are ').replace(/\bits (fibres|soft)/, 'their $1');
-  return { title: pick ? pick.label : `${short.replace(/^./, (c) => c.toUpperCase())}: ${t.label.replace(/^(?!Grade)./, (c) => c.toLowerCase())}`, text };
+  return { title: pick ? pick.label : `${short.replace(/^./, (c) => c.toUpperCase())}: ${(t.card || t.label).replace(/^(?!Grade)./, (c) => c.toLowerCase())}`, text };
 }
 // A herniated disc on the spine page links to Spine Movement with that disc pushed back toward its nerve root
 // (paracentral, a protrusion), so the patient can see which nerve it presses on.
@@ -727,15 +730,119 @@ function shortCard(text) {
   if (!m || text.length - m[0].length < 40) return text;
   return `${m[1]} <details class="inj-rest"><summary>More</summary>${text.slice(m[0].length)}</details>`;
 }
+// ---------- severity meter (v0.39): every injury card gets a Mild to Severe slider (after-treatment parts excepted) ----------
+function sevRow(inj, i) {
+  if (!hasSeverity(inj.type)) return '';
+  const v = sevOf(inj);
+  if (PATIENT) return Number.isFinite(inj.sv) || inj.type === T.DRAWN ? `<span class="sev ro">How bad: <b>${sevWord(v)}</b></span>` : '';
+  return `<span class="sev"><span class="sev-end">Mild</span><input type="range" min="0" max="100" step="5" value="${v}" data-sev="${i}" aria-label="How bad is injury ${i + 1}" aria-valuetext="${sevWord(v)}"><span class="sev-end">Severe</span><output>${sevWord(v)}</output></span>`;
+}
+function wireSeverity() {
+  $('#inj-list').querySelectorAll('[data-sev]').forEach((el) => {
+    const i = Number(el.dataset.sev), out = el.parentElement.querySelector('output'); let rec = false, raf = 0;
+    el.addEventListener('input', () => {
+      if (!rec) { recordInj(); rec = true; } // one undo step per drag
+      const v = Number(el.value); out.textContent = sevWord(v); el.setAttribute('aria-valuetext', sevWord(v));
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(() => injuries.setSeverity(i, v));
+    });
+    el.addEventListener('change', () => {
+      rec = false; cancelAnimationFrame(raf); injuries.setSeverity(i, Number(el.value));
+      if (injuries.list[i]?.type === T.DRAWN) { renderInjuryList(); $(`#inj-list [data-sev="${i}"]`)?.focus(); } // its wording follows the severity
+    });
+  });
+}
+
+// ---------- draw the fracture line (v0.39) ----------
+// The clinician drags on the bone to trace the line they see (for example on the X-ray); dragging off the bone still turns the
+// view. Each stroke is cleaned up (even spacing, smoothed, laid back on the bone) and shown at once as a clean crack; a second
+// stroke adds a branch. The crack's look follows the severity meter: a hairline crack, an open crack, or a displaced break.
+const drawing = () => !!(state.draw && state.mode === 'injury' && state.step === 3 && !PATIENT);
+function mountDrawTools() {
+  if ($('#inj-draw-tools')) return;
+  const d = document.createElement('div'); d.id = 'inj-draw-tools'; d.className = 'actions draw-tools'; d.hidden = true;
+  d.innerHTML = '<button id="inj-draw-undo" disabled>Undo last line</button><button id="inj-draw-done" class="primary" disabled>Done</button>';
+  $('#inj-step3').prepend(d);
+  $('#inj-draw-undo').addEventListener('click', () => { if (!state.draw?.strokes.length) return; state.draw.strokes.pop(); applyDrawn(); });
+  $('#inj-draw-done').addEventListener('click', () => { if (state.draw) state.draw.keep = true; setStep(2); });
+}
+function startDraw(id) {
+  mountDrawTools();
+  state.draw = { id, strokes: [], cur: null, idx: null, before: injuries.list.slice(), keep: false, line: null };
+  document.body.classList.add('drawing');
+  const short = STRUCTURES[id].short || STRUCTURES[id].name;
+  $('#inj-tap-msg').innerHTML = `<b>Draw the fracture line on the ${esc(short)}.</b> Drag along the bone where the crack runs (as on the X-ray); it is tidied into a clean crack when you let go. Draw again for a branch. Drag beside the bone to turn it.`;
+  setStep(3);
+}
+function endDraw() {
+  const d = state.draw; state.draw = null; controls.enabled = true; document.body.classList.remove('drawing');
+  if (d.line) { scene.remove(d.line); d.line.geometry.dispose(); }
+  if (!d.keep && d.idx != null) { // left without Done: take the drawing back out
+    injuries.set(d.before); if (injUndo.length && injUndo[injUndo.length - 1] === d.undoMark) injUndo.pop(); updateInjHist();
+  } else if (d.idx != null) toast('Fracture line added. Use its "How bad" slider to show a hairline crack, an open crack or a displaced break.', 4200);
+}
+function drawUpdateButtons() { const d = state.draw; $('#inj-draw-undo').disabled = !d?.strokes.length; $('#inj-draw-done').disabled = !d?.strokes.length; }
+// the drawn point on the bone under the pointer: { w: world point (for the live line), l: point in the bone's own coordinates }
+function drawHit(e) {
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  const mesh = meshes[state.draw.id], h = mesh && ray.intersectObject(mesh, false)[0];
+  return h ? { w: h.point.clone(), l: new THREE.Vector3().fromArray(injuries.anchorFor(state.draw.id, h.point).p) } : null;
+}
+function drawLive() {
+  const d = state.draw; if (d.line) { scene.remove(d.line); d.line.geometry.dispose(); d.line = null; }
+  if (!d.cur || d.cur.length < 2) return;
+  const g = new THREE.BufferGeometry().setFromPoints(d.cur.map((q) => q.w));
+  d.line = new THREE.Line(g, drawLive.mat ||= new THREE.LineBasicMaterial({ color: 0xffd23f, depthTest: false, transparent: true }));
+  d.line.renderOrder = 10; scene.add(d.line);
+}
+// rebuild the drawn injury from all strokes so far
+function applyDrawn() {
+  const d = state.draw, res = d.strokes.length ? injuries.buildPath(d.id, d.strokes.map((s) => s.map((q) => q.l))) : null;
+  if (!res) {
+    if (d.idx != null) { injuries.remove(d.idx); d.idx = null; }
+  } else if (d.idx == null) {
+    const before = injuries.list.slice();
+    const inj = injuries.add(d.id, T.DRAWN, res.anchor, Math.random(), undefined, { path: res.path });
+    if (!inj) { d.strokes.pop(); $('#inj-tap-msg').textContent = 'This structure already has the maximum of 6 injuries.'; }
+    else { d.idx = injuries.list.length - 1; d.undoMark = before; injUndo.push(before); injRedo.length = 0; }
+  } else {
+    injuries.list[d.idx] = { ...injuries.list[d.idx], path: res.path, anchor: res.anchor }; injuries.rebuild();
+  }
+  drawUpdateButtons(); updateInjHist(); renderInjuryList();
+}
+canvas.addEventListener('pointerdown', (e) => {
+  if (!drawing() || !e.isPrimary || e.button > 0) return;
+  const q = drawHit(e); if (!q) return; // off the bone: the view turns as usual
+  e.stopImmediatePropagation(); e.preventDefault();
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+  controls.enabled = false;
+  Object.assign(state.draw, { cur: [q], pid: e.pointerId });
+}, { capture: true });
+canvas.addEventListener('pointermove', (e) => {
+  const d = state.draw; if (!d?.cur || e.pointerId !== d.pid) return;
+  e.stopImmediatePropagation();
+  const q = drawHit(e), sc = CFG.injuryScale ?? 1;
+  if (q && q.l.distanceTo(d.cur[d.cur.length - 1].l) > 0.04 * sc) { d.cur.push(q); drawLive(); }
+}, { capture: true });
+const drawUp = (e) => {
+  const d = state.draw; if (!d?.cur || e.pointerId !== d.pid) return;
+  e.stopImmediatePropagation(); controls.enabled = true;
+  const s = d.cur; d.cur = null; drawLive();
+  if (s.length > 1) { d.strokes.push(s); applyDrawn(); }
+};
+canvas.addEventListener('pointerup', drawUp, { capture: true });
+canvas.addEventListener('pointercancel', drawUp, { capture: true });
+
 function renderInjuryList() {
   const list = injuries ? injuries.list : [];
   $('#inj-listwrap').hidden = list.length === 0;
   $('#inj-list').innerHTML = list.map((inj, i) => { const s = injurySentence(inj);
     // one condition shown on several bones (for example rheumatoid knuckles): explain it once, then point back to it
     const first = inj.k ? list.findIndex((x) => x.k === inj.k && x.type === inj.type) : i;
-    if (first >= 0 && first < i) return `<li class="same"><span class="num">${i + 1}</span><span><b>${s.title}.</b>${otaTag(inj)} <span class="muted">Same condition as ${first + 1}.</span></span><button class="rm" data-rm="${i}" aria-label="Remove injury ${i + 1}">×</button></li>`;
-    return `<li><span class="num">${i + 1}</span><span><b>${s.title}.</b>${otaTag(inj)} ${shortCard(s.text)}${moreLink(inj)}</span><button class="rm" data-rm="${i}" aria-label="Remove injury ${i + 1}">×</button></li>`; }).join('');
+    if (first >= 0 && first < i) return `<li class="same"><span class="num">${i + 1}</span><span><b>${s.title}.</b>${otaTag(inj)} <span class="muted">Same condition as ${first + 1}.</span>${sevRow(inj, i)}</span><button class="rm" data-rm="${i}" aria-label="Remove injury ${i + 1}">×</button></li>`;
+    return `<li><span class="num">${i + 1}</span><span><b>${s.title}.</b>${otaTag(inj)} ${shortCard(s.text)}${moreLink(inj)}${sevRow(inj, i)}</span><button class="rm" data-rm="${i}" aria-label="Remove injury ${i + 1}">×</button></li>`; }).join('');
   $('#inj-list').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { recordInj(); injuries.remove(Number(b.dataset.rm)); state.lastQuick = null; $('#inj-move').hidden = true; renderInjuryList(); }));
+  wireSeverity();
   // tags
   const tags = $('#tags');
   tags.innerHTML = list.map((_, i) => `<div class="tag"${PATIENT ? ` role="button" tabindex="0" aria-label="Read about injury ${i + 1}"` : ''}>${i + 1}</div>`).join('');
@@ -1143,7 +1250,8 @@ async function saveImage() {
       g.fillStyle = '#e5484d'; g.beginPath(); g.arc(x0 + 9 * k, y - 4 * k, 9 * k, 0, Math.PI * 2); g.fill();
       g.fillStyle = '#fff'; g.font = `700 ${11 * k}px system-ui, sans-serif`; g.textAlign = 'center'; g.fillText(String(i + 1), x0 + 9 * k, y); g.textAlign = 'left';
       g.font = `700 ${13 * k}px system-ui, sans-serif`; g.fillStyle = '#e9eef4';
-      for (const ln of wrapText(g, s.title + '.', maxW - 26 * k)) { g.fillText(ln, x0 + 26 * k, y); y += 17 * k; }
+      const sv = hasSeverity(inj.type) && (Number.isFinite(inj.sv) || inj.type === T.DRAWN) ? ` (${sevWord(sevOf(inj)).toLowerCase()})` : '';
+      for (const ln of wrapText(g, s.title + sv + '.', maxW - 26 * k)) { g.fillText(ln, x0 + 26 * k, y); y += 17 * k; }
       g.font = `${13 * k}px system-ui, sans-serif`; g.fillStyle = '#c9d2dc';
       for (const ln of wrapText(g, s.text, maxW - 26 * k)) { g.fillText(ln, x0 + 26 * k, y); y += 17 * k; }
       y += 12 * k;

@@ -13,6 +13,7 @@ export const T = {
   SPLIT: 11, BUCKET: 12, FLAP: 13, // meniscus
   BRUISE: 21, STRESS: 22, HAIRLINE: 23, DISPLACED: 24, SHATTERED: 25, // bone
   ARTHRITIS: 26, SLIP: 27, DISLOC: 28, // DISLOC (v0.30): a bone moved out of its joint
+  DRAWN: 29, // (v0.39) a fracture line the clinician draws on the bone (for example the line seen on an X-ray)
   // bone: worn joint edge with bone spurs; a vertebra slipped forward (spondylolisthesis)
   WORN: 14, STENOSIS: 15, // spinal disc: worn and flattened; broad bulge narrowing the canal
   // soft tissue (v0.23): muscle, skin, nerve, blood vessel
@@ -31,6 +32,19 @@ export const T = {
 };
 // injury types drawn on a joint's cartilage (a cartilage mesh shared by several bones shows these from all of them)
 export const CART_TYPES = new Set([26, 71, 72, 73, 74, 75, 76, 77, 78, 79, 81, 82, 83, 84]);
+// ---------- severity (v0.39) ----------
+// Every injury (not the after-treatment parts) carries a severity from 0 (mild) to 100 (severe); 50, the default, is the
+// look each injury had before the meter existed. It scales how big the injury is and how far broken or dislocated parts move.
+export const SEV_DEFAULT = 50;
+export const sevOf = (inj) => (inj && Number.isFinite(inj.sv) ? Math.max(0, Math.min(100, inj.sv)) : SEV_DEFAULT);
+export const sevWord = (v) => (v < 20 ? 'Mild' : v < 40 ? 'Mild to moderate' : v <= 60 ? 'Moderate' : v <= 80 ? 'Moderate to severe' : 'Severe');
+export const hasSeverity = (type) => !(type >= 61 && type <= 67);
+// 0..100 -> a factor that is `lo` at 0, 1 at 50 and `hi` at 100
+const sevK = (v, lo, hi) => (v <= 50 ? lo + (1 - lo) * (v / 50) : 1 + (hi - 1) * ((v - 50) / 50));
+export const sevFactors = (v) => ({ size: sevK(v, 0.6, 1.5), amount: sevK(v, 0.35, 1.7), move: sevK(v, 0.2, 1.8) });
+// a drawn fracture line: how wide the crack opens and whether the pieces step out of line
+export const drawnStage = (v) => (v < 34 ? 0 : v <= 66 ? 1 : 2);
+const DRAW_PTS = 64; // points per drawn fracture (after smoothing)
 const CD_SAY = 'Cartilage heals poorly on its own. Many people do well with exercises, weight control and pain relief; larger defects in active people can sometimes be repaired with surgery. Your clinician will say what applies to you.';
 // Dislocations (v0.30, simplified illustrations for doctor review): the whole bone turns about a pivot and shifts, so
 // its joint end comes out of the socket. pivot: a point as fractions of the bone's box (of `of`, when another bone's);
@@ -157,6 +171,10 @@ export const INJURY_TYPES = {
   ],
   bone: [
     { type: T.HAIRLINE, label: 'Hairline crack', sub: 'Thin crack, no shift', say: (s) => `A thin crack runs through the ${s}; the pieces have not moved apart.` },
+    { type: T.DRAWN, draw: true, label: 'Draw the fracture line', card: 'Fracture along the drawn line', sub: 'Trace the line you see, e.g. on the X-ray', say: (s, i = {}, v = SEV_DEFAULT) => [
+      `A thin crack (a hairline fracture) runs through the ${s} along the line your clinician drew. The pieces have not moved apart.`,
+      `The ${s} is broken along the line your clinician drew. The crack has opened a little, but the pieces are still roughly in line.`,
+      `The ${s} is broken along the line your clinician drew. The break has opened and the pieces have moved out of line (a displaced fracture).`][drawnStage(v)] },
     { type: T.DISPLACED, label: 'Displaced break', sub: 'Broken ends moved out of line', say: (s, info) => `The ${s} is broken all the way through, and the broken ends have moved out of line.${info?.displacedNote ? ` ${info.displacedNote}` : ''}` },
     { type: T.SHATTERED, label: 'Break in several pieces', sub: 'Comminuted fracture', say: (s) => `The ${s} is broken into several pieces at this spot (a comminuted fracture).` },
     { type: T.BRUISE, label: 'Bone bruise', sub: 'Soft discoloured patch', say: (s) => `The ${s} is bruised inside: bleeding and swelling in the bone, without a break.` },
@@ -201,7 +219,7 @@ const hasCart = (id) => (CARTILAGE_OF[id] || []).some((c) => c !== 'costal_carti
 const NOT_LIMB = /rib|stern|vert|cervical|thoracic|lumbar|sacr|cocc|atlas|axis|dens|skull|cran|front|pariet|tempor|occip|sphen|ethm|nasal|maxill|mandib|zygom|lacrim|palat|vomer|tooth|teeth|incisor|canine|molar|hyoid|disc/;
 const limbOk = (t, id) => !t.treatment || t.type === T.GRAFT || ((LIMB === 'leg' || LIMB === 'hand' || LIMB === 'shoulder') && !NOT_LIMB.test(id));
 const onlyOk = (t, id) => limbOk(t, id) && (!t.only || (t.only === 'long' ? LONG.has(id) : t.only === 'cart' ? hasCart(id) && !STRUCTURES[id]?.chondro : t.only === 'cartAny' ? hasCart(id) : STRUCTURES[id]?.[t.only]));
-export const injuryTypesFor = (id) => { const k = injuryKind(id), only = STRUCTURES[id]?.injuryTypes; return k ? INJURY_TYPES[k].filter((t) => (!only || only.includes(t.type) || (t.treatment && t.type !== T.ROD && t.type !== T.REPLACE)) && onlyOk(t, id)) : []; };
+export const injuryTypesFor = (id) => { const k = injuryKind(id), only = STRUCTURES[id]?.injuryTypes; return k ? INJURY_TYPES[k].filter((t) => (!only || only.includes(t.type) || t.draw || (t.treatment && t.type !== T.ROD && t.type !== T.REPLACE)) && onlyOk(t, id)) : []; };
 
 // ---------------- GLSL ----------------
 const NOISE = /* glsl */ `
@@ -218,9 +236,29 @@ uniform vec4 uInjB[${MAX}];
 uniform vec4 uInjC[${MAX}];
 uniform vec4 uInjD[${MAX}];
 uniform vec4 uInjE[${MAX}];
+uniform vec4 uInjF[${MAX}]; // severity (v0.39): x = size, y = amount; drawn fracture: z = point count, w = stage
+uniform sampler2D uDraw; // drawn fracture lines: row i = points of injury i (w: 1 = joined to the last point, 2 = a new stroke), row i + ${MAX} = normals
 uniform vec4 uFlap;
 varying vec3 vIP; varying float vIU; varying float vIV; varying float vIR; varying float vSide; varying float vPiece; varying float vNear;
 const float INJ_SC = ${(CFG.injuryScale ?? 1).toFixed(3)}; // cartilage and arthritis patches are drawn smaller on small joints (hand, jaw)
+// distance from q to drawn fracture i; c = the nearest point on it, nn = the surface normal there, sd = the side of the line q is on
+// tip: how far q lies beyond the end of the line (0 beside it), so nothing moves past the tip of a crack
+float injPath(int i, vec3 q, out vec3 c, out vec3 nn, out float sd, out float tip) {
+  float best = 1e4; c = q; nn = vec3(0.0, 0.0, 1.0); sd = 1.0; tip = 0.0; int cnt = int(uInjF[i].z + 0.5);
+  vec4 a = texelFetch(uDraw, ivec2(0, i), 0); vec3 na = texelFetch(uDraw, ivec2(0, i + ${MAX}), 0).xyz;
+  for (int j = 1; j < ${DRAW_PTS}; j++) { if (j >= cnt) break;
+    vec4 b = texelFetch(uDraw, ivec2(j, i), 0); vec3 nb = texelFetch(uDraw, ivec2(j, i + ${MAX}), 0).xyz;
+    if (b.w < 1.5) {
+      vec3 ab = b.xyz - a.xyz; float L2 = max(dot(ab, ab), 1e-6); float t0 = dot(q - a.xyz, ab) / L2; float t = clamp(t0, 0.0, 1.0);
+      vec3 cc = a.xyz + ab * t; float d = length(q - cc);
+      if (d < best) { best = d; c = cc; nn = normalize(mix(na, nb, t)); vec3 sdir = cross(ab, nn); sd = dot(q - cc, sdir) >= 0.0 ? 1.0 : -1.0;
+        bool first = a.w > 1.5, last = j + 1 >= cnt || texelFetch(uDraw, ivec2(j + 1, i), 0).w > 1.5;
+        tip = (first && t0 < 0.0 ? -t0 : last && t0 > 1.0 ? t0 - 1.0 : 0.0) * sqrt(L2); }
+    }
+    a = b; na = nb;
+  }
+  return best;
+}
 `;
 
 // bone: A = point.xyz, type   B = dir.xyz, seed   C = surface normal.xyz, sideSign
@@ -228,6 +266,7 @@ const BONE_VERT_NORMAL = /* glsl */ `
 vec3 injPos = position; vSide = 0.0; vNear = 1.0; vPiece = aPiece;
 for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
   int ty = int(uInjA[i].w + 0.5); vec3 p = uInjA[i].xyz;
+  float K = max(uInjF[i].x, 0.05), AM = uInjF[i].y; // severity: size and amount (1 = the usual look)
   // a mesh that holds several separate bones (all the ribs, the teeth, the toes): only the bone that was hit is changed
   if (uInjD[i].w > 0.5 && abs(aPiece - (uInjD[i].w - 1.0)) > 0.5) continue;
   if (ty == 24) {
@@ -240,9 +279,9 @@ for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
       continue;
     }
     float s = dot(position - p, pn) + (inz(position * 4.0 + uInjB[i].w) - 0.5) * (uInjE[i].w > 0.0 || uInjD[i].w > 0.5 ? 0.18 : 0.5);
-    if (uInjE[i].w > 0.0) vNear = min(vNear, 1.0 - smoothstep(uInjE[i].w * 0.55, uInjE[i].w, length(position - p)));
+    if (uInjE[i].w > 0.0) vNear = min(vNear, 1.0 - smoothstep(uInjE[i].w * 0.55, uInjE[i].w, (length(position - p) / K)));
     if (sd > 1.5 && sd < 2.5 || s * sign(uInjC[i].w) > 0.0) {
-      float w = uInjE[i].w > 0.0 ? 1.0 - smoothstep(uInjE[i].w * 0.55, uInjE[i].w, length(position - p)) : 1.0;
+      float w = uInjE[i].w > 0.0 ? 1.0 - smoothstep(uInjE[i].w * 0.55, uInjE[i].w, (length(position - p) / K)) : 1.0;
       float ang = length(uInjE[i].xyz) * w; vec3 ax = ang > 1e-5 ? normalize(uInjE[i].xyz) : vec3(1.0, 0.0, 0.0);
       vec3 pv = uInjD[i].xyz;
       injPos = pv + irot(position - pv, ax, ang) + uInjC[i].xyz * w;
@@ -250,72 +289,88 @@ for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
       vSide = sd > 1.5 && sd < 2.5 ? 0.0 : sd > 2.5 ? 2.0 : 1.0; vNear = w;
     }
   }
-  if (ty == 22) { float d = length(position - p); injPos += objectNormal * 0.14 * exp(-d * d / 0.35); }
-  if (ty == 26) { float d = length(position - p) / INJ_SC; float f = 1.0 - smoothstep(0.4, 1.4, d);
-    float bump = smoothstep(0.45, 0.8, inz(position / INJ_SC * 3.2 + uInjB[i].w)); injPos += objectNormal * (0.1 + 0.5 * bump) * f * INJ_SC; }
+  if (ty == 22) { float d = (length(position - p) / K); injPos += objectNormal * 0.14 * AM * exp(-d * d / 0.35); }
+  if (ty == 26) { float d = (length(position - p) / K) / INJ_SC; float f = 1.0 - smoothstep(0.4, 1.4, d);
+    float bump = smoothstep(0.45, 0.8, inz(position / INJ_SC * 3.2 + uInjB[i].w)); injPos += objectNormal * (0.1 + 0.5 * bump) * AM * f * INJ_SC; }
   // early arthritis: small spurs on the bone, slightly thinned cartilage
-  if (ty == 81) { float d = length(position - p) / INJ_SC; float f = 1.0 - smoothstep(0.3, 1.1, d);
+  if (ty == 81) { float d = (length(position - p) / K) / INJ_SC; float f = 1.0 - smoothstep(0.3, 1.1, d);
     #ifdef INJ_CART
     injPos -= objectNormal * 0.04 * f * INJ_SC;
     #else
-    float bump = smoothstep(0.55, 0.85, inz(position / INJ_SC * 3.6 + uInjB[i].w)); injPos += objectNormal * (0.03 + 0.2 * bump) * f * INJ_SC;
+    float bump = smoothstep(0.55, 0.85, inz(position / INJ_SC * 3.6 + uInjB[i].w)); injPos += objectNormal * (0.03 + 0.2 * bump) * AM * f * INJ_SC;
     #endif
   }
   // severe arthritis: the worn middle fills the cartilage gap (bone on bone), large spurs grow in a ring around it
-  if (ty == 82) { float d = length(position - p) / INJ_SC + (inz(position / INJ_SC * 1.3 + uInjB[i].w) - 0.5) * 0.5;
+  if (ty == 82) { float d = (length(position - p) / K) / INJ_SC + (inz(position / INJ_SC * 1.3 + uInjB[i].w) - 0.5) * 0.5;
     #ifndef INJ_CART
     float ring = smoothstep(1.0, 1.6, d) * (1.0 - smoothstep(2.0, 2.9, d));
     float bump = smoothstep(0.35, 0.8, inz(position / INJ_SC * 2.4 + uInjB[i].w));
     // the worn middle rises by about the lost cartilage's thickness (about 2 mm), so with both bones marked the joint gap
     // closes as on an X-ray (narrowed joint space, bone on bone) instead of widening where the cartilage is gone
-    injPos += objectNormal * ((0.35 + 1.1 * bump) * ring + 0.22 * (1.0 - smoothstep(0.9, 1.6, d))) * INJ_SC;
+    injPos += objectNormal * ((0.35 + 1.1 * bump) * AM * ring + 0.22 * (1.0 - smoothstep(0.9, 1.6, d))) * INJ_SC;
     #endif
   }
   // inflammatory arthritis: small erosions (pits) at the joint edge; cartilage thinned evenly
-  if (ty == 83) { float d = length(position - p) / INJ_SC;
+  if (ty == 83) { float d = (length(position - p) / K) / INJ_SC;
     #ifdef INJ_CART
     injPos -= objectNormal * 0.05 * (1.0 - smoothstep(1.6, 3.0, d)) * INJ_SC;
     #else
     float pit = smoothstep(0.66, 0.78, inz(position / INJ_SC * 3.0 + uInjB[i].w)) * (1.0 - smoothstep(0.8, 1.9, d));
-    injPos -= objectNormal * 0.16 * pit * INJ_SC;
+    injPos -= objectNormal * 0.16 * AM * pit * INJ_SC;
     #endif
   }
   // gout: one punched-out erosion with an overhanging edge
-  if (ty == 84) { float d = length(position - p) / INJ_SC;
+  if (ty == 84) { float d = (length(position - p) / K) / INJ_SC;
     #ifndef INJ_CART
     injPos += objectNormal * (0.1 * smoothstep(0.35, 0.55, d) * (1.0 - smoothstep(0.55, 0.85, d)) - 0.3 * (1.0 - smoothstep(0.3, 0.5, d))) * INJ_SC;
     #endif
   }
-  if (ty == 27) { injPos += vec3(0.0, 0.0, 0.75); }
+  if (ty == 27) { injPos += vec3(0.0, 0.0, 0.75 * AM); }
+  // drawn fracture (v0.39): when severe, the bone on one side of the line steps up and away from the other side
+  if (ty == 29 && uInjF[i].w > 1.5) { vec3 c, nn; float sd, tip; float d = injPath(i, position, c, nn, sd, tip);
+    // the moving side ramps up just beside the crack (no torn triangles), fades away from it and stops at the crack's tips
+    float R = 2.4 * INJ_SC; float w = (1.0 - smoothstep(R * 0.45, R, d)) * smoothstep(0.06 * INJ_SC, 0.3 * INJ_SC, d) * (1.0 - smoothstep(0.0, 0.6 * INJ_SC, tip));
+    if (sd > 0.0 && w > 0.0) { vec3 away = position - c; away -= nn * dot(away, nn); away = length(away) > 1e-4 ? normalize(away) : vec3(0.0);
+      injPos += (nn * 0.1 + away * 0.14) * AM * INJ_SC * w; } }
   if (ty == 28) { float ang = length(uInjB[i].xyz); vec3 ax = ang > 0.0001 ? uInjB[i].xyz / ang : vec3(1.0, 0.0, 0.0);
     injPos = p + irot(injPos - p, ax, ang) + uInjC[i].xyz; objectNormal = irot(objectNormal, ax, ang); }
   #ifdef INJ_CART
   int cg = ty >= 75 && ty <= 78 ? ty - 4 : ty; // cartilage damage grades I to IV are drawn like chondromalacia
-  if (cg >= 71 && cg <= 73) { float d = length(position - p) / INJ_SC; float R = cg == 71 ? 1.5 : cg == 72 ? 1.4 : 1.7;
+  if (cg >= 71 && cg <= 73) { float d = (length(position - p) / K) / INJ_SC; float R = cg == 71 ? 1.5 : cg == 72 ? 1.4 : 1.7;
     injPos += objectNormal * (cg == 71 ? 0.11 : 0.06) * INJ_SC * (1.0 - smoothstep(R * 0.35, R, d + (inz(position / INJ_SC * 2.0 + uInjB[i].w) - 0.5) * 0.4)); }
   // OCD: an island of cartilage, ringed by a crack, lifted and tilted a little (loose in its bed)
-  if (ty == 79) { vec3 r = position - p; float d = length(r) / INJ_SC + (inz(position / INJ_SC * 2.2 + uInjB[i].w) - 0.5) * 0.25;
+  if (ty == 79) { vec3 r = (position - p) / K; float d = length(r) / INJ_SC + (inz(position / INJ_SC * 2.2 + uInjB[i].w) - 0.5) * 0.25;
     if (d < 0.8) injPos += objectNormal * (0.1 * INJ_SC + 0.09 * dot(r, uInjB[i].xyz)); }
   #endif
   // soft tissue
-  if (ty == 32) { vec3 r0 = position - p; float dy = r0.y; float rad = length(r0 - vec3(0.0, dy, 0.0));
-    injPos += vec3(0.0, sign(dy) * 0.6 * exp(-abs(dy) / 2.5), 0.0) * (1.0 - smoothstep(2.5, 5.0, rad)); }
+  if (ty == 32) { vec3 r0 = (position - p) / K; float dy = r0.y; float rad = length(r0 - vec3(0.0, dy, 0.0));
+    injPos += vec3(0.0, sign(dy) * 0.6 * AM * exp(-abs(dy) / 2.5), 0.0) * (1.0 - smoothstep(2.5, 5.0, rad)); }
   // pinched nerve: flattened where it is squeezed, swollen just before it
-  if (ty == 55) { float d = length(position - p);
-    injPos -= objectNormal * 0.11 * (1.0 - smoothstep(0.35, 0.9, d));
+  if (ty == 55) { float d = (length(position - p) / K);
+    injPos -= objectNormal * 0.11 * AM * (1.0 - smoothstep(0.35, 0.9, d));
     injPos += objectNormal * 0.12 * exp(-pow((d - 1.6) / 0.7, 2.0)); }
-  if (ty == 33 || ty == 34 || ty == 35 || ty == 51 || ty == 54) { float d = length(position - p);
+  if (ty == 33 || ty == 34 || ty == 35 || ty == 51 || ty == 54) { float d = (length(position - p) / K);
     float R = ty == 35 ? 7.0 : ty == 34 ? 4.5 : ty == 33 ? 2.5 : ty == 54 ? 3.0 : 1.6; float a = ty == 35 ? 0.65 : ty == 34 ? 0.5 : ty == 33 ? 0.25 : ty == 54 ? 0.25 : 0.12;
-    injPos += objectNormal * a * (1.0 - smoothstep(R * 0.3, R, d)); }
+    injPos += objectNormal * a * AM * (1.0 - smoothstep(R * 0.3, R, d)); }
 }
 `;
 const BONE_FRAG = /* glsl */ `
 {
-  vec3 col = diffuseColor.rgb;
+  vec3 col = diffuseColor.rgb; bool drawnIn = false;
   if (vSide > 0.001 && vSide < 0.999 && vNear > 0.05 || vSide > 1.5) discard; // open the break (only near a local break)
   for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
     if (uInjD[i].w > 0.5 && abs(vPiece - (uInjD[i].w - 1.0)) > 0.5) continue;
-    int ty = int(uInjA[i].w + 0.5); vec3 p = uInjA[i].xyz; vec3 rel = vIP - p;
+    int ty = int(uInjA[i].w + 0.5); vec3 p = uInjA[i].xyz; vec3 rel = (vIP - p) / max(uInjF[i].x, 0.05); // severity scales the size
+    if (ty == 29) { // drawn fracture line: a clean, slightly jagged crack along the drawn path; it opens wider the more severe it is
+      vec3 c, nn; float sd, tip; float d = injPath(i, vIP, c, nn, sd, tip); float st = uInjF[i].w;
+      float dj = d + (inz(vIP * 16.0 / INJ_SC + uInjB[i].w) - 0.5) * 0.035 * INJ_SC + (inz(vIP * 5.0 / INJ_SC + uInjB[i].w) - 0.5) * 0.03 * INJ_SC;
+      float gap = (st < 0.5 ? 0.016 : st < 1.5 ? 0.05 : 0.09) * INJ_SC * uInjF[i].x;
+      if (dj < gap && gl_FrontFacing) discard; // opens the crack; the inside of the bone shows dark through it
+      drawnIn = true;
+      col = mix(col, vec3(0.12, 0.06, 0.04), (1.0 - smoothstep(gap, gap + (st < 0.5 ? 0.04 : 0.07) * INJ_SC, dj)) * 0.95);
+      col = mix(col, vec3(0.78, 0.45, 0.42), 0.32 * (1.0 - smoothstep(0.05, 0.55 * INJ_SC, d)));
+      continue;
+    }
     vec3 dir = uInjB[i].xyz; vec3 n0 = uInjC[i].xyz; float seed = uInjB[i].w;
     vec3 perp = normalize(cross(n0, dir));
     float s = dot(rel, dir), q = dot(rel, perp), depth = abs(dot(rel, n0));
@@ -480,7 +535,7 @@ const BONE_FRAG = /* glsl */ `
       col = mix(col, vec3(0.45, 0.2, 0.15), (1.0 - smoothstep(R, R + 0.12, d)) * 0.6 * step(depth, 1.1));
     }
   }
-  if (!gl_FrontFacing) col = vec3(0.5, 0.17, 0.13) * (0.6 + 0.5 * inz(vIP * 9.0));
+  if (!gl_FrontFacing) col = drawnIn ? vec3(0.07, 0.04, 0.035) : vec3(0.5, 0.17, 0.13) * (0.6 + 0.5 * inz(vIP * 9.0));
   diffuseColor.rgb = col;
 }
 `;
@@ -490,11 +545,11 @@ const SWEEP_VERT = /* glsl */ `
 vec3 injPos = position; vSide = 0.0;
 vec3 cen = aCen; vec3 tg = normalize(aTan);
 for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
-  int ty = int(uInjA[i].w + 0.5); float du = uv.x - uInjA[i].x; float ad = abs(du); float sg = du < 0.0 ? -1.0 : 1.0;
+  int ty = int(uInjA[i].w + 0.5); float du = uv.x - uInjA[i].x; float ad = abs(du) / max(uInjF[i].x, 0.05); float sg = du < 0.0 ? -1.0 : 1.0; float AM = uInjF[i].y;
   if (ty == 1) { float w = 1.0 - smoothstep(0.0, 0.9, ad); injPos = mix(injPos, cen + (injPos - cen) * 0.8, w); }
   if (ty == 4) { float w = 1.0 - smoothstep(0.2, 1.3, ad); // tendinopathy: a spindle-shaped swelling, slightly lumpy
-    injPos = cen + (injPos - cen) * (1.0 + 0.55 * w) + normal * w * (inz(vec3(uv.y * 18.0, uv.x * 6.0, 3.0)) - 0.5) * 0.08; }
-  if (ty == 2) { float w = 1.0 - smoothstep(0.0, 0.7, ad); injPos = mix(injPos, cen + (injPos - cen) * 0.62, w);
+    injPos = cen + (injPos - cen) * (1.0 + 0.55 * AM * w) + normal * w * (inz(vec3(uv.y * 18.0, uv.x * 6.0, 3.0)) - 0.5) * 0.08; }
+  if (ty == 2) { float w = 1.0 - smoothstep(0.0, 0.7, ad); injPos = mix(injPos, cen + (injPos - cen) * (1.0 - 0.38 * min(AM, 2.0)), w);
     injPos += normal * w * (inz(vec3(uv.y * 40.0, uv.x * 4.0, 1.0)) - 0.5) * 0.12; }
   if (ty == 3) { float gap = 0.32, L = 1.0;
     if (ad < gap + L) {
@@ -511,8 +566,8 @@ for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
   if (ty == 12) { float env = 1.0 - smoothstep(0.9, 1.7, ad);
     float inner = step(0.5, aRad);
     injPos += (-aSide * 0.85 + vec3(0.0, 0.22, 0.0)) * env * inner; }
-  if (ty == 14) { injPos.y = cen.y + (injPos.y - cen.y) * 0.55; injPos += aSide * 0.12 * (1.0 - aRad); }
-  if (ty == 15) { float back = smoothstep(0.1, 0.8, -aSide.z); injPos += aSide * 0.85 * back * (1.0 - aRad * 0.7); }
+  if (ty == 14) { injPos.y = cen.y + (injPos.y - cen.y) * (1.0 - 0.45 * min(AM, 1.6)); injPos += aSide * 0.12 * (1.0 - aRad); }
+  if (ty == 15) { float back = smoothstep(0.1, 0.8, -aSide.z); injPos += aSide * 0.85 * AM * back * (1.0 - aRad * 0.7); }
   if (ty == 13) { bool toward = uFlap.w > 0.5;
     if (du > 0.0 && du < 1.1 && (toward || aRad > 0.42)) {
       float lift = (1.0 - du / 1.1); float r = toward ? 1.0 : smoothstep(0.42, 1.0, aRad);
@@ -525,7 +580,7 @@ const SWEEP_FRAG = /* glsl */ `
 {
   vec3 col = diffuseColor.rgb;
   for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
-    int ty = int(uInjA[i].w + 0.5); float du = vIU - uInjA[i].x; float ad = abs(du);
+    int ty = int(uInjA[i].w + 0.5); float du = vIU - uInjA[i].x; float ad = abs(du) / max(uInjF[i].x, 0.05);
     if (ty == 1) col = mix(col, col * vec3(1.0, 0.82, 0.8), (1.0 - smoothstep(0.0, 0.9, ad)) * 0.7);
     if (ty == 4) { float w = 1.0 - smoothstep(0.2, 1.3, ad); // dull, yellowish, with small new vessels
       float vess = 1.0 - smoothstep(0.0, 0.05, abs(inz(vec3(vIV * 9.0, vIU * 7.0, uInjB[i].x)) - 0.5));
@@ -681,6 +736,8 @@ export class InjuryManager {
     this.tx = new TreatmentBuilder(this);
     this.swellMat = new THREE.MeshStandardMaterial({ color: 0xd2484a, roughness: 0.55, transparent: true, opacity: 0.45, depthWrite: false });
     this.tophusMat = new THREE.MeshStandardMaterial({ color: 0xf3efe2, roughness: 1, flatShading: true });
+    // drawn fracture lines live in a small float texture per bone (made when the first line is drawn on it)
+    this.noDraw = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType); this.noDraw.needsUpdate = true;
     const newUniforms = (id) => ({
       uInjN: { value: 0 },
       uInjA: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
@@ -688,6 +745,8 @@ export class InjuryManager {
       uInjC: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
       uInjD: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
       uInjE: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) },
+      uInjF: { value: Array.from({ length: MAX }, () => new THREE.Vector4(1, 1, 0, 0)) },
+      uDraw: { value: this.noDraw },
       uFlap: { value: STRUCTURES[id]?.flapToward ? new THREE.Vector4(...STRUCTURES[id].flapToward, 1) : new THREE.Vector4() },
     });
     // cartilage meshes have their own injury slots, filled from the bones they cover (see rebuild); a cartilage shared by several
@@ -746,10 +805,10 @@ export class InjuryManager {
     return { p: r.point.toArray(), n: new THREE.Vector3().fromBufferAttribute(cg.attributes.normal, ia).normalize().toArray() };
   }
 
-  add(id, type, anchor, seed = Math.random(), k) {
+  add(id, type, anchor, seed = Math.random(), k, extra = {}) {
     if (this.list.filter((x) => x.id === id).length >= MAX) return null;
     anchor = this.snapToCartilage(id, type, anchor);
-    const inj = { id, type, anchor, seed: Math.round(seed * 1000) / 1000, ...(k ? { k } : {}) };
+    const inj = { id, type, anchor, seed: Math.round(seed * 1000) / 1000, ...(k ? { k } : {}), ...extra };
     this.list.push(inj);
     this.rebuild();
     return inj;
@@ -758,6 +817,58 @@ export class InjuryManager {
   remove(i) { this.list.splice(i, 1); this.rebuild(); }
   clear() { this.list = []; this.rebuild(); }
   set(list) { this.list = list.slice(); this.rebuild(); }
+  // change one injury's severity (0..100); the injury object is replaced, so undo snapshots keep the old value
+  setSeverity(i, v) { const inj = this.list[i]; if (!inj) return; this.list[i] = { ...inj, sv: Math.round(v) }; this.rebuild(); }
+
+  // ---------- drawn fracture lines (v0.39) ----------
+  // The clinician's freehand strokes (points on the bone, in the bone's own coordinates) are cleaned up: spaced evenly,
+  // smoothed so the hand's wobble goes, and laid back onto the bone's surface. Returns { path, anchor } or null.
+  // path: one flat [x, y, z, ...] list per stroke, rounded to 0.1 mm, at most DRAW_PTS points in all.
+  buildPath(id, strokes) {
+    const g = this.meshes[id].geometry, sc = CFG.injuryScale ?? 1;
+    const len = (s) => s.reduce((a, p, k) => a + (k ? p.distanceTo(s[k - 1]) : 0), 0);
+    strokes = strokes.filter((s) => s.length > 1 && len(s) > 0.12 * sc);
+    if (!strokes.length) return null;
+    const total = strokes.reduce((a, s) => a + len(s), 0);
+    const h = Math.max(total / (DRAW_PTS - 2 * strokes.length - 2), 0.05 * sc);
+    const onBone = (p) => g.boundsTree.closestPointToPoint(p).point;
+    const out = strokes.map((s) => {
+      // even spacing along the stroke
+      const L = len(s), n = Math.max(2, Math.round(L / h) + 1), pts = []; let k = 0, acc = 0;
+      for (let j = 0; j < n; j++) {
+        const want = (L * j) / (n - 1);
+        while (k < s.length - 2 && acc + s[k].distanceTo(s[k + 1]) < want) { acc += s[k].distanceTo(s[k + 1]); k++; }
+        const seg = s[k].distanceTo(s[k + 1]) || 1; pts.push(s[k].clone().lerp(s[k + 1], Math.min(1, (want - acc) / seg)));
+      }
+      // smooth (ends stay where they were drawn), then back onto the surface
+      for (let pass = 0; pass < 8; pass++) for (let j = 1; j < pts.length - 1; j++) pts[j] = pts[j - 1].clone().add(pts[j]).add(pts[j]).add(pts[j + 1]).multiplyScalar(0.25);
+      return pts.map(onBone);
+    });
+    const longest = out.reduce((a, s) => (s.length > a.length ? s : a), out[0]), mid = longest[Math.floor(longest.length / 2)];
+    const r = g.boundsTree.closestPointToPoint(mid), ia = g.index.array[r.faceIndex * 3];
+    const n = new THREE.Vector3().fromBufferAttribute(g.attributes.normal, ia).normalize();
+    const r2 = (x) => Math.round(x * 100) / 100;
+    return { path: out.map((s) => s.flatMap((p) => [r2(p.x), r2(p.y), r2(p.z)])), anchor: { p: r.point.toArray().map(r2), n: n.toArray().map((x) => Math.round(x * 1000) / 1000) } };
+  }
+  // write injury slot i's drawn line (points and surface normals) into the bone's line texture; returns the point count
+  fillPath(id, t, i, inj) {
+    if (!t.drawTex) { const tex = new THREE.DataTexture(new Float32Array(DRAW_PTS * MAX * 2 * 4), DRAW_PTS, MAX * 2, THREE.RGBAFormat, THREE.FloatType); t.drawTex = tex; t.uniforms.uDraw.value = tex; }
+    const D = t.drawTex.image.data, g = this.meshes[id].geometry;
+    if (!inj._pn || inj._pnOf !== inj.path) { // surface normals along the line (cached per path)
+      inj._pnOf = inj.path; inj._pn = [];
+      for (const s of inj.path) for (let k = 0; k < s.length; k += 3) {
+        const r = g.boundsTree.closestPointToPoint(new THREE.Vector3(s[k], s[k + 1], s[k + 2])), ia = g.index.array[r.faceIndex * 3];
+        inj._pn.push(new THREE.Vector3().fromBufferAttribute(g.attributes.normal, ia).normalize());
+      }
+    }
+    let c = 0;
+    for (const s of inj.path || []) for (let k = 0; k < s.length && c < DRAW_PTS; k += 3, c++) {
+      const o = (i * DRAW_PTS + c) * 4, no = ((i + MAX) * DRAW_PTS + c) * 4, nn = inj._pn[c];
+      D.set([s[k], s[k + 1], s[k + 2], k === 0 ? 2 : 1], o); D.set([nn.x, nn.y, nn.z, 0], no);
+    }
+    t.drawTex.needsUpdate = true;
+    return c;
+  }
 
   // world position for the numbered tag
   tagPoint(inj) { return this.meshes[inj.id].localToWorld(this._tagLocal(inj)); }
@@ -772,12 +883,15 @@ export class InjuryManager {
       const to = STRUCTURES[inj.id].flapToward;
       return to ? p.lerp(new THREE.Vector3(...to), 0.18) : p.add(new THREE.Vector3(0, 0.45, 0));
     }
-    if (inj.type === T.DISLOC) { const x = this.dislocXf(inj.id); return p.sub(x.pivot).applyAxisAngle(x.axis, x.angle).add(x.pivot).add(new THREE.Vector3(...x.shift)); }
+    if (inj.type === T.DRAWN && inj.path?.[0]?.length >= 3) { const s = inj.path[0]; return new THREE.Vector3(s[0], s[1], s[2]); }
+    if (inj.type === T.DISLOC) { const x = this.dislocXf(inj.id, sevFactors(sevOf(inj)).move); return p.sub(x.pivot).applyAxisAngle(x.axis, x.angle).add(x.pivot).add(new THREE.Vector3(...x.shift)); }
     return p;
   }
   // a dislocated bone's move, in its own coordinates (the same as the page's model coordinates)
-  dislocXf(id) {
-    const d = DISLOCATIONS[LIMB]?.[id] || { pivot: [0.5, 0.5, 0.5], turn: [0, 0, 0], shift: [0, 0, 0] };
+  // `m` scales the move with the injury's severity (a mild dislocation is shown partly out: a subluxation)
+  dislocXf(id, m = 1) {
+    const d0 = DISLOCATIONS[LIMB]?.[id] || { pivot: [0.5, 0.5, 0.5], turn: [0, 0, 0], shift: [0, 0, 0] };
+    const d = { ...d0, turn: d0.turn.map((x) => x * m), shift: d0.shift.map((x) => x * m) };
     const g = this.meshes[d.of && this.meshes[d.of] ? d.of : id].geometry; if (!g.boundingBox) g.computeBoundingBox();
     const b = g.boundingBox, pivot = new THREE.Vector3(...[0, 1, 2].map((k) => THREE.MathUtils.lerp(b.min.getComponent(k), b.max.getComponent(k), d.pivot[k])));
     const tv = new THREE.Vector3(...d.turn), angle = tv.length();
@@ -827,11 +941,13 @@ export class InjuryManager {
       t.uniforms.uInjN.value = mine.length;
       // after fixation (plate, nail, screws, cast, replacement) a broken bone is shown lined up again, with a faint healing line
       const fixed = mine.some((x) => [T.PLATE, T.ROD, T.SCREWS, T.CAST, T.REPLACE].includes(x.type));
-      const needsBack = mine.some((x) => [T.REPLACE, T.G2, T.G3, T.SPLIT, T.BUCKET, T.FLAP, T.DISPLACED, T.SHATTERED, T.STRAIN, T.MTEAR, T.CUT, T.OPENFX, T.DEGLOVE, T.NCUT, T.VTEAR].includes(x.type));
+      const needsBack = mine.some((x) => [T.REPLACE, T.G2, T.G3, T.SPLIT, T.BUCKET, T.FLAP, T.DISPLACED, T.SHATTERED, T.DRAWN, T.STRAIN, T.MTEAR, T.CUT, T.OPENFX, T.DEGLOVE, T.NCUT, T.VTEAR].includes(x.type));
       for (const m of t.linked) { if (m.material.side !== (needsBack ? THREE.DoubleSide : THREE.FrontSide)) { m.material.side = needsBack ? THREE.DoubleSide : THREE.FrontSide; m.material.needsUpdate = true; } }
       this._owner = id;
       mine.forEach((inj, i) => {
-        const A = t.uniforms.uInjA.value[i], B = t.uniforms.uInjB.value[i], C = t.uniforms.uInjC.value[i], D = t.uniforms.uInjD.value[i];
+        const A = t.uniforms.uInjA.value[i], B = t.uniforms.uInjB.value[i], C = t.uniforms.uInjC.value[i], D = t.uniforms.uInjD.value[i], F = t.uniforms.uInjF.value[i];
+        const sf = hasSeverity(inj.type) ? sevFactors(sevOf(inj)) : { size: 1, amount: 1, move: 1 };
+        F.set(sf.size, sf.amount, 0, 0);
         const p = new THREE.Vector3().fromArray(inj.anchor.p), n = new THREE.Vector3().fromArray(inj.anchor.n);
         const group = this.meshes[id].geometry.userData.pieces > 1 && inj.type !== T.DISLOC;
         const key = `${id}:${inj.anchor.p.join()}`;
@@ -839,10 +955,12 @@ export class InjuryManager {
         const pb = group ? inj._pb : null;
         D.set(pb ? pb.pivot.x : 0, pb ? pb.pivot.y : 0, pb ? pb.pivot.z : 0, pb ? pb.piece + 1 : 0);
         if (t.family === 'bone' && inj.type === T.DISLOC) {
-          const x = this.dislocXf(id); A.set(x.pivot.x, x.pivot.y, x.pivot.z, T.DISLOC); B.set(...x.turn, 0); C.set(...x.shift, 0);
+          const x = this.dislocXf(id, sf.move); A.set(x.pivot.x, x.pivot.y, x.pivot.z, T.DISLOC); B.set(...x.turn, 0); C.set(...x.shift, 0); F.x = 1;
         } else if (t.family === 'bone') {
           const ty = fixed && (inj.type === T.DISPLACED || inj.type === T.SHATTERED) ? T.HAIRLINE : inj.type;
           A.set(p.x, p.y, p.z, ty);
+          if (ty === T.DISPLACED || ty === T.SHATTERED) F.x = 1; // these scale on this side (move, piece size)
+          if (ty === T.DRAWN) { F.z = inj.path ? this.fillPath(id, t, i, inj) : 0; F.w = fixed ? 0 : drawnStage(sevOf(inj)); }
           // crack direction: roughly around the bone (perpendicular to its long axis), randomised by seed
           const axis = new THREE.Vector3(0, 1, 0);
           let dir = new THREE.Vector3().crossVectors(n, axis);
@@ -850,15 +968,16 @@ export class InjuryManager {
           dir.normalize().applyAxisAngle(n, (inj.seed - 0.5) * 0.9);
           if (ty === T.DISPLACED) {
             const k = this.breakFor(id, inj, p, n, pb), E = t.uniforms.uInjE.value[i];
+            if (k.side === 4) k.t.z = Math.min(0.7, k.t.z * sf.move); else { k.t.multiplyScalar(sf.move); k.rv.multiplyScalar(sf.move); }
             B.set(k.pn.x, k.pn.y, k.pn.z, inj.seed * 10); C.set(k.t.x, k.t.y, k.t.z, k.side);
             D.set(k.pivot.x, k.pivot.y, k.pivot.z, pb ? pb.piece + 1 : 0); E.set(k.rv.x, k.rv.y, k.rv.z, k.R);
           } else {
             B.set(dir.x, dir.y, dir.z, inj.seed * 10);
             // a break in several pieces is drawn smaller on small bones (fingertip, toe)
-            C.set(n.x, n.y, n.z, ty === T.SHATTERED ? (isLong(this.meshes[id].geometry) || this.meshes[id].geometry.boundingSphere.radius > 2.5 ? 1 : 0.55) : 1);
+            C.set(n.x, n.y, n.z, ty === T.SHATTERED ? (isLong(this.meshes[id].geometry) || this.meshes[id].geometry.boundingSphere.radius > 2.5 ? 1 : 0.55) * sf.size : 1);
           }
           if (ty === T.SHATTERED) this.addFragments(p, n, dir, inj.seed, C.w);
-          if (inj.type === T.INFLAM || inj.type === T.GOUT) this.addSwelling(id, p, inj.type === T.GOUT ? 0.9 : 2.4, inj.type === T.GOUT ? 0.45 : 1);
+          if (inj.type === T.INFLAM || inj.type === T.GOUT) this.addSwelling(id, p, (inj.type === T.GOUT ? 0.9 : 2.4) * sf.size, (inj.type === T.GOUT ? 0.45 : 1) * sf.amount);
           if (inj.type === T.GOUT) this.addTophus(p, n, dir, inj.seed);
           if (inj.type >= 61 && inj.type <= 67) {
             const res = this.addTreatment(id, inj, p, n);
@@ -879,11 +998,13 @@ export class InjuryManager {
         const t = this.targets[o]; if (!t) continue;
         for (let i = 0; i < t.uniforms.uInjN.value && n < MAX; i++) {
           if (shared && !CART_TYPES.has(Math.round(t.uniforms.uInjA.value[i].w))) continue;
-          for (const u of ['uInjA', 'uInjB', 'uInjC', 'uInjD', 'uInjE']) U[u].value[n].copy(t.uniforms[u].value[i]);
+          for (const u of ['uInjA', 'uInjB', 'uInjC', 'uInjD', 'uInjE', 'uInjF']) U[u].value[n].copy(t.uniforms[u].value[i]);
           n++;
         }
       }
       U.uInjN.value = n;
+      // a cartilage that belongs to one bone uses that bone's drawn lines (same slots); a shared one never gets them
+      U.uDraw.value = !shared && this.targets[k.owners[0]]?.drawTex || this.noDraw;
     }
   }
 
@@ -925,7 +1046,7 @@ export class InjuryManager {
   addFragments(p, n, dir, seed, small = 1) {
     const r = rng(seed + 0.17);
     const perp = new THREE.Vector3().crossVectors(n, dir).normalize();
-    const count = small < 1 ? 4 : 9;
+    const count = Math.max(3, Math.min(13, Math.round(small >= 0.95 ? 9 * small : 7 * small))); // more pieces the worse the break
     for (let k = 0; k < count; k++) {
       const sc = (CFG.injuryScale ?? 1) * small;
       const a = (k / count) * Math.PI * 2 + r() * 0.5, d = (0.15 + r() * 0.6) * sc;
