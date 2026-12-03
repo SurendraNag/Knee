@@ -114,7 +114,8 @@ const tibBVH = bvhOf([bones.tibia, cart.tibial_cartilage]);
 const _ray = new THREE.Ray();
 const topAt = (x, z) => { _ray.origin.set(x, 2.5, z); _ray.direction.set(0, -1, 0); const h = tibBVH.raycastFirst(_ray, THREE.DoubleSide); return h ? h.point.y : -0.6; };
 // ---------- Sweeps (ligaments, tendons, menisci) ----------
-function sweep({ points, n = 64, m = 24, frame, profile, caps = true, closedCurve = false, curveType = 'centripetal' }) {
+// `place(t, p, side, up, a, b)` (optional) maps a profile point to a position, for bands that bend (e.g. around a bone).
+function sweep({ points, n = 64, m = 24, frame, profile, caps = true, closedCurve = false, curveType = 'centripetal', place = null }) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), closedCurve, curveType);
   const len = curve.getLength();
   const P = [], N = [], UV = [], I = [];
@@ -134,8 +135,14 @@ function sweep({ points, n = 64, m = 24, frame, profile, caps = true, closedCurv
       let na = b1 - b0, nb = -(a1 - a0);
       if (na * (a - cx) + nb * (b - cy) < 0) { na = -na; nb = -nb; }
       const nl = Math.hypot(na, nb) || 1; na /= nl; nb /= nl;
-      P.push(p.x + side.x * a + up.x * b, p.y + side.y * a + up.y * b, p.z + side.z * a + up.z * b);
-      N.push(side.x * na + up.x * nb, side.y * na + up.y * nb, side.z * na + up.z * nb);
+      if (place) {
+        const q = place(t, p, side, up, a, b), e = 0.01, q2 = place(t, p, side, up, a + na * e, b + nb * e);
+        const nx = q2[0] - q[0], ny = q2[1] - q[1], nz = q2[2] - q[2], l = Math.hypot(nx, ny, nz) || 1;
+        P.push(...q); N.push(nx / l, ny / l, nz / l);
+      } else {
+        P.push(p.x + side.x * a + up.x * b, p.y + side.y * a + up.y * b, p.z + side.z * a + up.z * b);
+        N.push(side.x * na + up.x * nb, side.y * na + up.y * nb, side.z * na + up.z * nb);
+      }
       UV.push(t * len, j / m);
     }
   }
@@ -154,7 +161,9 @@ function sweep({ points, n = 64, m = 24, frame, profile, caps = true, closedCurv
       for (let j = 0; j < m; j++) {
         const k = (end * row + j) * 3; P.push(P[k], P[k + 1], P[k + 2]); N.push(T.x, T.y, T.z); UV.push(end === 0 ? 0 : len, j / m);
       }
-      for (let j = 0; j < m; j++) I.push(base, base + 1 + j, base + 1 + ((j + 1) % m));
+      if (place && m % 2 === 0) { // a bent band: stitch the two faces across (point j faces point m - j) instead of a fan
+        for (let j = 0; j < m / 2; j++) { const a = base + 1 + j, b = base + 1 + j + 1, c = base + 1 + ((m - j - 1) % m), d = base + 1 + ((m - j) % m); I.push(a, b, c, a, c, d); }
+      } else for (let j = 0; j < m; j++) I.push(base, base + 1 + j, base + 1 + ((j + 1) % m));
     }
   }
   const positions = new Float32Array(P), normals = new Float32Array(N), indices = new Uint32Array(I);
@@ -566,12 +575,39 @@ const muscleBVH = bvhOf(Object.values(muscles));
 }
 
 
-// Quadriceps tendon: base of the patella -> up the front of the thigh, where the quadriceps muscles join it.
+// Quadriceps tendon: one broad band from the base of the patella up the front of the thigh. It fans out as it rises, so
+// the ends of all four quadriceps muscles (vastus lateralis on the outside, vastus medialis on the inside, rectus femoris in
+// front, vastus intermedius underneath) sit on it and blend into it, instead of stopping short of the kneecap. The band is
+// bent around the thigh bone (a curved sheet, not a flat strip) and its upper part is tucked under the muscle bellies.
 {
+  const fem = slabs(bones.femur, 1); // femur centre per 1 cm slab, top to bottom
+  const femC = (y) => { let best = fem[0]; for (const r of fem) if (Math.abs(r.c[1] - y) < Math.abs(best.c[1] - y)) best = r; return best.c; };
+  const ss = smoothstep;
+  const W = (t) => mix(4.0, 6.4, ss(0.0, 0.55, t)) * mix(1, 0.82, ss(0.75, 1, t)); // across: patella width -> spans VL to VM
+  const H = (t) => mix(0.62, 0.34, ss(0.1, 0.9, t)) * mix(0.6, 1, ss(0, 0.08, t)); // thickness
   sweeps.quad_tendon = sweep({
-    points: [[-1.0, 2.4, 3.6], [-1.0, 3.5, 3.85], [-1.05, 4.7, 3.95], [-1.2, 6.0, 4.05], [-1.4, 7.4, 4.1]], n: 56, m: 28, frame: hintFrame(() => [0, 0, 1]),
-    profile: (t) => ellipseProfile(mix(4.2, 2.4, smoothstep(0, 0.9, t)) * mix(0.8, 1, smoothstep(0, 0.1, t)), mix(0.55, 0.45, t) * mix(0.6, 1, smoothstep(0, 0.12, t)) * mix(1, 0.45, smoothstep(0.8, 1, t)), 28, 0, 0.18),
+    points: [[-1.05, 2.45, 3.62], [-0.95, 3.6, 3.8], [-0.8, 4.8, 3.72], [-0.85, 6.2, 3.62], [-1.0, 7.6, 3.55], [-1.1, 9.0, 3.5]], n: 64, m: 40,
+    frame: hintFrame(() => [0, 0, 1]),
+    profile: (t) => ellipseProfile(W(t), H(t), 40, 0, 0.7),
+    // wrap the band around the femur's long axis: across-distance a becomes an angle around the shaft centre
+    place: (t, p, side, up, a, b) => {
+      const c = femC(p.y), dx = p.x - c[0], dz = p.z - c[2], R = Math.hypot(dx, dz), phi = Math.atan2(dx, dz);
+      const th = phi + (side.x >= 0 ? a : -a) / R, y = p.y + side.y * a + up.y * b;
+      const r = R + b;
+      return [c[0] + r * Math.sin(th), y, c[2] + r * Math.cos(th)];
+    },
   });
+  // Musculotendinous junction: where each quadriceps muscle meets the tendon its fibres turn pale (tendon-coloured),
+  // so the muscle visibly runs into the tendon rather than ending in a red stump beside it.
+  const band = bvhOf([sweeps.quad_tendon]), q = new THREE.Vector3();
+  for (const id of ['rectus_femoris', 'vastus_lateralis', 'vastus_medialis', 'vastus_intermedius']) {
+    const g = muscles[id], P = g.positions;
+    for (let i = 0; i < P.length / 3; i++) {
+      const y = P[i * 3 + 1]; if (y > 9) continue;
+      const d = band.closestPointToPoint(q.set(P[i * 3], y, P[i * 3 + 2]), {}).distance;
+      g.tint[i] = Math.max(g.tint[i], Math.round(235 * (1 - ss(0.3, 1.5, d)) * (1 - ss(5.0, 8.5, y))));
+    }
+  }
 }
 // IT band: the scanned iliotibial tract, from the hip (where TFL and gluteus maximus join it) down to Gerdy's tubercle.
 const soft = {};
