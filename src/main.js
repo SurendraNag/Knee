@@ -229,6 +229,7 @@ function applyVisibility() {
   $('#peel-label').textContent = state.tissues ? 'Chosen with Show' : state.peel === 0 ? 'Showing everything' : `Removed: ${LAYERS.slice(0, state.peel).join(', ')}`;
   renderShowChip();
   $('#xray').setAttribute('aria-pressed', String(state.xray));
+  injuries?.setSeeThrough(state.xray);
 }
 
 // ---------- "Show": one joint only, and only the chosen kinds of tissue ----------
@@ -531,6 +532,8 @@ function injuryTap() {
     }
     const anchor = injuries.anchorFor(state.injTarget, point);
     const before = injuries.list.slice();
+    // metal implants sit inside the bone: show the bone see-through so they can be seen
+    if ([61, 62, 63, 67].includes(state.injType) && !state.xray) { state.xray = true; applyVisibility(); }
     if (!injuries.add(state.injTarget, state.injType, anchor)) { $('#inj-tap-msg').textContent = 'This structure already has the maximum of 6 injuries.'; return; }
     injUndo.push(before); injRedo.length = 0; updateInjHist();
     renderInjuryList();
@@ -633,6 +636,10 @@ function injurySentence(inj) {
   const info = STRUCTURES[inj.id]; const t = typeInfo(injuryKind(inj.id), inj.type);
   // muscles, vessels and skin have no short name: use the full name, lower case unless it starts with an abbreviation
   const short = info.short || info.name.replace(/^([A-Z])(?![A-Z])/, (c) => c.toLowerCase());
+  // a break on a bone that also has a plate, nail, screws, cast or replacement is shown lined up: say so
+  const fix = [23, 24, 25].includes(inj.type) && injuries.list.find((x) => x.id === inj.id && [61, 62, 63, 64, 67].includes(x.type));
+  if (fix) { const how = { 61: 'the plate and screws', 62: 'the rod', 63: 'the screws', 64: 'the cast', 67: 'the new joint' }[fix.type];
+    return { title: `${short.replace(/^./, (c) => c.toUpperCase())}: break, now held in line`, text: `A break in the ${short}, now held in line by ${how} while it heals.` }; }
   // a quick pick can carry its own wording for its main structure (a typical fracture pattern, for example)
   const pick = inj.k && COMMON.find((c) => c.key === inj.k && c.id === inj.id && c.type === inj.type && c.say);
   let text = pick ? pick.say : t.say(short, info);
