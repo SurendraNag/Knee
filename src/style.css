@@ -485,3 +485,45 @@ body:has(#display-panel:not(.hidden)) .chat-fab, body:has(#dlg:not(.hidden)) .ch
   .pt-keep .pt-row button { flex: 1 1 auto; min-height: 40px; padding: 6px 10px; }
   .pt-keep .note { font-size: 11.5px; }
 }
+
+/* ---------- patient X-ray overlay (v0.44) ---------- */
+.xo-layer { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.xo-layer[hidden] { display: none; }
+.xo-layer img { position: absolute; left: 50%; top: 50%; max-width: none; transform-origin: 50% 50%; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+.xo-layer.xo-hidden img { visibility: hidden; }
+.xo-layer.moving { pointer-events: auto; touch-action: none; cursor: move; }
+.xo-layer.moving img { outline: 2px dashed rgba(61,139,255,0.9); outline-offset: 2px; }
+.xo-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.xo-layer polyline { fill: none; stroke: #ffd23f; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 2px rgba(0,0,0,0.8)); }
+.xo-layer polyline.live { stroke-dasharray: 6 4; }
+.xo-panel { position: absolute; left: 16px; top: calc(196px + env(safe-area-inset-top)); z-index: 4; width: 320px; max-width: calc(100% - 32px);
+  max-height: calc(100% - 196px - var(--tbh, 64px) - 40px); overflow: auto; background: rgba(21,27,35,0.96); border: 1px solid var(--line);
+  border-radius: 14px; padding: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.5); font-size: 14px; }
+.xo-panel[hidden] { display: none; }
+.xo-panel p { margin: 0 0 8px; line-height: 1.4; }
+.xo-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding-right: 36px; }
+.xo-head b { font-size: 15px; }
+.xo-lock { font-size: 11px; color: #7ee2a8; border: 1px solid rgba(126,226,168,0.4); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.xo-panel .close { position: absolute; top: 8px; right: 8px; min-height: 32px; width: 32px; padding: 0; border-radius: 50%; font-size: 18px; }
+.xo-privacy { color: #cfe8da; background: rgba(126,226,168,0.08); border-left: 3px solid #7ee2a8; padding: 6px 8px; border-radius: 6px; font-size: 13px; }
+.xo-small { font-size: 12px; color: var(--muted); margin-top: 8px !important; }
+.xo-panel .actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.xo-panel .xo-main button { flex: 1 1 auto; }
+.xo-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.xo-row label { font-size: 13px; color: var(--muted); min-width: 78px; }
+.xo-row input[type=range] { flex: 1; accent-color: var(--accent); }
+.xo-panel details { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
+.xo-panel summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 4px 0; }
+#inj-draw-xray[hidden] { display: none; }
+@media (max-width: 760px) {
+  .xo-panel { left: 8px; right: 8px; width: auto; max-width: none; top: calc(116px + env(safe-area-inset-top)); max-height: 46%; padding: 10px; }
+}
+@media (max-width: 760px) {
+  body.xo-open .chat-fab { display: none; } /* Ask AI would sit on the X-ray box */
+  body.xo-pic #xo-tip { display: none; }
+  body.mode-injury .xo-panel { top: calc(176px + env(safe-area-inset-top)); }
+  body.xo-pic.mode-injury .xo-panel #xo-more { display: none; }
+  .xo-panel .xo-main button { padding-left: 8px; padding-right: 8px; }
+}
+body.xo-trace-next #inj-common, body.xo-trace-next #inj-picker { display: none; }
+body.xo-trace-next #inj-step1 .lead { color: #ffd23f; font-weight: 600; }
