@@ -355,3 +355,39 @@ html:not(.patient) body.mode-injury .show-chip { left: var(--hist-right, 232px);
 #inj-list .ota { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 6px; font: 600 11.5px/18px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text, #e8eef5); background: rgba(127, 160, 200, 0.18); border: 1px solid rgba(127, 160, 200, 0.45); vertical-align: 1px; white-space: nowrap; cursor: help; }
 #inj-list .ota.unchecked { border-style: dashed; }
 .patient #inj-list .ota, .patient .ota-credit { display: none; }
+
+/* ---------- bone health meter ---------- */
+.bone-card { position: absolute; left: 16px; bottom: calc(var(--tbh, 64px) + 26px + env(safe-area-inset-bottom)); z-index: 6; width: 360px; max-width: calc(100% - 32px);
+  max-height: calc(100% - 200px); overflow: auto; background: rgba(21,27,35,0.96); border: 1px solid var(--line); border-left: 4px solid var(--bh, #3fb27f);
+  border-radius: 14px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); transition: opacity .2s, transform .2s; }
+.bone-card.at-right { left: auto; right: 16px; }
+.bone-card.hidden { opacity: 0; transform: translateY(6px); pointer-events: none; visibility: hidden; }
+.bone-card .bh-head { display: flex; align-items: center; gap: 10px; padding-right: 34px; }
+.bone-card .bh-head b { font-size: 16px; }
+.bone-card .bh-t { font-size: 12px; color: var(--muted); }
+.bone-card .close { position: absolute; top: 8px; right: 8px; min-height: 30px; width: 30px; padding: 0; border-radius: 50%; font-size: 18px; }
+.bone-card .bh-meter { margin: 10px 0 8px; }
+.bone-card input[type=range] { width: 100%; height: 30px; margin: 0; -webkit-appearance: none; appearance: none; background: transparent; touch-action: none; }
+.bone-card input[type=range]::-webkit-slider-runnable-track { height: 10px; border-radius: 6px; background: linear-gradient(90deg, #3fb27f 0%, #3fb27f 18%, #d8b13a 26%, #d8b13a 46%, #e07b39 54%, #e07b39 76%, #e5484d 84%, #e5484d 100%); }
+.bone-card input[type=range]::-moz-range-track { height: 10px; border-radius: 6px; background: linear-gradient(90deg, #3fb27f 0%, #3fb27f 18%, #d8b13a 26%, #d8b13a 46%, #e07b39 54%, #e07b39 76%, #e5484d 84%, #e5484d 100%); }
+.bone-card input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -9px; border-radius: 50%; background: #fff; border: 4px solid var(--bh, #3fb27f); box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.bone-card input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 4px solid var(--bh, #3fb27f); }
+.bone-card .bh-ticks { display: grid; grid-template-columns: 20fr 30fr 30fr 20fr; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.bone-card .bh-ticks span:nth-child(2), .bone-card .bh-ticks span:nth-child(3) { text-align: center; }
+.bone-card .bh-ticks span:last-child { text-align: right; }
+.bone-card .bh-body { display: flex; gap: 12px; align-items: flex-start; }
+.bone-card .bh-fig { margin: 0; flex: 0 0 132px; }
+.bone-card .bh-fig canvas { width: 132px; height: 110px; border-radius: 8px; display: block; border: 1px solid var(--line); }
+.bone-card .bh-fig figcaption { font-size: 10.5px; color: var(--muted); margin-top: 3px; text-align: center; }
+.bone-card .bh-stage { font-weight: 700; font-size: 15px; color: var(--bh, #3fb27f); margin-bottom: 4px; }
+.bone-card .bh-what { margin: 0; font-size: 13.5px; line-height: 1.4; }
+.bone-card .bh-extra { margin: 8px 0 0; font-size: 13px; line-height: 1.4; color: #f5b27a; }
+.bone-card .bh-note { margin: 8px 0 0; font-size: 11px; color: var(--muted); }
+@media (max-width: 760px) {
+  .bone-card, .bone-card.at-right { left: 12px; right: 12px; width: auto; max-width: none; padding: 10px 12px; max-height: 46%; }
+  .bone-card .bh-fig { flex-basis: 96px; } .bone-card .bh-fig canvas { width: 96px; height: 80px; }
+  .bone-card .bh-what { font-size: 13px; } .bone-card .bh-note { display: none; }
+}
+/* the whole-body page has its meter on the right, where the Ask AI button sits */
+html.bh-open .body-app .chat-fab { display: none; }
+#inj-list .muted { color: var(--muted); }
