@@ -98,3 +98,10 @@ button.big { width: 100%; min-height: 48px; font-size: 16px; }
 .big-text .edge-side { font-size: 13.5px; }
 .big-text .pain-panel input[type=text], .big-text .pain-app .dlg textarea { font-size: 17px; }
 @media (max-width: 760px) { .pain-app .toolbar #big { width: 38px; min-height: 36px; } }
+/* doctor's view: open the marks on the injury pages */
+.fp-anatomy { margin-top: 12px; padding: 10px 12px; border: 1px solid rgba(61,139,255,0.35); background: rgba(61,139,255,0.07); border-radius: 12px; }
+.fp-anatomy h3 { margin: 0 0 4px !important; }
+.fp-anatomy .note { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); }
+.fp-links { display: grid; gap: 6px; }
+.fp-links .btnlink { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; font-weight: 600; }
+.fp-links .btnlink small { font-weight: 400; color: var(--muted); font-size: 12.5px; }

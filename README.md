@@ -459,6 +459,26 @@ A page for patients to show their doctor where they feel pain, on a plain 3D bod
 - Everything is inside the link (`#p=...`) and the picture. Nothing is stored on a server, and the page asks patients not
   to type their name or other ID.
 
+### From the pain map to the injury view (v0.44.0-preview)
+- When the doctor opens a patient's pain link, **See it in 3D anatomy** lists one button per part of the body that has
+  marks (for example "Right leg, marks 1 and 5", "Spine, chest and pelvis, mark 3"). Each opens that part's page
+  (leg, shoulder and elbow, hand and wrist, spine, skull) in Injury mode, on the correct side.
+- The marks appear on the page's skin in the same colours and numbers, and the camera flies to the first one.
+  The **Patient's pain map** card at the top of the Injury panel lists the marks (place, level, what it feels like,
+  when it is worse, the note), when it started and the patient's message. Tap a mark to fly to it.
+- **Conditions to explain**: for the chosen mark, up to six common injuries on that page whose spot is nearest to it.
+  A dot marks the ones that also fit how the patient describes the pain: tingling, numbness, burning or shooting
+  pain move nerve, disc and stenosis conditions up; pain that started months ago or is stiff and aching moves
+  arthritis and tendinopathy up; pain that started in the last few days moves tears, sprains and breaks up.
+  Tap one to show it (as the Common injuries chips do); then use the injury card as usual. **Hide marks** and
+  **Back to the pain map** are on the card.
+- This is a shortlist to explain from, not a diagnosis: the clinician chooses. **For doctor review**: the ordering
+  rules and which conditions show up for common pain places.
+- How the parts line up: the pain map's whole body and each page share BodyParts3D bones, so a transform per page is
+  fitted on matching bones (`node scripts/fit-pain-maps.mjs`; mean bone error 0.3 cm leg, 0.4 cm spine, 0.3 cm skull,
+  0.5 cm hand, 1.5 cm shoulder) and each mark is then placed on the page's own skin. The female body's legs and pelvis
+  are reshaped, so marks there can sit up to a few cm off. The marks travel in the link (`#pm=...`), never a server.
+
 ## Private parts (blurred unless a clinician shows them)
 
 The genitals (male and female) are blurred everywhere they can be seen: the whole-body explorer (skin, and the male
@@ -569,6 +589,9 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
+- v0.44.0-preview: **pain map to injury view**: a doctor opening a patient's pain link can open the marks on the
+  leg, shoulder, hand, spine or skull page, see them on the anatomy, and pick from the conditions nearest each mark
+  (see "From the pain map to the injury view" above). Education only; for doctor review.
 - v0.43.0-preview: **liver fibrosis F0 to F4** (`liver.html`): stage slider with a range inside each stage, 3D liver that turns nodular in cirrhosis, microscope view by cause, liver stiffness, FIB-4 and ELF ranges per stage, METAVIR / NASH CRN / Ishak / Laennec for clinicians (see "Liver Fibrosis" above). **For hepatologist review**.
 - v0.42.0-preview: **attachment check**: an automatic check that every tendon, ligament and muscle reaches its bone (305 attachments in the leg, shoulder, hand, spine and head models), with a close-up picture of each (see "Attachment check" above). Found and fixed: the three bands of the inner ankle ligament (deltoid ligament) started under the tip of the inner ankle bone instead of on it; they now fan out from the inner face of the medial malleolus to the navicular, the heel bone and the back of the talus. Two left as they are, both expected: the serratus anterior's lower slips end 3 mm from the ribs (the shoulder model only has the upper ribs), and palmaris longus ends 5 mm short of the flexor retinaculum (it really ends in the palm's fascia, which is not modelled). **For doctor review**: all close-ups; the check cannot judge appearance.
 - v0.41.0-preview: **quadriceps tendon joined up**. The tendon above the kneecap was a narrow 5 cm strip, and the four thigh muscles stopped in red, rounded ends beside it (their own thin tendon ends in the scan run hidden behind the kneecap), so the muscles looked cut off from the kneecap. The tendon is now one broad band from the top of the kneecap, curved around the thigh bone and fanning out to sit under the ends of all four quadriceps muscles, and each muscle turns tendon-coloured where it runs into it (musculotendinous junction). Same model on the Kneecap Movement page; the left leg is the mirror, so it is fixed too. Patellar tendon (kneecap to shin bump) checked: already joined at both ends. **For doctor review**: tendon width and length; the side sheets of the kneecap (medial and lateral retinaculum) and the joint capsule are still not modelled, so the sides of the thigh-bone ends show as bare bone.
