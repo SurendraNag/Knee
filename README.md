@@ -474,6 +474,22 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
 - v0.34.3-preview: two-line injury cards: each card shows its first sentence and opens the rest (treatment, outlook) with
   **More**; AO/OTA and ICD-10 codes that no doctor has checked yet (the ones marked `?`) are no longer shown, only checked
   codes and grades.
+- v0.35.0-preview: after-treatment views rebuilt as real implants (src/treatments.js), after two AI-simulated orthopaedic
+  reviews found the old ones unrealistic (bone recoloured as metal, screws outside the bone, breaks still displaced).
+  Implants are sized from the bone: plates follow the bone surface with screws through their holes, ending just past the
+  far cortex (T-shaped head near a joint, locking pegs under the joint surface, the hole over the break left empty);
+  nails run from an anatomical entry (femur: piriformis/trochanter; tibia: in front of the plateau with a bend; humerus:
+  head apex, countersunk) with locking screws at both ends; femoral neck screws are three parallel screws up the neck;
+  hip replacement = neck cut, stem, ball, porous cup with plastic liner; knee replacement = chrome femoral component,
+  tibial cut with metal tray, plastic insert and keel; shoulder replacement = anatomic neck cut, metal head on a stem,
+  plastic glenoid part; casts are opaque fibreglass with stockinette cuffs (toes and thumb free; see-through with the
+  see-through bone setting); hinged knee brace with shells, straps, side bars and hinges; ACL graft through bone tunnels
+  with a femoral button and a tibial interference screw. A break on a bone that also has a plate, nail, screws, cast or
+  replacement is drawn lined up with a faint healing line, and its card says it is held in line. Adding a plate, nail,
+  screws or replacement turns on see-through bone. Limb treatments are no longer offered on the spine, ribs, skull,
+  face or teeth. New quick picks: rod in the shin bone, screws in the top of the shin bone, lower leg in a cast, plate
+  on the collarbone, rod in the upper arm bone, shoulder replacement. All for doctor review (simplified: hip stem shape,
+  no kneecap button).
 - v0.34.2-preview: fixes from the two-surgeon review (AI-simulated): bone health no longer puts dark spots on the outside
   of the bones (they looked like a tumour or infection; a thin bone looks almost normal from outside); severe "bone on
   bone" arthritis now closes the joint gap where the cartilage is gone, with bigger spurs; the Ask AI button moves left of
