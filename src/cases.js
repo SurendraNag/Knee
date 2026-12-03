@@ -1,6 +1,7 @@
 // Share codes and named cases. A "case" is the view plus the injuries shown: no patient details.
 // Share code: JSON -> deflate -> base64url, carried in the link's #c= part (never sent to the server).
 const r3 = (v) => Math.round(v * 1000) / 1000;
+const extraOf = (j) => { const sv = Number.isFinite(j.sv) && j.sv !== 50 ? j.sv : undefined, d = j.path || undefined; return sv !== undefined || d ? { sv, d } : null; };
 
 export function snapshot({ state, camera, controls, injuries }) {
   return {
@@ -12,13 +13,16 @@ export function snapshot({ state, camera, controls, injuries }) {
     j: state.joint || undefined, t: state.tissues ? [...state.tissues] : undefined,
     sel: state.mode === 'explore' ? state.selected || undefined : undefined,
     h: state.hidden && state.hidden.size ? [...state.hidden] : undefined, // parts hidden (for example by a quick pick) so the patient sees the same
-    i: (injuries ? injuries.list : []).map((j) => [j.id, j.type, j.seed, j.anchor.p.map(r3), j.anchor.n.map(r3), j.anchor.u === undefined ? null : r3(j.anchor.u), ...(j.k ? [j.k] : [])]),
+    // v0.39: an 8th entry holds the severity (sv, 0..100) and a drawn fracture line (d: one flat x,y,z list per stroke) when set
+    i: (injuries ? injuries.list : []).map((j) => { const x = extraOf(j);
+      return [j.id, j.type, j.seed, j.anchor.p.map(r3), j.anchor.n.map(r3), j.anchor.u === undefined ? null : r3(j.anchor.u), ...(j.k || x ? [j.k || null] : []), ...(x ? [x] : [])]; }),
   };
 }
 
 export function injuryList(snap) {
   // k: the common injury it came from (picks a finer AO/OTA code), added in v0.30
-  return (snap.i || []).map(([id, type, seed, p, n, u, k]) => ({ id, type, seed, anchor: u === null || u === undefined ? { p, n } : { u, p, n }, ...(k ? { k } : {}) }));
+  return (snap.i || []).map(([id, type, seed, p, n, u, k, x]) => ({ id, type, seed, anchor: u === null || u === undefined ? { p, n } : { u, p, n }, ...(k ? { k } : {}),
+    ...(x && Number.isFinite(x.sv) ? { sv: x.sv } : {}), ...(x && Array.isArray(x.d) ? { path: x.d } : {}) }));
 }
 
 const b64u = (bytes) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };

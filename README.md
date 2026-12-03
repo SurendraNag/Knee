@@ -380,6 +380,28 @@ levels (T7, T12, L2, picked apart so each disc follows only one) and how much th
 height), the discs next to a collapsed vertebra getting taller at the front instead of the spine bending forward
 (real wedge fractures tip the spine into a rounded back), and the "4 cm or more" height loss sentence.
 
+## How bad is it? Severity meter and drawn fracture lines (v0.39.0-preview)
+
+**Severity meter.** In Injury mode every injury card has a **Mild ↔ Severe** slider (not the after-treatment parts: plates,
+nails, screws, casts, braces, grafts and replacements). The middle (Moderate) is the look each injury had before. Moving it
+changes how big the injury is drawn and how far things move: a displaced break shifts and tilts from barely (mild) to well out
+of line (severe); a dislocation goes from partly out (a subluxation) to fully out; a break in several pieces gets more and
+larger pieces; bruises, strains, swelling, arthritis spurs, tendon and ligament damage, disc wear and bulges grow or shrink.
+One drag is one Undo step. The setting is kept in share links, saved cases and the saved image (e.g. "(severe)"); patients
+see "How bad: Severe" instead of the slider.
+
+**Draw the fracture line.** Pick a bone, then **Draw the fracture line**, and drag along the bone where the crack runs, as on
+the X-ray. Dragging beside the bone still turns the view. Each line is tidied when you let go (evenly spaced, smoothed, laid
+back on the bone) and shown at once as a clean, slightly jagged crack; draw again to add a branch, **Undo last line** to take
+one back, **Done** to finish (**Back** cancels the drawing). The severity slider then sets the kind of break: **mild** = a
+hairline crack, **moderate** = the crack opens a little, **severe** = an open, displaced break (the bone on one side of the line
+steps up and away). The crack shows in the X-ray view as a dark line. A plate, nail, screws, cast or replacement on the same
+bone shows it as a healing hairline again.
+
+For doctor review: the severity ranges (how far a severe break or dislocation moves, how large a severe bruise is), the step-off
+direction of a severe drawn break (always the side to the right of the drawing direction, outward and away), and the wording of
+the three drawn-fracture stages.
+
 ## Where does it hurt? (`pain.html`, for patients)
 
 A page for patients to show their doctor where they feel pain, on a plain 3D body (male or female).
@@ -489,6 +511,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
+- v0.39.0-preview: **severity meter** (Mild to Severe) on every injury card, and **Draw the fracture line**: trace the crack seen on the X-ray, tidied into a clean crack, from hairline to displaced. Both saved in share links, cases and Undo.
 - v0.38.0-preview: **Move** panel on the Hand and Skull and face pages: bend the wrist, curl, spread and point the
   fingers, move the thumb across the palm, nod, turn and tilt the head and open the mouth, with quick positions and a play
   button. Injuries, labels, links and cases work on the moved model. See *Moving the hand, fingers and head*, including what
