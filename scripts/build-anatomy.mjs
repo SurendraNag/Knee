@@ -492,9 +492,10 @@ const ankBVH = bvhOf([bones.tibia, bones.fibula, bones.talus, bones.calcaneus, b
   sweeps.ptfl = lig([[-2.5, -38.6, -2.9], [-1.4, -38.9, -3.25], [0.1, -39.0, -3.2]], 0.7, 0.3);
   sweeps.aitfl = lig([[-1.95, -35.5, 0.75], [-2.35, -36.2, 0.15], [-2.55, -36.9, -0.45]], 0.9, 0.22);
   sweeps.deltoid_ligament = mergeSweeps([
-    lig([[1.5, -37.0, 1.1], [1.9, -38.0, 1.9], [1.6, -39.1, 2.6]], (t) => mix(0.9, 0.7, t), 0.24), // to the navicular
-    lig([[1.65, -37.5, 0.4], [2.0, -38.6, 0.0], [1.9, -39.5, -0.4]], (t) => mix(1.0, 1.2, t), 0.28), // to the heel bone (sustentaculum)
-    lig([[1.4, -37.4, -0.6], [1.6, -38.4, -1.3], [1.2, -39.1, -2.2]], (t) => mix(0.9, 0.8, t), 0.3), // to the back of the talus
+    // all three bands start on the inner face of the medial malleolus (found as a 8.8 mm gap by scripts/check-attachments.mjs)
+    lig([[2.45, -36.5, 0.45], [2.35, -37.4, 1.0], [2.0, -38.2, 1.8], [1.6, -39.1, 2.6]], (t) => mix(0.9, 0.7, t), 0.24), // to the navicular
+    lig([[2.55, -36.6, -0.1], [2.4, -38.0, -0.05], [1.9, -39.5, -0.4]], (t) => mix(1.0, 1.2, t), 0.28, null, { off: 0.3 }), // to the heel bone (sustentaculum)
+    lig([[2.45, -36.6, -0.6], [2.3, -37.5, -0.95], [1.85, -38.4, -1.5], [1.2, -39.1, -2.2]], (t) => mix(0.9, 0.8, t), 0.3), // to the back of the talus
   ]);
 }
 // ---------- Muscles (BodyParts3D) ----------
