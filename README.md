@@ -455,6 +455,7 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
   hamstring strain, calf strain, bruised thigh (dead leg), compartment syndrome of the shin, crushed lower leg (crushed
   muscle, shin bone in several pieces, broken fibula), open fracture of the shin, DVT, fibular nerve injury (foot drop),
   low back muscle strain and crushed fingertip. All soft tissue injuries and their wording are for doctor review.
+- v0.35.1-preview: casts get a thin, clean white edge instead of a wide ragged band at the top and the toe or hand end.
 - v0.35.0-preview: after-treatment views rebuilt as real implants (src/treatments.js), after two AI-simulated orthopaedic
   reviews found the old ones unrealistic (bone recoloured as metal, screws outside the bone, breaks still displaced).
   Implants are sized from the bone: plates follow the bone surface with screws through their holes, ending just past the
