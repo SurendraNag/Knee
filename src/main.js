@@ -15,6 +15,7 @@ import { APP_VERSION } from './version.js';
 import { snapshot, injuryList, encode, decode, listCases, saveCase, deleteCase, renameCase } from './cases.js';
 import { COMMON } from './catalog.js';
 import { otaCode, OTA_CREDIT } from './ota.js';
+import { jointCode, GRADE_NOTE } from './joint-codes.js';
 import { qrSvg, initBigText } from './qr.js';
 // every structure gets a short name for sentences ("the biceps femoris is …"); muscles, vessels and skin only have a full name
 for (const s of Object.values(STRUCTURES)) if (!s.short && s.name) s.short = s.name.replace(/^([A-Z])(?![A-Z])/, (c) => c.toLowerCase());
@@ -25,6 +26,8 @@ import { mountChat } from './chat.js';
 import { createPose } from './pose.js';
 import { RIGS } from './pose-rigs.js';
 import { mountMovePanel } from './move-panel.js';
+import { XRAY, XRAY_DENSITY, patchXray, setXrayState, extraDensity } from './xray.js';
+import { BONE_LOSS, patchBoneHealth, mountBoneHealth, WEDGES, makeCollapse, SPINE_ORDER, wedgeAmount, stageOf, tScoreOf } from './bone-health.js';
 lockPageZoom();
 export { APP_VERSION };
 const $ = (s) => document.querySelector(s);
@@ -93,7 +96,7 @@ controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
 // ---------- state ----------
 const meshes = {}; // id -> mesh
-const state = { hidden: new Set(), vessels: true, peel: 2, xray: false, selected: null, isolate: false, labels: false, spread: 0, mode: 'explore', step: 1, injTarget: null, injType: null, joint: null, tissues: null };
+const state = { hidden: new Set(), vessels: true, peel: 2, xray: false, radio: false, selected: null, isolate: false, labels: false, spread: 0, mode: 'explore', step: 1, injTarget: null, injType: null, joint: null, tissues: null };
 let injuries = null;
 
 // ---------- Move panel (hand and head pages): bend the wrist and fingers, or the head, neck and jaw (pose.js) ----------
@@ -235,7 +238,9 @@ function applyVisibility() {
     const focus = state.mode === 'explore' && state.selected && state.glass !== false;
     const spreadHide = state.spread > 0.02 && !SPREAD[id];
     const shown = state.tissues ? state.tissues.has(tissueOf(id)) : layer >= state.peel && (state.vessels || !VESSEL_KINDS.has(mesh.userData.info.kind));
-    mesh.visible = shown && !spreadHide && !state.hidden.has(id) && inJointBox(mesh) && !(state.isolate && focus && id !== focus);
+    // X-ray view: everything a film shows (not vessels or nerves); the Layers slider is set aside
+    const shownR = state.tissues ? shown : !VESSEL_KINDS.has(mesh.userData.info.kind);
+    mesh.visible = (state.radio ? shownR : shown) && !spreadHide && !state.hidden.has(id) && inJointBox(mesh) && !(state.isolate && focus && id !== focus);
     let faded = state.xray && (layer === 4 || layer === 3 || layer <= 1 || mesh.userData.info.kind === 'tendon');
     // glass focus: everything except the selected structure turns to glass
     if (focus && id !== focus && !state.isolate) faded = true;
@@ -249,15 +254,26 @@ function applyVisibility() {
       if (op < 1) { m.alphaHash = false; m.transparent = true; m.depthWrite = false; m.opacity = op; }
       else { m.alphaHash = true; m.transparent = false; m.depthWrite = true; m.opacity = 1; }
     }
+    if (mesh.userData.side0 === undefined) mesh.userData.side0 = m.side;
+    if (state.radio) { m.alphaHash = false; m.transparent = true; m.depthWrite = false; m.opacity = 1; faded = false; }
+    m.blending = state.radio ? THREE.AdditiveBlending : THREE.NormalBlending;
+    m.depthTest = !state.radio;
+    m.side = state.radio ? THREE.DoubleSide : mesh.userData.side0;
     mesh.userData.faded = faded;
     m.clippingPlanes = jointPlanes; m.clipShadows = false;
     m.needsUpdate = true;
-    updateCap(mesh, faded);
+    updateCap(mesh, faded || state.radio);
   }
   $('#peel-label').textContent = state.tissues ? 'Chosen with Show' : state.peel === 0 ? 'Showing everything' : `Removed: ${LAYERS.slice(0, state.peel).join(', ')}`;
   renderShowChip();
   $('#xray').setAttribute('aria-pressed', String(state.xray));
+  XRAY.value = state.radio ? 1 : 0;
+  renderer.setClearColor(0x000000, state.radio ? 1 : 0);
+  document.documentElement.classList.toggle('xray-view', state.radio);
+  for (const b of document.querySelectorAll('.radio-btn')) b.setAttribute('aria-pressed', String(state.radio));
+  injuries?.setSeeThrough(state.xray);
 }
+function setRadio(on) { state.radio = !!on; applyVisibility(); }
 
 // ---------- "Show": one joint only, and only the chosen kinds of tissue ----------
 // A joint is a box around its cartilage, ligaments and discs (CFG.joints[k].core, padded). Everything is cut to that box with
@@ -562,6 +578,8 @@ function injuryTap() {
     }
     const anchor = injuries.anchorFor(state.injTarget, point);
     const before = injuries.list.slice();
+    // metal implants sit inside the bone: show the bone see-through so they can be seen
+    if ([61, 62, 63, 67].includes(state.injType) && !state.xray) { state.xray = true; applyVisibility(); }
     if (!injuries.add(state.injTarget, state.injType, anchor)) { $('#inj-tap-msg').textContent = 'This structure already has the maximum of 6 injuries.'; return; }
     injUndo.push(before); injRedo.length = 0; updateInjHist();
     renderInjuryList();
@@ -572,12 +590,19 @@ function injuryTap() {
   if (hit) chooseInjTarget(hit.object.userData.id);
 }
 // the first structure under the ray that can be injured
-const CART_PICK = { patellar_cartilage: 'patella' };
+// a tap on a joint's cartilage picks the bone under it (whose list holds chondromalacia, cartilage damage and arthritis);
+// a cartilage shared by several bones (foot, finger joints) picks the nearest of them
+function cartBone(h) {
+  const owners = (injuries.cartOwner[h.object.userData.id] || []).filter((o) => meshes[o] && meshes[o].visible);
+  if (!owners.length) return h;
+  let best = owners[0], bd = Infinity;
+  if (owners.length > 1) for (const o of owners) { const m = meshes[o]; const d = m.geometry.boundsTree.closestPointToPoint(m.worldToLocal(h.point.clone())).distance; if (d < bd) { bd = d; best = o; } }
+  return { ...h, object: meshes[best] };
+}
 function injuryHit() {
   const pickable = Object.values(meshes).filter((m) => m.visible && !m.userData.faded && injuryKind(m.userData.id));
   const hits = ray.intersectObjects(Object.values(meshes).filter((m) => m.visible && !m.userData.faded), false).filter((h) => fadeAt(h.point) > 0.5 && inJoint(h.point));
-  // the cartilage behind the kneecap picks the kneecap, whose list holds chondromalacia
-  return hits.map((h) => CART_PICK[h.object.userData.id] && meshes[CART_PICK[h.object.userData.id]] ? { ...h, object: meshes[CART_PICK[h.object.userData.id]] } : h).find((h) => pickable.includes(h.object)) || null;
+  return hits.map(cartBone).find((h) => pickable.includes(h.object)) || null;
 }
 
 // ---------- undo / redo of injuries (arrows at the top left, only while placing injuries) ----------
@@ -657,7 +682,15 @@ function injurySentence(inj) {
   const info = STRUCTURES[inj.id]; const t = typeInfo(injuryKind(inj.id), inj.type);
   // muscles, vessels and skin have no short name: use the full name, lower case unless it starts with an abbreviation
   const short = info.short || info.name.replace(/^([A-Z])(?![A-Z])/, (c) => c.toLowerCase());
-  return { title: `${short.replace(/^./, (c) => c.toUpperCase())}: ${t.label.replace(/^(?!Grade)./, (c) => c.toLowerCase())}`, text: t.say(short, info) };
+  // a break on a bone that also has a plate, nail, screws, cast or replacement is shown lined up: say so
+  const fix = [23, 24, 25].includes(inj.type) && injuries.list.find((x) => x.id === inj.id && [61, 62, 63, 64, 67].includes(x.type));
+  if (fix) { const how = { 61: 'the plate and screws', 62: 'the rod', 63: 'the screws', 64: 'the cast', 67: 'the new joint' }[fix.type];
+    return { title: `${short.replace(/^./, (c) => c.toUpperCase())}: break, now held in line`, text: `A break in the ${short}, now held in line by ${how} while it heals.` }; }
+  // a quick pick can carry its own wording for its main structure (a typical fracture pattern, for example)
+  const pick = inj.k && COMMON.find((c) => c.key === inj.k && c.id === inj.id && c.type === inj.type && c.say);
+  let text = pick ? pick.say : t.say(short, info);
+  if (/[^su]s$/.test(short)) text = text.replace(new RegExp(`(The ${short}) is `), '$1 are ').replace(/\bits (fibres|soft)/, 'their $1');
+  return { title: pick ? pick.label : `${short.replace(/^./, (c) => c.toUpperCase())}: ${t.label.replace(/^(?!Grade)./, (c) => c.toLowerCase())}`, text };
 }
 // A herniated disc on the spine page links to Spine Movement with that disc pushed back toward its nerve root
 // (paracentral, a protrusion), so the patient can see which nerve it presses on.
@@ -673,15 +706,35 @@ function otaTag(inj) {
   if (PATIENT || !meshes[inj.id]) return '';
   const g = meshes[inj.id].geometry; if (!g.boundingBox) g.computeBoundingBox();
   const o = otaCode(LIMB, inj.id, inj.type, inj.anchor.p, g.boundingBox, inj.k);
-  if (!o) return '';
+  if (!o) return jointTag(inj, g.boundingBox);
+  if (!o.ok) return ''; // a code no doctor has checked yet is not shown (one wrong code costs trust in the rest)
   const tip = `${o.code.startsWith('AO') ? '' : 'AO/OTA '}${o.code}: ${o.name}.${o.ok ? '' : ' Numbering follows the compendium; a doctor still needs to check this code.'} Shown to clinicians only. ${OTA_CREDIT}`;
   return ` <span class="ota${o.ok ? '' : ' unchecked'}" title="${esc(tip)}">${o.code.startsWith('AO') ? '' : 'AO/OTA '}${esc(o.code)}${o.ok ? '' : '?'}</span>`;
+}
+// ICD-10-CM code and grade beside a cartilage or arthritis condition: for clinicians only
+function jointTag(inj, box) {
+  let o = jointCode(LIMB, inj.id, inj.type, inj.anchor.p, box, inj.k, CFG.sides === false ? null : state.side);
+  if (!o) return '';
+  if (!o.ok) o = { ...o, code: null }; // unchecked ICD-10 code: hidden until a doctor checks it; the grade still shows
+  const label = [o.code && `ICD-10 ${o.code}`, o.grade].filter(Boolean).join(' · ');
+  if (!label) return '';
+  const tip = `${o.code ? `ICD-10-CM ${o.code}: ${o.name}.${o.ok ? '' : ' A doctor still needs to check this code.'} ` : ''}${o.grade ? `${o.grade}. ` : ''}Shown to clinicians only. ${GRADE_NOTE}`;
+  return ` <span class="ota" title="${esc(tip)}">${esc(label)}</span>`;
+}
+// Cards show the first sentence (about two lines); the rest (treatment, outlook) opens with "More"
+function shortCard(text) {
+  const m = text.match(/^(.{40,}?[.!?])\s+(?=[A-Z(])/);
+  if (!m || text.length - m[0].length < 40) return text;
+  return `${m[1]} <details class="inj-rest"><summary>More</summary>${text.slice(m[0].length)}</details>`;
 }
 function renderInjuryList() {
   const list = injuries ? injuries.list : [];
   $('#inj-listwrap').hidden = list.length === 0;
   $('#inj-list').innerHTML = list.map((inj, i) => { const s = injurySentence(inj);
-    return `<li><span class="num">${i + 1}</span><span><b>${s.title}.</b>${otaTag(inj)} ${s.text}${moreLink(inj)}</span><button class="rm" data-rm="${i}" aria-label="Remove injury ${i + 1}">×</button></li>`; }).join('');
+    // one condition shown on several bones (for example rheumatoid knuckles): explain it once, then point back to it
+    const first = inj.k ? list.findIndex((x) => x.k === inj.k && x.type === inj.type) : i;
+    if (first >= 0 && first < i) return `<li class="same"><span class="num">${i + 1}</span><span><b>${s.title}.</b>${otaTag(inj)} <span class="muted">Same condition as ${first + 1}.</span></span><button class="rm" data-rm="${i}" aria-label="Remove injury ${i + 1}">×</button></li>`;
+    return `<li><span class="num">${i + 1}</span><span><b>${s.title}.</b>${otaTag(inj)} ${shortCard(s.text)}${moreLink(inj)}</span><button class="rm" data-rm="${i}" aria-label="Remove injury ${i + 1}">×</button></li>`; }).join('');
   $('#inj-list').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { recordInj(); injuries.remove(Number(b.dataset.rm)); state.lastQuick = null; $('#inj-move').hidden = true; renderInjuryList(); }));
   // tags
   const tags = $('#tags');
@@ -741,7 +794,7 @@ function bestView(id, c = COMMON.find((x) => x.limb === LIMB && x.id === id)) {
   state.xray = !!c.xray; applyVisibility();
   const p = spotOn(id, c.at, c.from);
   zoomStack.length = 0;
-  flyTo(p, new THREE.Vector3(...c.from), c.dist || focusRadius(id) * 5 + 9, 800);
+  flyTo(p, new THREE.Vector3(...(c.look || c.from)), c.dist || focusRadius(id) * 5 + 9, 800);
   document.querySelectorAll('[data-view]').forEach((b) => b.classList.remove('on'));
   return true;
 }
@@ -917,6 +970,7 @@ function findStructure(id) {
 function wireUI() {
   document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
   $('#xray').addEventListener('click', () => { state.xray = !state.xray; applyVisibility(); });
+  for (const b of document.querySelectorAll('.radio-btn')) b.addEventListener('click', () => setRadio(!state.radio));
   $('#peel').addEventListener('input', (e) => { state.peel = Number(e.target.value); state.tissues = null; applyVisibility(); if (state.selected && !meshes[state.selected].visible) select(null); });
   $('#zoom-in').addEventListener('click', () => zoomStructure(0.7));
   $('#zoom-out').addEventListener('click', () => zoomStructure(1.4));
@@ -957,6 +1011,14 @@ function wireUI() {
   reg.innerHTML = '<option value="">Go to…</option>' + Object.entries(REGIONS).map(([k, r]) => `<option value="${k}">${r.label}</option>`).join('');
   reg.addEventListener('change', () => goRegion(reg.value));
   if (modesty.enabled && !PATIENT) $('#display-panel .pop-row').appendChild(modestyButton(modesty));
+  // Bone health meter: a button in the Display panel opens the meter card (for patients: only when the clinician set it)
+  const bb = document.createElement('button'); bb.id = 'bone-btn'; bb.className = 'toggle'; bb.setAttribute('aria-pressed', 'false');
+  bb.title = 'Slide from healthy bone to osteoporosis and see the bones change'; bb.textContent = 'Bone health…';
+  $('#display-panel .pop-row').appendChild(bb);
+  bb.addEventListener('click', () => { closePopovers(); bone.isOpen() ? bone.close() : bone.open(); syncBoneBtn(); });
+  const pb = document.createElement('button'); pb.id = 'pt-bone'; pb.className = 'patient-only'; pb.hidden = true; pb.textContent = 'Bone';
+  pb.title = 'Bone health'; $('#pt-labels').after(pb);
+  pb.addEventListener('click', () => { bone.isOpen() ? bone.close() : bone.open(); syncBoneBtn(); });
   buildFind();
   wireInjuryUI();
   wireShareUI();
@@ -967,7 +1029,7 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, ms); }
 function openDialog(title, html) { $('#dlg-title').textContent = title; $('#dlg-body').innerHTML = html; $('#dlg').classList.remove('hidden'); }
 function closeDialog() { $('#dlg').classList.add('hidden'); }
-const getSnap = () => ({ ...snapshot({ state, camera, controls, injuries }), pp: modesty.enabled && modesty.shown ? 1 : undefined, po: pose && pose.posed ? roundPose(pose.values) : undefined });
+const getSnap = () => ({ ...snapshot({ state, camera, controls, injuries }), pp: modesty.enabled && modesty.shown ? 1 : undefined, bh: bone && bone.value() ? bone.value() : undefined, xr: state.radio ? 1 : undefined, po: pose && pose.posed ? roundPose(pose.values) : undefined });
 const roundPose = (v) => JSON.parse(JSON.stringify(v, (k, x) => (typeof x === 'number' ? Math.round(x * 100) / 100 : x)));
 // Links made before v0.22 name a whole finger ("thumb_bones"); each finger bone is its own structure now, so an injury
 // moves to the finger bone nearest its spot, and a hidden finger hides all of its bones.
@@ -985,6 +1047,7 @@ function applySnap(sn) {
   setMode(sn.m === 1 ? 'injury' : 'explore');
   state.peel = sn.p ?? 2; $('#peel').value = String(state.peel);
   state.xray = !!sn.x;
+  state.radio = !!sn.xr;
   state.spread = sn.s || 0; $('#spread').value = String(state.spread); applySpread();
   setLabels(!!sn.l);
   setVessels(!!sn.ve);
@@ -995,9 +1058,10 @@ function applySnap(sn) {
   state.hidden.clear(); for (const id of sn.h || []) { if (meshes[id]) state.hidden.add(id); else if (OLD_FINGER.test(id)) for (const q of fingerPieces(OLD_FINGER.exec(id)[1])) state.hidden.add(q); }
   state.quickHidden = [];
   modesty.shown = !!sn.pp; $('#private-parts')?.repaint();
-  // joint positions from the Move panel (v0.32)
+  // joint positions from the Move panel (v0.38)
   if (sn.po && RIGS[LIMB]) { movePanel?.stopPlay(); ensurePose().set({ ...pose.defaults, ...sn.po }); movePanel?.sync(); } else if (pose) { movePanel?.stopPlay(); pose.reset(); movePanel?.sync(); }
   $('#move')?.classList.toggle('on', !!(pose && pose.posed));
+  if (bone) { bone.set(sn.bh || 0); if (sn.bh && PATIENT) bone.open(); else if (!sn.bh) bone.close(); }
   applyVisibility();
 }
 // add ?name=1 to a link, before its #hash
@@ -1178,11 +1242,69 @@ function frameFreeArea() {
   const phone = w <= 760;
   let bottom = $('.toolbar').getBoundingClientRect().top - 8;
   if (phone && !info.classList.contains('hidden')) bottom = info.getBoundingClientRect().top - 8;
+  const bc = $('#bone-card'); if (phone && bc && !bc.classList.contains('hidden')) bottom = Math.min(bottom, bc.getBoundingClientRect().top - 8);
   const shift = phone ? (h / 2 - (top + bottom) / 2) : 0;
   camera.setViewOffset(w, h, 0, shift, w, h);
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
+
+// ---------- bone health meter ----------
+// Every bone gets the shared porous/pale shader; at the severe end a few vertebrae (spine page) collapse into wedges.
+let bone = null;
+const wedges = [];
+function setupBoneHealth() {
+  for (const mesh of Object.values(meshes)) if (mesh.userData.info.kind === 'bone') patchBoneHealth(mesh.material);
+  // X-ray view: every structure's material learns to draw itself as a radiograph (switched by one shared uniform)
+  for (const mesh of Object.values(meshes)) {
+    const k = mesh.userData.info.kind, m = mesh.material;
+    if (m && m.isMeshStandardMaterial) patchXray(m, mesh.userData.id === 'teeth' || /tooth|teeth/.test(mesh.userData.id) ? 0.2 : XRAY_DENSITY[k] ?? 0.012, k === 'bone' ? BONE_LOSS : null);
+  }
+  // spine page: T7, T11, T12 and L1 collapse at the front; their discs follow
+  const ids = Object.keys(WEDGES).filter((id) => meshes[id]);
+  if (ids.length) {
+    const centre = (id) => { const g = meshes[id].geometry; if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox.getCenter(new THREE.Vector3()); };
+    const disc = (a, b) => meshes[`disc_${a}_${b}`];
+    const one = [1, 1, 1];
+    const verts = ids.map((id) => {
+      const k = SPINE_ORDER.indexOf(id), up = centre(SPINE_ORDER[k - 1]).sub(centre(SPINE_ORDER[k + 1]));
+      const attr = meshes[id].geometry.attributes.position;
+      return { arr: attr.array, start: 0, count: attr.count, s: one, cm: 1, amount: WEDGES[id], up: up.toArray(), mesh: meshes[id] };
+    });
+    const discMap = new Map();
+    ids.forEach((id, v) => {
+      const k = SPINE_ORDER.indexOf(id);
+      for (const [m, side] of [[disc(SPINE_ORDER[k - 1], id), 1], [disc(id, SPINE_ORDER[k + 1]), -1]]) {
+        if (!m) continue;
+        if (!discMap.has(m)) { const attr = m.geometry.attributes.position; discMap.set(m, { arr: attr.array, start: 0, count: attr.count, s: one, refs: [], mesh: m }); }
+        discMap.get(m).refs.push({ v, side });
+      }
+    });
+    const apply = makeCollapse({ verts, discs: [...discMap.values()] });
+    wedges.push({ apply, k: 0, meshes: [...verts.map((x) => x.mesh), ...[...discMap.keys()]], marked: verts.map((x) => x.mesh) });
+  }
+  bone = mountBoneHealth({ side: 'left', onChange: applyBone, spine: wedges.length > 0,
+    note: wedges.length ? '' : 'Collapsed vertebrae are shown on the Spine page and in the Whole body.' });
+  bone.onClose(() => { syncBoneBtn(); frameFreeArea(); });
+}
+function applyBone(v) {
+  BONE_LOSS.value = v / 100;
+  const k = wedgeAmount(v);
+  for (const w of wedges) {
+    if (Math.abs(w.k - k) < 1e-4) continue;
+    w.k = k; w.apply(k);
+    for (const m of w.meshes) { const g = m.geometry; g.attributes.position.needsUpdate = true; g.computeBoundingSphere(); g.boundingBox = null; g.boundsTree?.refit(); }
+    for (const m of w.marked) m.material.userData.boneHealth.uBHMark.value = k;
+  }
+  syncBoneBtn();
+}
+function syncBoneBtn() {
+  if (!bone) return;
+  const b = $('#bone-btn'), pb = $('#pt-bone'), v = bone.value();
+  if (b) { b.textContent = v ? `${bone.label()}…` : 'Bone health…'; b.setAttribute('aria-pressed', String(bone.isOpen())); }
+  if (pb) { pb.hidden = !v; pb.setAttribute('aria-pressed', String(bone.isOpen())); }
+  frameFreeArea();
+}
 
 // fps counter (shown with ?fps)
 const fpsEl = $('#fps'); let frames = 0, fpsT = performance.now();
@@ -1195,6 +1317,10 @@ function loop(now) {
   updateLabels();
   updateCube();
   if (injuries) injuries.syncExtras();
+  if (injuries && (state.radio || injuries.extraGroup.userData.xr)) { // implants, casts, fragments drawn by the injury layer
+    for (const c of injuries.extraGroup.children) { const m = c.material; if (!m || !m.isMeshStandardMaterial) continue; patchXray(m, extraDensity(m, injuries)); setXrayState(m, state.radio); }
+    injuries.extraGroup.userData.xr = state.radio;
+  }
   modesty.render(scene, camera);
   frames++;
   if (now - fpsT > 1000) { fpsEl.textContent = `${Math.round((frames * 1000) / (now - fpsT))} fps`; frames = 0; fpsT = now; }
@@ -1210,6 +1336,7 @@ function loop(now) {
   await loadAnatomy();
   injuries = new InjuryManager(scene, meshes);
   wirePose();
+  setupBoneHealth();
   computeLabelAnchors(); buildLabels();
   $('#inj-picker').innerHTML = '<option value="">Choose a structure…</option>' + groupedInjuryOptions();
   applyVisibility();
@@ -1231,6 +1358,7 @@ function loop(now) {
   if (qs.has('joint')) setJoint(qs.get('joint'), { fly: !qs.has('cam') });
   if (qs.has('peel')) { state.peel = Number(qs.get('peel')); $('#peel').value = qs.get('peel'); applyVisibility(); }
   if (qs.has('xray')) { state.xray = true; applyVisibility(); }
+  if (qs.has('radio')) setRadio(true);
   if (qs.has('labels')) { state.labels = true; }
   if (qs.has('spread')) { state.spread = Number(qs.get('spread')); $('#spread').value = qs.get('spread'); applySpread(); }
   if (qs.has('region')) { const r = REGIONS[qs.get('region')]; controls.target.set(...r.target); camera.position.copy(controls.target).add(new THREE.Vector3(...r.dir).normalize().multiplyScalar(r.dist)); $('#region').value = qs.get('region'); }
@@ -1241,6 +1369,7 @@ function loop(now) {
     camera.position.copy(controls.target).add(new THREE.Vector3(x, y, z).normalize().multiplyScalar(d || HOME_DIST));
   }
   if (qs.has('sel')) { select(qs.get('sel')); if (qs.has('iso')) toggleIsolate(true); if (qs.has('zoom')) { anim = null; const c = focusCenter(state.selected); const d = camera.position.clone().sub(controls.target).normalize(); camera.position.copy(c).add(d.multiplyScalar(focusRadius(state.selected) * 5 + 9)); controls.target.copy(c); } }
+  if (qs.has('bone')) { bone.set(Number(qs.get('bone'))); bone.open(); syncBoneBtn(); }
   await openFromHash();
   // links from the home page and the search box on other pages: ?pick=<common injury>, ?find=<structure>
   if (!PATIENT && qs.has('pick')) applyCommon(COMMON.find((c) => c.key === qs.get('pick') && c.limb === LIMB));
@@ -1249,7 +1378,8 @@ function loop(now) {
   mountChat({ extraContext: () => [
     LIMB === 'leg' || LIMB === 'hand' ? `Side shown: ${state.side === 'left' ? 'left' : 'right'}.` : '',
     `Mode: ${state.mode === 'injury' ? 'Injury (marking injuries)' : 'Explore'}.`,
-    `Layers: ${$('#peel-label').textContent}.${state.xray ? ' Bone is see-through.' : ''}`,
+    `Layers: ${$('#peel-label').textContent}.${state.xray ? ' Bone is see-through.' : ''}${state.radio ? ' Shown as an X-ray-style picture.' : ''}`,
+    bone.value() ? `Bone health meter: ${stageOf(bone.value()).name} (illustrative T-score about ${tScoreOf(bone.value()).toFixed(1)}).` : '',
     pose && pose.posed && movePanel ? `Position shown (Move panel): ${movePanel.describe()}.` : '',
   ] });
   $('#loading').classList.add('done');

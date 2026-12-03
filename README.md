@@ -51,6 +51,18 @@ left leg opens on the left leg.
      Grade I softened and slightly swollen, surface still smooth; II small surface cracks less than halfway deep; III deep cracks
      more than halfway, frayed surface; IV worn through, bone showing. A tag placed on the front of the kneecap moves to the
      same height and side on the cartilage behind it.
+   - **Cartilage and arthritis (v0.33, every page with joints)**: any bone can show **arthritis** in three stages (early:
+     cartilage thinning and small spurs; moderate: worn joint edge and bone spurs; severe, bone on bone: cartilage gone,
+     polished bone with grooves and small cysts, a ring of large spurs), **inflammatory arthritis** (for example rheumatoid:
+     swollen joint lining drawn see-through red, small erosions at the joint edge, cartilage thinned evenly) and **gout**
+     (chalky white crystal lumps beside the joint, a punched-out erosion, inflamed lining). Bones with modelled joint cartilage
+     also get **cartilage damage grade I to IV** (drawn like chondromalacia patella, on any joint) and a **loose cartilage piece
+     (OCD)**: an island of cartilage ringed by a crack, lifted and tilted a little. Tapping a joint's cartilage now picks the
+     bone under it. Patches are drawn smaller on small joints (hand, jaw).
+   - Clinicians (never the patient view) see an **ICD-10-CM code and a grade** beside these conditions, for the joint and side
+     shown: for example `ICD-10 M17.11 · K-L 3` for moderate right knee arthritis, `ICRS 3` for grade III cartilage damage.
+     Codes marked `?` still need a doctor to check them. Grades are the closest match to the picture (Kellgren-Lawrence for
+     arthritis, ICRS for cartilage), not a measurement.
 3. Tap the exact spot. The injury snaps to the nearest surface and gets a numbered red tag with a one-sentence explanation.
    Use the **Undo** and **Redo** arrows at the top left, the **×** next to an injury, or the red **Clear all** button.
 
@@ -250,7 +262,7 @@ flexors (psoas, iliacus) and the low back muscles. Opened from the home page and
   central stenosis. The left leg is the right leg mirrored. Data: `public/back-move/` (`node scripts/build-back-move.mjs`,
   6 MB), spine parts from `public/spine/` and leg parts from `public/anatomy/`, lined up by the hip bone they share.
 
-## Moving the hand, fingers and head (Move panel, v0.32.0-preview)
+## Moving the hand, fingers and head (Move panel, v0.38.0-preview)
 
 The **Hand** and **Skull and face** pages have a **Move** button next to Display. It bends the model in place: bones turn at
 their joints, and the skin, muscles, tendons, vessels, nerves, cartilage and ligaments bend with them. Everything else keeps
@@ -342,6 +354,31 @@ The body data is built by `scripts/build-body.mjs` from the npm package `@dagno/
   bones stay the reference body's;
 - the skin is smoothed over the groin and raised over the breast tissue. Height, build and face stay those of the
   reference body. (The ready-made female body in open-anatomy-3d was tried first, but its pelvis and hands are distorted.)
+
+## Bone health meter (v0.34.0-preview)
+
+A **Bone health** slider shows bone thinning (osteopenia and osteoporosis) on every 3D page: the leg, hand, shoulder,
+spine and skull pages (**Display → Bone health…**) and the whole body (**Bone health** in the toolbar).
+Glide it from **Healthy** through **Osteopenia** and **Osteoporosis** to **Severe**:
+- Every bone turns paler and chalkier, with only a faint fine grain on the outside: a thin bone looks almost normal from
+  outside (v0.35: the earlier dark surface spots were removed because they looked like a tumour or infection). The bone
+  loss itself is shown in the magnified picture.
+- A magnified **Inside the bone** picture shows the outer shell (cortex) thinning and getting holes, and the inner mesh
+  of struts (trabeculae) getting thinner and then breaking, with fat replacing marrow.
+- The card names the stage, explains it in plain words, gives an illustrative DXA **T-score** (healthy about +0.5,
+  osteopenia −1 to −2.5, osteoporosis −2.5 and lower, down to about −4) and lists where fragility fractures happen
+  (wrist, hip, spine, upper arm).
+- At the severe end (from about 80 % of the slider), **T7, T12 and L2 collapse at the front into wedges** (compression
+  fractures), tinted orange, on the spine page and the whole body. The discs next to them follow so no gap opens.
+- Share links and cases keep the level (patients get a **Bone** button to reopen the card); `?bone=0..100` opens the
+  page at that level (for screenshots).
+
+**For doctor review:** it is an illustration, not a model of real bone. Points to check: the stage cut-offs and T-score
+scale on the slider (0, 20, 50, 80 % = +0.5, −1, −2.5, about −3.4), the stage wording, the outside of the bone being
+shown as porous (in reality the outer surface changes little; the loss is mostly inside), the choice of collapsed
+levels (T7, T12, L2, picked apart so each disc follows only one) and how much they collapse (30 to 45 % of the front
+height), the discs next to a collapsed vertebra getting taller at the front instead of the spine bending forward
+(real wedge fractures tip the spine into a rounded back), and the "4 cm or more" height loss sentence.
 
 ## Where does it hurt? (`pain.html`, for patients)
 
@@ -452,7 +489,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
-- v0.32.0-preview: **Move** panel on the Hand and Skull and face pages: bend the wrist, curl, spread and point the
+- v0.38.0-preview: **Move** panel on the Hand and Skull and face pages: bend the wrist, curl, spread and point the
   fingers, move the thumb across the palm, nod, turn and tilt the head and open the mouth, with quick positions and a play
   button. Injuries, labels, links and cases work on the moved model. See *Moving the hand, fingers and head*, including what
   is for doctor review.
@@ -465,6 +502,74 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
   hamstring strain, calf strain, bruised thigh (dead leg), compartment syndrome of the shin, crushed lower leg (crushed
   muscle, shin bone in several pieces, broken fibula), open fracture of the shin, DVT, fibular nerve injury (foot drop),
   low back muscle strain and crushed fingertip. All soft tissue injuries and their wording are for doctor review.
+- v0.37.0-preview: common clinic conditions (from the two-surgeon review). Two new injury types: **tendinopathy** on
+  tendons and the plantar fascia (a spindle-shaped, dull yellowish thickening with small new vessels, no tear) and a
+  **pinched nerve** (flattened where squeezed, swollen beside it). 9 new quick picks: jumper's knee, Achilles
+  tendinopathy, plantar fasciitis, Jones fracture, high ankle sprain (AITFL); rotator cuff tendinopathy (impingement),
+  cubital tunnel syndrome; carpal tunnel syndrome, mallet finger. **For doctor review**: every card's wording, the look
+  of tendinopathy and of the pinched nerve, the spot of each pick (Achilles mid-portion about 4 cm above the heel,
+  plantar fascia at the heel, Jones about 1.5 to 2 cm from the base, ulnar nerve behind the inner elbow bump). Not yet:
+  frozen shoulder (no shoulder capsule in the model), trigger finger and De Quervain's (no separate tendons), hip
+  impingement (FAI), hip avascular necrosis, bunion.
+- v0.36.0-preview: **X-ray view** (Display → X-ray view, on the leg, hand, shoulder and elbow, spine and skull pages):
+  every structure is drawn like a plain X-ray: bone white with a brighter outer shell where the view grazes it, soft
+  tissue a faint shadow, metal implants bright white, vessels and nerves left out. Fractures, dislocations, arthritis,
+  wedge vertebrae and implants keep their shape; with the bone health meter the bone turns darker inside and its shell
+  thinner. Kept in share links (`xr`) and opens with `?radio=1`. Illustrative, not a real X-ray. **For doctor review**:
+  overall brightness and contrast, how osteoporosis looks, the look of the arthritis spurs (they can look like folded
+  sheets), whether soft tissue should show more.
+- v0.34.3-preview: two-line injury cards: each card shows its first sentence and opens the rest (treatment, outlook) with
+  **More**; AO/OTA and ICD-10 codes that no doctor has checked yet (the ones marked `?`) are no longer shown, only checked
+  codes and grades.
+- v0.35.0-preview: after-treatment views rebuilt as real implants (src/treatments.js), after two AI-simulated orthopaedic
+  reviews found the old ones unrealistic (bone recoloured as metal, screws outside the bone, breaks still displaced).
+  Implants are sized from the bone: plates follow the bone surface with screws through their holes, ending just past the
+  far cortex (T-shaped head near a joint, locking pegs under the joint surface, the hole over the break left empty);
+  nails run from an anatomical entry (femur: piriformis/trochanter; tibia: in front of the plateau with a bend; humerus:
+  head apex, countersunk) with locking screws at both ends; femoral neck screws are three parallel screws up the neck;
+  hip replacement = neck cut, stem, ball, porous cup with plastic liner; knee replacement = chrome femoral component,
+  tibial cut with metal tray, plastic insert and keel; shoulder replacement = anatomic neck cut, metal head on a stem,
+  plastic glenoid part; casts are opaque fibreglass with stockinette cuffs (toes and thumb free; see-through with the
+  see-through bone setting); hinged knee brace with shells, straps, side bars and hinges; ACL graft through bone tunnels
+  with a femoral button and a tibial interference screw. A break on a bone that also has a plate, nail, screws, cast or
+  replacement is drawn lined up with a faint healing line, and its card says it is held in line. Adding a plate, nail,
+  screws or replacement turns on see-through bone. Limb treatments are no longer offered on the spine, ribs, skull,
+  face or teeth. New quick picks: rod in the shin bone, screws in the top of the shin bone, lower leg in a cast, plate
+  on the collarbone, rod in the upper arm bone, shoulder replacement. All for doctor review (simplified: hip stem shape,
+  no kneecap button).
+- v0.34.2-preview: fixes from the two-surgeon review (AI-simulated): bone health no longer puts dark spots on the outside
+  of the bones (they looked like a tumour or infection; a thin bone looks almost normal from outside); severe "bone on
+  bone" arthritis now closes the joint gap where the cartilage is gone, with bigger spurs; the Ask AI button moves left of
+  the card so it no longer covers the text; a condition shown on several bones (rheumatoid hand) is explained once and
+  the other cards say "Same condition as 1".
+- v0.34.1-preview: gout swelling smaller and the chalky crystal lumps sit outside it so they show; big toe arthritis spur
+  placed on top of the joint and seen side-on (quick picks can now look from another direction than the spot's).
+- v0.34.0-preview: Bone health meter: a slider from healthy bone to severe osteoporosis on every 3D page and the whole
+  body; bones turn porous and paler, a magnified picture shows the inner mesh thinning and breaking, and at the severe
+  end T7, T12 and L2 collapse into wedges. See *Bone health meter* above, including what is for doctor review.
+- v0.33.0-preview: Cartilage and arthritis across joints. New injury types on bones: arthritis early / moderate / severe (bone
+  on bone), inflammatory arthritis (rheumatoid pattern), gout, cartilage damage grade I to IV on any joint's cartilage and a
+  loose cartilage piece (OCD). 20 new quick picks: knee arthritis early and severe, knee cartilage damage, knee OCD, ankle
+  arthritis, talus OCD, big toe arthritis (hallux rigidus), gout in the big toe; shoulder, AC joint and elbow arthritis,
+  elbow OCD (capitellum); thumb-base arthritis, Heberden's and Bouchard's nodes, rheumatoid arthritis of the hand, wrist
+  arthritis; neck arthritis C5-C6, sacroiliitis; jaw joint (TMJ) arthritis. Doctor-only ICD-10-CM codes and grades beside
+  them (`src/joint-codes.js`). Screenshots: `screenshots-v0.33.0-preview` in the project files.
+  **For doctor review**: (1) the look of each stage, especially the severe stage's cysts and polished bone and the size of the
+    spurs; (2) whether the inflammatory picture (red lining plus pits) reads as rheumatoid to a patient; (3) gout tophus size
+    and place (beside the big toe joint, inner side); (4) the OCD spots (knee: inner condyle, notch side; talus: inner dome;
+    elbow: capitellum); (5) every card's wording; (6) the ICD-10-CM codes, especially the ones marked `?` (TMJ M26.64-,
+    sacral spondylosis M47.818, gout of the spine, spine inflammatory M45.9) and the grade mapping (early = K-L 1-2, moderate =
+    K-L 3, severe = K-L 4; OCD = ICRS OCD III). Not built yet: avascular necrosis (hip, knee), pseudogout (CPPD), psoriatic
+    arthritis pattern, a slider that ages a joint from healthy to severe.
+- v0.32.0-preview: Realistic fractures and dislocations. An AI-simulated orthopaedic surgeon reviewed all 90 quick picks and
+  found most broken-bone pictures used one flat cut across the whole bone. Now: bones stored together (all 24 ribs, teeth,
+  toes, nose bones) break only the one bone that was hit (a broken rib no longer cuts the whole chest); flat and irregular bones
+  get a local break near the spot; 19 common fractures have their typical pattern and shift (hip neck, kneecap, tibial
+  plateau, talus, Lisfranc, acetabulum, Weber B ankle, collarbone, olecranon, shoulder blade, wrist, boxer's, Bennett, pubic
+  ramus, L1 wedge compression, jaw, cheekbone, front tooth); hip, shoulder, elbow and kneecap dislocations and the AC
+  separation (grade III: collarbone end raised, CC ligaments torn) move the right way; small bones break into smaller pieces;
+  30 cards reworded (lumbar discs no longer mention the spinal cord). Review: `fracture-review-v0.31/review.md` in the
+  project files. All for doctor review.
 - v0.31.0-preview: Back Pain and Sciatica (`back-move.html`): pick weak core or buttock muscles, tight hamstrings or hip
   flexors, a rounded back or bending from the hips, a heavy box, a disc bulge or a narrow nerve opening; bend or lean and
   see the back of the discs stretched and the facet joints pressed, wear build up over many bends into disc tears and a
