@@ -410,6 +410,28 @@ above the toolbar (it ran under the toolbar on desktop). On phones the data cred
 
 For doctor review: the wording "Before" / "After treatment" and of the patient replay.
 
+## Recovery plan, home exercises and printed handout (v0.47.0-preview)
+
+The injury card has **Recovery plan and exercises ›** (patients see **Your recovery plan and exercises ›** in their link). It
+opens the journey for that condition, step by step with typical times: injury, treatment (an operation or not), early rehab,
+strength, and return to work or sport with the usual criteria. Where both routes are common (ACL, meniscus, rotator cuff,
+arthritis, fractures, carpal tunnel, sciatica, ...) a switch shows **Without an operation / With an operation**; it starts on the
+operation when the structure carries a plate, nail, screws, graft or replacement, and the clinician's choice is kept in share
+links. Each stage lists its **home exercises** (60 in all, each with plain steps and a dose). **When to get help** gives the red
+flags for that body part.
+
+**Print handout** prints (or saves as PDF) one to three pages: the 3D picture, what it is, the journey, the exercises with their
+steps, when to get help, a box for the clinician's notes and a QR code that opens the patient link of the same view.
+
+27 plans cover the quick picks (ACL, meniscus, knee sprains, tendon ruptures, ankle sprain, Achilles and patellar tendinopathy,
+plantar fasciitis, knee and hip arthritis and replacement, hip fracture, leg and arm fractures, rotator cuff, cuff tendinopathy,
+shoulder instability, tennis/golfer's elbow, carpal tunnel, hand arthritis, arm sprains, low back pain, sciatica, stenosis, neck
+pain, spine/rib/pelvis fractures, muscle strains, dislocations, children's fractures, face and skull); other injuries use the plan
+for their kind of tissue and body part (src/recovery.js).
+
+For doctor and physiotherapist review: all of it, in particular the times, return-to-sport criteria, which exercises go with
+which stage, the doses, and the red flags.
+
 ## Children's fractures (v0.46.0-preview)
 
 Children's bones are softer and bend, and they grow from **growth plates** (layers of cartilage near the ends of the bones), so
@@ -581,6 +603,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
+- v0.47.0-preview: **recovery plan, home exercises and printed handout** (from the two-surgeon review): the journey from injury to return to sport for 27 conditions, 60 home exercises, a printable patient handout with a QR code. See "Recovery plan" above. For doctor and physiotherapist review.
 - v0.46.0-preview: **children's fractures** (from the two-surgeon review): buckle, greenstick and growth-plate (Salter-Harris I to V) types and 11 quick picks, see "Children's fractures" above. For doctor review.
 - v0.42.0-preview: **attachment check**: an automatic check that every tendon, ligament and muscle reaches its bone (305 attachments in the leg, shoulder, hand, spine and head models), with a close-up picture of each (see "Attachment check" above). Found and fixed: the three bands of the inner ankle ligament (deltoid ligament) started under the tip of the inner ankle bone instead of on it; they now fan out from the inner face of the medial malleolus to the navicular, the heel bone and the back of the talus. Two left as they are, both expected: the serratus anterior's lower slips end 3 mm from the ribs (the shoulder model only has the upper ribs), and palmaris longus ends 5 mm short of the flexor retinaculum (it really ends in the palm's fascia, which is not modelled). **For doctor review**: all close-ups; the check cannot judge appearance.
 - v0.41.0-preview: **quadriceps tendon joined up**. The tendon above the kneecap was a narrow 5 cm strip, and the four thigh muscles stopped in red, rounded ends beside it (their own thin tendon ends in the scan run hidden behind the kneecap), so the muscles looked cut off from the kneecap. The tendon is now one broad band from the top of the kneecap, curved around the thigh bone and fanning out to sit under the ends of all four quadriceps muscles, and each muscle turns tendon-coloured where it runs into it (musculotendinous junction). Same model on the Kneecap Movement page; the left leg is the mirror, so it is fixed too. Patellar tendon (kneecap to shin bump) checked: already joined at both ends. **For doctor review**: tendon width and length; the side sheets of the kneecap (medial and lateral retinaculum) and the joint capsule are still not modelled, so the sides of the thigh-bone ends show as bare bone.
