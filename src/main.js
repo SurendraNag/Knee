@@ -23,6 +23,7 @@ import { mountSearch, mountNav } from './search.js';
 import { createModesty, modestyButton, REGIONS as PRIVATE } from './modesty.js';
 import { tapStart, isTap, fingerPick, lockPageZoom } from './touch.js';
 import { mountChat } from './chat.js';
+import { XRAY, XRAY_DENSITY, patchXray, setXrayState, extraDensity } from './xray.js';
 import { BONE_LOSS, patchBoneHealth, mountBoneHealth, WEDGES, makeCollapse, SPINE_ORDER, wedgeAmount, stageOf, tScoreOf } from './bone-health.js';
 lockPageZoom();
 export { APP_VERSION };
@@ -92,7 +93,7 @@ controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
 // ---------- state ----------
 const meshes = {}; // id -> mesh
-const state = { hidden: new Set(), vessels: true, peel: 2, xray: false, selected: null, isolate: false, labels: false, spread: 0, mode: 'explore', step: 1, injTarget: null, injType: null, joint: null, tissues: null };
+const state = { hidden: new Set(), vessels: true, peel: 2, xray: false, radio: false, selected: null, isolate: false, labels: false, spread: 0, mode: 'explore', step: 1, injTarget: null, injType: null, joint: null, tissues: null };
 let injuries = null;
 
 // ---------- side: right or left leg ----------
@@ -207,7 +208,9 @@ function applyVisibility() {
     const focus = state.mode === 'explore' && state.selected && state.glass !== false;
     const spreadHide = state.spread > 0.02 && !SPREAD[id];
     const shown = state.tissues ? state.tissues.has(tissueOf(id)) : layer >= state.peel && (state.vessels || !VESSEL_KINDS.has(mesh.userData.info.kind));
-    mesh.visible = shown && !spreadHide && !state.hidden.has(id) && inJointBox(mesh) && !(state.isolate && focus && id !== focus);
+    // X-ray view: everything a film shows (not vessels or nerves); the Layers slider is set aside
+    const shownR = state.tissues ? shown : !VESSEL_KINDS.has(mesh.userData.info.kind);
+    mesh.visible = (state.radio ? shownR : shown) && !spreadHide && !state.hidden.has(id) && inJointBox(mesh) && !(state.isolate && focus && id !== focus);
     let faded = state.xray && (layer === 4 || layer === 3 || layer <= 1 || mesh.userData.info.kind === 'tendon');
     // glass focus: everything except the selected structure turns to glass
     if (focus && id !== focus && !state.isolate) faded = true;
@@ -221,15 +224,25 @@ function applyVisibility() {
       if (op < 1) { m.alphaHash = false; m.transparent = true; m.depthWrite = false; m.opacity = op; }
       else { m.alphaHash = true; m.transparent = false; m.depthWrite = true; m.opacity = 1; }
     }
+    if (mesh.userData.side0 === undefined) mesh.userData.side0 = m.side;
+    if (state.radio) { m.alphaHash = false; m.transparent = true; m.depthWrite = false; m.opacity = 1; faded = false; }
+    m.blending = state.radio ? THREE.AdditiveBlending : THREE.NormalBlending;
+    m.depthTest = !state.radio;
+    m.side = state.radio ? THREE.DoubleSide : mesh.userData.side0;
     mesh.userData.faded = faded;
     m.clippingPlanes = jointPlanes; m.clipShadows = false;
     m.needsUpdate = true;
-    updateCap(mesh, faded);
+    updateCap(mesh, faded || state.radio);
   }
   $('#peel-label').textContent = state.tissues ? 'Chosen with Show' : state.peel === 0 ? 'Showing everything' : `Removed: ${LAYERS.slice(0, state.peel).join(', ')}`;
   renderShowChip();
   $('#xray').setAttribute('aria-pressed', String(state.xray));
+  XRAY.value = state.radio ? 1 : 0;
+  renderer.setClearColor(0x000000, state.radio ? 1 : 0);
+  document.documentElement.classList.toggle('xray-view', state.radio);
+  for (const b of document.querySelectorAll('.radio-btn')) b.setAttribute('aria-pressed', String(state.radio));
 }
+function setRadio(on) { state.radio = !!on; applyVisibility(); }
 
 // ---------- "Show": one joint only, and only the chosen kinds of tissue ----------
 // A joint is a box around its cartilage, ligaments and discs (CFG.joints[k].core, padded). Everything is cut to that box with
@@ -914,6 +927,7 @@ function findStructure(id) {
 function wireUI() {
   document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
   $('#xray').addEventListener('click', () => { state.xray = !state.xray; applyVisibility(); });
+  for (const b of document.querySelectorAll('.radio-btn')) b.addEventListener('click', () => setRadio(!state.radio));
   $('#peel').addEventListener('input', (e) => { state.peel = Number(e.target.value); state.tissues = null; applyVisibility(); if (state.selected && !meshes[state.selected].visible) select(null); });
   $('#zoom-in').addEventListener('click', () => zoomStructure(0.7));
   $('#zoom-out').addEventListener('click', () => zoomStructure(1.4));
@@ -972,7 +986,7 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, ms); }
 function openDialog(title, html) { $('#dlg-title').textContent = title; $('#dlg-body').innerHTML = html; $('#dlg').classList.remove('hidden'); }
 function closeDialog() { $('#dlg').classList.add('hidden'); }
-const getSnap = () => ({ ...snapshot({ state, camera, controls, injuries }), pp: modesty.enabled && modesty.shown ? 1 : undefined, bh: bone && bone.value() ? bone.value() : undefined });
+const getSnap = () => ({ ...snapshot({ state, camera, controls, injuries }), pp: modesty.enabled && modesty.shown ? 1 : undefined, bh: bone && bone.value() ? bone.value() : undefined, xr: state.radio ? 1 : undefined });
 // Links made before v0.22 name a whole finger ("thumb_bones"); each finger bone is its own structure now, so an injury
 // moves to the finger bone nearest its spot, and a hidden finger hides all of its bones.
 const OLD_FINGER = /^(thumb|index|middle|ring|little)_bones$/;
@@ -989,6 +1003,7 @@ function applySnap(sn) {
   setMode(sn.m === 1 ? 'injury' : 'explore');
   state.peel = sn.p ?? 2; $('#peel').value = String(state.peel);
   state.xray = !!sn.x;
+  state.radio = !!sn.xr;
   state.spread = sn.s || 0; $('#spread').value = String(state.spread); applySpread();
   setLabels(!!sn.l);
   setVessels(!!sn.ve);
@@ -1192,6 +1207,11 @@ let bone = null;
 const wedges = [];
 function setupBoneHealth() {
   for (const mesh of Object.values(meshes)) if (mesh.userData.info.kind === 'bone') patchBoneHealth(mesh.material);
+  // X-ray view: every structure's material learns to draw itself as a radiograph (switched by one shared uniform)
+  for (const mesh of Object.values(meshes)) {
+    const k = mesh.userData.info.kind, m = mesh.material;
+    if (m && m.isMeshStandardMaterial) patchXray(m, mesh.userData.id === 'teeth' || /tooth|teeth/.test(mesh.userData.id) ? 0.2 : XRAY_DENSITY[k] ?? 0.012, k === 'bone' ? BONE_LOSS : null);
+  }
   // spine page: T7, T11, T12 and L1 collapse at the front; their discs follow
   const ids = Object.keys(WEDGES).filter((id) => meshes[id]);
   if (ids.length) {
@@ -1249,6 +1269,10 @@ function loop(now) {
   updateLabels();
   updateCube();
   if (injuries) injuries.syncExtras();
+  if (injuries && (state.radio || injuries.extraGroup.userData.xr)) { // implants, casts, fragments drawn by the injury layer
+    for (const c of injuries.extraGroup.children) { const m = c.material; if (!m || !m.isMeshStandardMaterial) continue; patchXray(m, extraDensity(m, injuries)); setXrayState(m, state.radio); }
+    injuries.extraGroup.userData.xr = state.radio;
+  }
   modesty.render(scene, camera);
   frames++;
   if (now - fpsT > 1000) { fpsEl.textContent = `${Math.round((frames * 1000) / (now - fpsT))} fps`; frames = 0; fpsT = now; }
@@ -1285,6 +1309,7 @@ function loop(now) {
   if (qs.has('joint')) setJoint(qs.get('joint'), { fly: !qs.has('cam') });
   if (qs.has('peel')) { state.peel = Number(qs.get('peel')); $('#peel').value = qs.get('peel'); applyVisibility(); }
   if (qs.has('xray')) { state.xray = true; applyVisibility(); }
+  if (qs.has('radio')) setRadio(true);
   if (qs.has('labels')) { state.labels = true; }
   if (qs.has('spread')) { state.spread = Number(qs.get('spread')); $('#spread').value = qs.get('spread'); applySpread(); }
   if (qs.has('region')) { const r = REGIONS[qs.get('region')]; controls.target.set(...r.target); camera.position.copy(controls.target).add(new THREE.Vector3(...r.dir).normalize().multiplyScalar(r.dist)); $('#region').value = qs.get('region'); }
@@ -1304,7 +1329,7 @@ function loop(now) {
   mountChat({ extraContext: () => [
     LIMB === 'leg' || LIMB === 'hand' ? `Side shown: ${state.side === 'left' ? 'left' : 'right'}.` : '',
     `Mode: ${state.mode === 'injury' ? 'Injury (marking injuries)' : 'Explore'}.`,
-    `Layers: ${$('#peel-label').textContent}.${state.xray ? ' Bone is see-through.' : ''}`,
+    `Layers: ${$('#peel-label').textContent}.${state.xray ? ' Bone is see-through.' : ''}${state.radio ? ' Shown as an X-ray-style picture.' : ''}`,
     bone.value() ? `Bone health meter: ${stageOf(bone.value()).name} (illustrative T-score about ${tScoreOf(bone.value()).toFixed(1)}).` : '',
   ] });
   $('#loading').classList.add('done');
