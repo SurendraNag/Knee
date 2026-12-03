@@ -424,3 +424,64 @@ html.bh-open .body-app .chat-fab { display: none; }
 .draw-tools button:disabled { opacity: 0.45; }
 body.drawing, body.drawing * { -webkit-user-select: none; user-select: none; }
 body.drawing #c { cursor: crosshair; }
+
+/* ---------- v0.40: focus card, Before / After, patient story, touch sizes ---------- */
+#inj-focus { border: 1px solid rgba(229,72,77,0.45); background: rgba(229,72,77,0.08); border-radius: 12px; padding: 10px 10px 8px; margin-bottom: 12px; display: grid; gap: 8px; }
+#inj-focus .fc-head { display: grid; grid-template-columns: 24px 1fr 32px; gap: 8px; align-items: start; font-size: 14px; line-height: 1.35; }
+#inj-focus .num { background: var(--red); color: #fff; font-weight: 700; border-radius: 50%; width: 24px; height: 24px; display: grid; place-items: center; font-size: 13px; }
+#inj-focus .rm { min-height: 32px; width: 32px; padding: 0; border-radius: 50%; }
+#inj-focus .ota { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 6px; font: 600 11.5px/18px ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(127,160,200,0.18); border: 1px solid rgba(127,160,200,0.45); white-space: nowrap; cursor: help; }
+#inj-focus .fc-row { display: grid; gap: 6px; }
+#inj-focus .fc-lab { font-size: 12px; color: var(--muted); font-weight: 600; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; min-height: 44px; font-weight: 600; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.seg.ba button[aria-pressed="true"] { background: #2f9e6f; }
+#inj-focus .sev.fine { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+#inj-focus .sev.fine input { flex: 1; accent-color: var(--red); height: 28px; }
+#inj-focus .sev.fine output { min-width: 9.5em; text-align: right; }
+#inj-focus .chips.tx { display: flex; flex-wrap: wrap; gap: 6px; }
+#inj-focus .chips.tx button { min-height: 40px; border-radius: 999px; padding: 6px 14px; }
+#inj-focus p { margin: 0; }
+#inj-list li.is-focus { display: none; }
+#inj-listwrap.only-focus h3 { display: none; }
+#inj-list li.tx-hidden { opacity: 0.45; }
+.types-toggle { width: 100%; text-align: left; margin: 6px 0 8px; color: var(--muted); }
+#inj-step2.types-collapsed #inj-types { display: none; }
+button.quiet { background: none; border-color: transparent; color: var(--muted); text-decoration: underline; padding-left: 0; }
+button.quiet:hover:not(:disabled) { background: none; color: var(--text); }
+/* patient story */
+.pt-story { display: grid; gap: 10px; margin: 8px 0 10px; }
+.pt-story .pt-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pt-story .pt-row .seg { flex: 1 1 220px; }
+.pt-story #pt-play { min-height: 44px; }
+.pt-keep { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 6px; font-size: 14px; }
+.pt-keep .note { margin: 0; font-size: 12.5px; color: var(--muted); }
+.pt-keep button { min-height: 44px; }
+#injury.collapsed .pt-story { display: none; }
+html:not(.patient) .pt-story { display: none; }
+button.primary#pt-play { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 650; }
+/* credits fold behind a small button */
+.credit .credit-btn { display: none; }
+@media (max-width: 760px) { .credit .credit-btn { display: inline-block; } .credit.folded .credit-body { display: none; } .credit:not(.folded) .credit-body { display: block; background: var(--panel); padding: 8px; border-radius: 8px; } }
+.credit .credit-btn { min-height: 0; padding: 0 4px; border: 0; background: none; font-size: 10.5px; color: var(--muted); text-decoration: underline; }
+@media (max-width: 760px) { .credit:not(.folded) .credit-body { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 4px; } }
+.credit:not(.folded) { pointer-events: auto; }
+/* the gesture hint sits bottom left, above the toolbar, where it is never under it */
+.hint { right: auto; left: 16px; bottom: calc(var(--tbh, 64px) + 30px + env(safe-area-inset-bottom)); }
+/* Ask AI: never over an open panel */
+body:has(#display-panel:not(.hidden)) .chat-fab, body:has(#dlg:not(.hidden)) .chat-fab, body:has(#overflow-menu:not(.hidden)) .chat-fab { display: none; }
+@media (pointer: coarse) {
+  .hist button, #dlg-close, #display-close, #info-close, .info .close, #inj-list .rm, #pt-toggle { min-height: 44px; min-width: 44px; }
+  .injury .steps span { min-height: 36px; display: grid; place-items: center; }
+}
+@media (max-width: 760px) { .hint { display: none; } }
+.patient .pt-story.patient-only { display: grid !important; }
+.patient .pt-story[hidden] { display: none !important; }
+@media (max-width: 760px) {
+  .pt-story { gap: 8px; margin-top: 10px; }
+  .pt-keep { font-size: 13px; }
+  .pt-keep .pt-row button { flex: 1 1 auto; min-height: 40px; padding: 6px 10px; }
+  .pt-keep .note { font-size: 11.5px; }
+}
