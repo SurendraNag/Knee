@@ -29,6 +29,7 @@ import { createPose } from './pose.js';
 import { RIGS } from './pose-rigs.js';
 import { mountMovePanel } from './move-panel.js';
 import { XRAY, XRAY_DENSITY, patchXray, setXrayState, extraDensity } from './xray.js';
+import { mountPainOverlay } from './pain-overlay.js';
 import { BONE_LOSS, patchBoneHealth, mountBoneHealth, WEDGES, makeCollapse, SPINE_ORDER, wedgeAmount, stageOf, tScoreOf } from './bone-health.js';
 lockPageZoom();
 export { APP_VERSION };
@@ -100,6 +101,7 @@ controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 const meshes = {}; // id -> mesh
 const state = { hidden: new Set(), vessels: true, peel: 2, xray: false, radio: false, selected: null, isolate: false, labels: false, spread: 0, mode: 'explore', step: 1, injTarget: null, injType: null, joint: null, tissues: null };
 let injuries = null;
+let painOverlay = null; // the patient's pain marks (pain-overlay.js)
 
 // ---------- Move panel (hand and head pages): bend the wrist and fingers, or the head, neck and jaw (pose.js) ----------
 let pose = null, movePanel = null;
@@ -1638,6 +1640,7 @@ function loop(now) {
   updateTags();
   updateLabels();
   updateCube();
+  if (painOverlay) painOverlay.update();
   if (injuries) injuries.syncExtras();
   if (injuries && (state.radio || injuries.extraGroup.userData.xr)) { // implants, casts, fragments drawn by the injury layer
     for (const c of injuries.extraGroup.children) { const m = c.material; if (!m || !m.isMeshStandardMaterial) continue; patchXray(m, extraDensity(m, injuries)); setXrayState(m, state.radio); }
@@ -1693,6 +1696,9 @@ function loop(now) {
   if (qs.has('sel')) { select(qs.get('sel')); if (qs.has('iso')) toggleIsolate(true); if (qs.has('zoom')) { anim = null; const c = focusCenter(state.selected); const d = camera.position.clone().sub(controls.target).normalize(); camera.position.copy(c).add(d.multiplyScalar(focusRadius(state.selected) * 5 + 9)); controls.target.copy(c); } }
   if (qs.has('bone')) { bone.set(Number(qs.get('bone'))); bone.open(); syncBoneBtn(); }
   await openFromHash();
+  // a patient's pain map opened here from pain.html (#pm=): the marks on the skin, with nearby conditions to pick from
+  if (!PATIENT) painOverlay = await mountPainOverlay({ scene, camera, meshes, LIMB, COMMON, spotOn, applyCommon, flyTo, setMode, toast, canvas, center: CFG.home.target });
+  if (window.__knee) window.__knee.pain = painOverlay;
   // links from the home page and the search box on other pages: ?pick=<common injury>, ?find=<structure>
   if (!PATIENT && qs.has('pick')) applyCommon(COMMON.find((c) => c.key === qs.get('pick') && c.limb === LIMB));
   if (qs.has('find') && meshes[qs.get('find')]) findStructure(qs.get('find'));

@@ -526,3 +526,28 @@ body:has(#display-panel:not(.hidden)) .chat-fab, body:has(#dlg:not(.hidden)) .ch
   #handout .ho-small { font-size: 9pt; color: #444; }
   #handout .ho-notes { border: 1px solid #999; min-height: 90px; padding: 6px 8px; margin-top: 10px; break-inside: avoid; }
 }
+/* the patient's pain map on an injury page (pain-overlay.js) */
+.pain-from { border: 1px solid rgba(240,140,46,0.45); background: rgba(240,140,46,0.08); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+.pain-from .pf-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pain-from .pf-head b { font-size: 14.5px; }
+.pain-from .pf-btns { display: flex; gap: 6px; }
+.pain-from .pf-meta { font-size: 13px !important; color: var(--muted); margin-top: 4px !important; }
+.pain-from .pf-msg { margin-top: 8px !important; padding: 6px 10px; border-left: 3px solid #f08c2e; background: rgba(255,255,255,0.04); border-radius: 6px; font-size: 13.5px !important; white-space: pre-wrap; }
+.pain-from .pf-marks { display: grid; gap: 4px; margin-top: 8px; }
+.pain-from .pf-marks button { display: flex; gap: 8px; align-items: flex-start; text-align: left; width: 100%; min-height: 40px; padding: 6px 8px; background: transparent; border-color: transparent; }
+.pain-from .pf-marks button[aria-pressed="true"] { border-color: #f08c2e; background: rgba(240,140,46,0.12); }
+.pain-from .pf-marks b { display: block; font-size: 13.5px; font-weight: 650; }
+.pain-from .pf-marks small { display: block; font-size: 12px; color: var(--muted); line-height: 1.35; }
+.pain-from .num { color: #fff; font-weight: 700; border-radius: 50%; width: 24px; height: 24px; display: grid; place-items: center; font-size: 12.5px; flex: none; text-shadow: 0 1px 2px rgba(0,0,0,.55); box-shadow: 0 0 0 2px #fff; margin-top: 1px; }
+.pain-from h3 { margin: 12px 0 6px !important; }
+.pain-from .pf-conds button { font-size: 13.5px; min-height: 36px; text-align: left; }
+.pain-from .pf-conds i { color: #f08c2e; font-style: normal; font-weight: 800; }
+.pain-from .pf-note { font-size: 12px !important; color: var(--muted); margin-top: 8px !important; }
+.pain-from .pf-note i { color: #f08c2e; font-style: normal; font-weight: 800; }
+.pain-from .pf-none { font-size: 13px !important; color: var(--muted); }
+.pain-from .pf-back { margin-top: 8px; }
+#pain-tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+#pain-tags .ptag { position: absolute; transform: translate(-50%, -50%); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 12.5px;
+  text-shadow: 0 1px 2px rgba(0,0,0,.6); box-shadow: 0 0 0 2px #fff, 0 2px 8px rgba(0,0,0,.6); }
+.pain-from .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pain-from .chips button { border-radius: 999px; padding: 5px 11px; background: rgba(229,72,77,0.12); border-color: rgba(229,72,77,0.45); }
