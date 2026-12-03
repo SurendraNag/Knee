@@ -9,7 +9,9 @@ import { TreatmentBuilder } from './treatments.js';
 const MAX = 6;
 export const T = {
   G1: 1, G2: 2, G3: 3, // ligament / tendon
-  TENDINO: 4, // tendon (v0.37): tendinopathy, worn and thickened from overuse, no clean tear
+  TENDINO: 4, // tendon (v0.37)
+  FROZEN: 6, TRIGGER: 7, TENOSYN: 8, // (v0.48) frozen shoulder on the joint capsule, trigger finger on an A1 pulley, De Quervain's in the thumb tendon tunnel
+  // TENDINO: tendinopathy, worn and thickened from overuse, no clean tear
   SPLIT: 11, BUCKET: 12, FLAP: 13, // meniscus
   BRUISE: 21, STRESS: 22, HAIRLINE: 23, DISPLACED: 24, SHATTERED: 25, // bone
   ARTHRITIS: 26, SLIP: 27, DISLOC: 28, // DISLOC (v0.30): a bone moved out of its joint
@@ -29,7 +31,14 @@ export const T = {
   // (drawn like chondromalacia), a loose osteochondral piece (OCD), arthritis in three stages (early, moderate = ARTHRITIS,
   // severe), inflammatory arthritis (swollen lining, erosions) and gout (chalky crystal lumps, punched-out erosion)
   CD1: 75, CD2: 76, CD3: 77, CD4: 78, OCD: 79, OA1: 81, OA3: 82, INFLAM: 83, GOUT: 84,
+  // children's fractures (v0.44, for doctor review): a buckle (torus) fracture, a greenstick fracture (bent, cracked on one
+  // side) and growth-plate fractures, Salter-Harris types I to V (SH1 + 0..4). The model is an adult skeleton: these types
+  // draw the growth plate as a pale band across the bone where it is in a child.
+  BUCKLE: 85, GREEN: 86, SH1: 91, SH2: 92, SH3: 93, SH4: 94, SH5: 95,
 };
+export const isKidType = (type) => type === 85 || type === 86 || (type >= 91 && type <= 95);
+// children's breaks that a cast, pins or screws put back in line (shown straight once fixed)
+const KID_MOVES = new Set([86, 91, 92, 93, 94]);
 // injury types drawn on a joint's cartilage (a cartilage mesh shared by several bones shows these from all of them)
 export const CART_TYPES = new Set([26, 71, 72, 73, 74, 75, 76, 77, 78, 79, 81, 82, 83, 84]);
 // ---------- severity (v0.39) ----------
@@ -47,6 +56,7 @@ export const sevFactors = (v) => ({ size: sevK(v, 0.6, 1.5), amount: sevK(v, 0.3
 // a drawn fracture line: how wide the crack opens and whether the pieces step out of line
 export const drawnStage = (v) => (v < 34 ? 0 : v <= 66 ? 1 : 2);
 const DRAW_PTS = 64; // points per drawn fracture (after smoothing)
+const SH_NOTE = 'Growth-plate injuries are checked with X-rays for some months to make sure the bone keeps growing straight and evenly. The model is an adult skeleton; the pale band shows where the growth plate is in a child.';
 const CD_SAY = 'Cartilage heals poorly on its own. Many people do well with exercises, weight control and pain relief; larger defects in active people can sometimes be repaired with surgery. Your clinician will say what applies to you.';
 // Dislocations (v0.30, simplified illustrations for doctor review): the whole bone turns about a pivot and shifts, so
 // its joint end comes out of the socket. pivot: a point as fractions of the bone's box (of `of`, when another bone's);
@@ -97,6 +107,11 @@ export const BREAKS = {
   'broken-tooth': { gone: true },
 };
 
+// Children's fracture quick picks whose growth plate is not across the bone's main axis: the axis toward the bone's end (page coordinates)
+export const KID_AXIS = {
+  // the hip's growth plate lies across the femoral neck; the ball slips backward and down off the neck
+  scfe: { axis: [0.72, 0.62, 0.3], shift: [0, -0.6, -0.8] },
+};
 export const DISLOCATIONS = {
   leg: {
     femur: { pivot: [0.5, 0, 0.5], turn: [-0.06, 0.3, 0.035], shift: [0, 1.2, 0], say: 'The ball at the top of the thigh bone has come out of the hip socket, here backward and up (a posterior hip dislocation, the most common kind, usually from a knee hitting the dashboard). The leg looks shorter and turned in. The hip is put back quickly to protect the blood supply to the ball, and the sciatic nerve is checked.' },
@@ -136,6 +151,15 @@ export const INJURY_TYPES = {
   vessel: [
     { type: T.VTEAR, label: 'Torn blood vessel', sub: 'Bleeding', say: (s) => `The ${s} is torn here, which causes bleeding.` },
     { type: T.CLOT, label: 'Blood clot', sub: 'Vessel blocked', say: (s) => `A blood clot is blocking the ${s} here. In a deep leg vein this is a deep vein thrombosis (DVT), a risk after leg injuries, operations and long rest in bed.` },
+  ],
+  jointcapsule: [
+    { type: T.FROZEN, label: 'Frozen shoulder (adhesive capsulitis)', sub: 'Capsule inflamed, thick and tight', say: (s) => `The ${s} has become inflamed, thickened and tight (frozen shoulder, or adhesive capsulitis), and its loose lower fold has shrunk. The shoulder becomes painful and then stiff in every direction, especially turning the arm out. It goes through a painful "freezing" phase, a stiff "frozen" phase and a slow "thawing" phase, and most people recover over one to three years. It is more common between 40 and 60 and with diabetes or thyroid disease.` },
+  ],
+  pulley: [
+    { type: T.TRIGGER, label: 'Trigger finger', sub: 'Thick pulley, tendon catches', say: (s) => `The ${s} at this knuckle has thickened, and the finger-bending tendon under it has swollen into a small lump (nodule), so the tendon catches as it slides through. The finger clicks or locks bent and may need pushing straight (trigger finger, or stenosing tenosynovitis). A splint or a steroid injection often helps; if not, a small operation releases the pulley.` },
+  ],
+  sheath: [
+    { type: T.TENOSYN, label: "De Quervain's tenosynovitis", sub: 'Tunnel and tendon sheath swollen', say: () => "The tunnel over the thumb-side tip of the radius and the slippery sheath of the two thumb tendons inside it have become swollen and thickened, so the tendons rub as they glide (De Quervain's tenosynovitis). The thumb side of the wrist hurts when gripping, lifting or moving the thumb, often in new parents and with repeated thumb use. Rest in a thumb splint, changing how you lift, and a steroid injection help most people; if not, a small operation opens the tunnel." },
   ],
   ligament: [
     { type: T.G1, label: 'Mild sprain (grade I)', sub: 'Stretched, not torn', say: (s) => `The ${s} is stretched but not torn. This kind of injury often heals with rest and exercises; your clinician will say what applies to you.` },
@@ -181,6 +205,13 @@ export const INJURY_TYPES = {
     { type: T.SHATTERED, label: 'Break in several pieces', sub: 'Comminuted fracture', say: (s) => `The ${s} is broken into several pieces at this spot (a comminuted fracture).` },
     { type: T.BRUISE, label: 'Bone bruise', sub: 'Soft discoloured patch', say: (s) => `The ${s} is bruised inside: bleeding and swelling in the bone, without a break.` },
     { type: T.STRESS, label: 'Stress fracture', sub: 'Faint line, slight swelling', say: (s) => `A small crack in the ${s} from repeated strain, with slight swelling around it.` },
+    { type: T.BUCKLE, only: 'child', label: 'Buckle fracture (child)', sub: 'Squashed and bulged, no crack through', say: (s) => `The ${s} is squashed and bulges out in a ring here (a buckle or torus fracture), without a crack right through. It happens in children, whose bones are softer and bend more than adult bones. It is stable and usually heals in about 3 to 4 weeks in a splint or soft cast.` },
+    { type: T.GREEN, only: 'child', label: 'Greenstick fracture (child)', sub: 'Bent, cracked on one side only', say: (s) => `The ${s} is bent and cracked on one side only, like a green twig that bends instead of snapping (a greenstick fracture). It happens in children, whose bones are softer. If the bend is large, the doctor may straighten it (often under sedation) before putting on a cast.` },
+    { type: T.SH1, only: 'child', label: 'Growth plate: Salter-Harris I', card: 'growth-plate fracture (Salter-Harris I)', sub: 'Straight along the growth plate', say: (s) => `The break runs straight along the growth plate of the ${s} (Salter-Harris type I). The growth plate is the layer of soft cartilage near the end of a child's bone, where the bone grows longer (shown as a pale band). The X-ray can look normal, so this is often found from tenderness over the growth plate. It usually heals well. ${SH_NOTE}` },
+    { type: T.SH2, only: 'child', label: 'Growth plate: Salter-Harris II', card: 'growth-plate fracture (Salter-Harris II)', sub: 'Along the plate, then through the shaft side', say: (s) => `The break runs along the growth plate of the ${s} and then up into the shaft side, taking a small corner of bone with the end piece (Salter-Harris type II). The growth plate is the layer of soft cartilage near the end of a child's bone, where the bone grows longer (shown as a pale band). This is the most common growth-plate fracture and usually heals well. ${SH_NOTE}` },
+    { type: T.SH3, only: 'child', label: 'Growth plate: Salter-Harris III', card: 'growth-plate fracture (Salter-Harris III)', sub: 'Along the plate, then into the joint', say: (s) => `The break runs along part of the growth plate of the ${s} and then through the end of the bone into the joint (Salter-Harris type III). The growth plate is the layer of soft cartilage near the end of a child's bone, where the bone grows longer (shown as a pale band). Because the break reaches the joint surface, the pieces often need to be put back exactly, sometimes with an operation. ${SH_NOTE}` },
+    { type: T.SH4, only: 'child', label: 'Growth plate: Salter-Harris IV', card: 'growth-plate fracture (Salter-Harris IV)', sub: 'Straight through the plate and the joint end', say: (s) => `The break runs through the end of the ${s} from the shaft side, across the growth plate and into the joint (Salter-Harris type IV). The growth plate is the layer of soft cartilage near the end of a child's bone, where the bone grows longer (shown as a pale band). The pieces usually need to be put back exactly, often with an operation, to protect growth and the joint surface. ${SH_NOTE}` },
+    { type: T.SH5, only: 'child', label: 'Growth plate: Salter-Harris V', card: 'growth-plate crush (Salter-Harris V)', sub: 'Growth plate crushed', say: (s) => `The growth plate of the ${s} has been crushed (Salter-Harris type V). The growth plate is the layer of soft cartilage near the end of a child's bone, where the bone grows longer (shown as a pale band, darker where it is crushed). It is rare and may not show on the first X-ray, but it is the type most likely to slow or stop growth, so the child is followed up for some months. ${SH_NOTE}` },
     { type: T.CM1, only: 'chondro', label: 'Chondromalacia grade I', sub: 'Cartilage softened, still smooth', say: () => `The cartilage behind the kneecap has become soft and slightly swollen in this area (chondromalacia patella, grade I). Its surface is still smooth. ${CM_SAY} Early changes like this often settle with the right exercises; your clinician will say what applies to you.` },
     { type: T.CM2, only: 'chondro', label: 'Chondromalacia grade II', sub: 'Small surface cracks, less than half deep', say: () => `The cartilage behind the kneecap is softened, and its surface has started to roughen, with small cracks that go less than halfway into it (chondromalacia patella, grade II). ${CM_SAY}` },
     { type: T.CM3, only: 'chondro', label: 'Chondromalacia grade III', sub: 'Deep cracks, frayed surface', say: () => `The cartilage behind the kneecap has deeper cracks that reach more than halfway through it, and its surface is frayed (chondromalacia patella, grade III). The rough surface can grind or click as the kneecap moves. ${CM_SAY}` },
@@ -208,19 +239,21 @@ export const INJURY_TYPES = {
 export const injuryKind = (id) => {
   let k = STRUCTURES[id]?.injury || STRUCTURES[id]?.kind;
   if (k === 'artery' || k === 'vein') k = 'vessel';
-  return k === 'muscle' || k === 'skin' || k === 'nerve' || k === 'vessel' || k === 'bone' || k === 'ligament' || k === 'tendon' || k === 'meniscus' || k === 'labrum' || k === 'disc' || k === 'spinaldisc' || k === 'jawdisc' ? k : null;
+  return k === 'muscle' || k === 'skin' || k === 'nerve' || k === 'vessel' || k === 'bone' || k === 'ligament' || k === 'tendon' || k === 'meniscus' || k === 'labrum' || k === 'disc' || k === 'spinaldisc' || k === 'jawdisc' || k === 'jointcapsule' || k === 'pulley' || k === 'sheath' ? k : null;
 };
 export const typeInfo = (kind, type) => INJURY_TYPES[kind].find((t) => t.type === type);
 // The injury types offered for one structure: a structure can narrow its kind's list with `injuryTypes` (for example, no
 // stress fractures or bone bruises on skull bones or teeth). Saved injuries of other types still render through typeInfo.
 // `only`: a type for some structures only (`vertebra`: vertebrae; `long`: the long bones, which can take a rod)
 const LONG = new Set(['femur', 'tibia', 'humerus', 'radius', 'ulna', 'fibula']);
+// `child`: bones that grow from growth plates and take the children's breaks in the model (long bones, collarbone, hand and foot bones)
+const CHILD = (id) => LONG.has(id) || /^clavicle$|metacarpal|metatarsal|_proximal$|_middle$|_distal$|phalan/.test(id);
 // `cart`: bones with joint cartilage in the model (except the kneecap, whose cartilage types are chondromalacia); `cartAny`: with the kneecap
 const hasCart = (id) => (CARTILAGE_OF[id] || []).some((c) => c !== 'costal_cartilage');
 // limb treatments (plate, nail, screws, cast, brace, replacement) only on limb bones, not on the spine, ribs, skull, face or teeth
 const NOT_LIMB = /rib|stern|vert|cervical|thoracic|lumbar|sacr|cocc|atlas|axis|dens|skull|cran|front|pariet|tempor|occip|sphen|ethm|nasal|maxill|mandib|zygom|lacrim|palat|vomer|tooth|teeth|incisor|canine|molar|hyoid|disc/;
 const limbOk = (t, id) => !t.treatment || t.type === T.GRAFT || ((LIMB === 'leg' || LIMB === 'hand' || LIMB === 'shoulder') && !NOT_LIMB.test(id));
-const onlyOk = (t, id) => limbOk(t, id) && (!t.only || (t.only === 'long' ? LONG.has(id) : t.only === 'cart' ? hasCart(id) && !STRUCTURES[id]?.chondro : t.only === 'cartAny' ? hasCart(id) : STRUCTURES[id]?.[t.only]));
+const onlyOk = (t, id) => limbOk(t, id) && (!t.only || (t.only === 'long' ? LONG.has(id) : t.only === 'child' ? CHILD(id) : t.only === 'cart' ? hasCart(id) && !STRUCTURES[id]?.chondro : t.only === 'cartAny' ? hasCart(id) : STRUCTURES[id]?.[t.only]));
 export const injuryTypesFor = (id) => { const k = injuryKind(id), only = STRUCTURES[id]?.injuryTypes; return k ? INJURY_TYPES[k].filter((t) => (!only || only.includes(t.type) || t.draw || (t.treatment && t.type !== T.ROD && t.type !== T.REPLACE)) && onlyOk(t, id)) : []; };
 
 // ---------------- GLSL ----------------
@@ -260,6 +293,27 @@ float injPath(int i, vec3 q, out vec3 c, out vec3 nn, out float sd, out float ti
     a = b; na = nb;
   }
   return best;
+}
+// children's fractures (v0.44): coordinates around the spot. y runs along the bone toward its nearer end (E.xyz), x across the
+// bone as seen from the tapped side, z out of the tapped surface (0 there, about -2H at the far side); H = half the bone's width.
+void kidFrame(int i, vec3 q, out float x, out float y, out float z, out float H) {
+  vec3 ax = uInjE[i].xyz; vec3 n0 = uInjC[i].xyz; vec3 ac = normalize(cross(ax, n0)); vec3 r = q - uInjA[i].xyz;
+  x = dot(r, ac); y = dot(r, ax); z = dot(r, n0); H = max(uInjE[i].w, 0.15);
+}
+// Salter-Harris type g (1 to 5): the distance from (x, y) to the fracture lines, and m = how far the point belongs to the piece
+// that moves (the end of the bone beyond the growth plate, with a corner of the shaft in type II, half of it in III and IV)
+float shCrack(int g, float x, float y, float H, out float m) {
+  float k = 0.05 * H, ph = abs(y), big = 1e4; float d = big; m = 0.0;
+  if (g == 1) { d = ph; m = smoothstep(-k, k, y); }
+  if (g == 2) { float x0 = -0.3 * H;
+    float dp = x > x0 ? ph : length(vec2(x - x0, y));
+    float dm = x < x0 && y < 0.0 ? abs(y - (x - x0)) * 0.7071 : big;
+    d = min(dp, dm); m = max(smoothstep(-k, k, y), smoothstep(-k, k, x0 - x) * smoothstep(-k, k, y - (x - x0))); }
+  if (g == 3) { float dp = x > 0.0 ? ph : length(vec2(x, y)); float dv = y > 0.0 && y < 3.0 * H ? abs(x) : big;
+    d = min(dp, dv); m = smoothstep(-k, k, y) * smoothstep(-k, k, x); }
+  if (g == 4) { float dv = y > 0.0 && y < 3.0 * H ? abs(x) : big; float dm = y <= 0.0 && y > -1.4 * H ? abs(x + 0.8 * y) * 0.781 : big;
+    d = min(dv, dm); m = y > 0.0 ? smoothstep(-k, k, x) : smoothstep(-k, k, x + 0.8 * y); }
+  return d;
 }
 `;
 
@@ -327,6 +381,19 @@ for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
     injPos += objectNormal * (0.1 * smoothstep(0.35, 0.55, d) * (1.0 - smoothstep(0.55, 0.85, d)) - 0.3 * (1.0 - smoothstep(0.3, 0.5, d))) * INJ_SC;
     #endif
   }
+  // children's fractures (v0.44)
+  if (ty == 85 || ty == 86 || ty >= 91 && ty <= 95) { float x, y, z, H; kidFrame(i, position, x, y, z, H); vec3 ax = uInjE[i].xyz, n0 = uInjC[i].xyz;
+    if (length(vec3(x, y, z)) < 6.0 * H) {
+      // buckle: the thin shaft wall is squashed into a ring-shaped bulge
+      if (ty == 85) injPos += objectNormal * 0.45 * H * AM * exp(-(y * y) / (0.07 * H * H));
+      // greenstick: the end beyond the spot bends away from the tapped side (that side cracks open, the far side holds like a hinge)
+      if (ty == 86) { float ang = 0.17 * AM * smoothstep(-0.2 * H, 0.9 * H, y); vec3 bx = normalize(cross(ax, -n0)); vec3 pv = uInjA[i].xyz - n0 * 2.0 * H;
+        injPos = pv + irot(injPos - pv, bx, ang); objectNormal = irot(objectNormal, bx, ang); }
+      // growth plate: the piece beyond the break shifts a little (the end of the bone slips sideways off the shaft)
+      if (ty >= 91 && ty <= 94) { float m; shCrack(ty - 90, x, y, H, m); vec3 ac = normalize(cross(ax, n0));
+        vec3 dv = uInjC[i].w > 1.5 ? uInjD[i].xyz : ty == 92 ? -ac : ty == 94 ? normalize(ac + ax * 0.5) : ac;
+        injPos += dv * 0.22 * H * AM * m; }
+    } }
   if (ty == 27) { injPos += vec3(0.0, 0.0, 0.75 * AM); }
   // drawn fracture (v0.39): when severe, the bone on one side of the line steps up and away from the other side
   if (ty == 29 && uInjF[i].w > 1.5) { vec3 c, nn; float sd, tip; float d = injPath(i, position, c, nn, sd, tip);
@@ -377,6 +444,39 @@ float xrMark = 0.0; // how dark this spot is on the X-ray view: a crack is a thi
       continue;
     }
     vec3 dir = uInjB[i].xyz; vec3 n0 = uInjC[i].xyz; float seed = uInjB[i].w;
+    if (ty == 85 || ty == 86 || ty >= 91 && ty <= 95) { // children's fractures (v0.44)
+      float x, y, z, H; kidFrame(i, vIP, x, y, z, H); float AMf = uInjF[i].y;
+      if (length(vec3(x, y, z)) < 6.0 * H) {
+        float jag = (inz(vIP * 14.0 / INJ_SC + seed) - 0.5) * 0.06 * H + (inz(vIP * 4.0 / INJ_SC + seed) - 0.5) * 0.05 * H;
+        if (ty >= 91) { // the growth plate: a pale band of cartilage across the bone
+          float band = 1.0 - smoothstep(0.05 * H, 0.09 * H, abs(y + jag * 0.5));
+          col = mix(col, ty == 95 ? vec3(0.50, 0.46, 0.50) : vec3(0.74, 0.82, 0.90), band * 0.85);
+          if (ty == 95) col = mix(col, vec3(0.30, 0.22, 0.24), band * step(0.55, inz(vIP * 22.0 / INJ_SC + seed)) * 0.7); // crushed
+          xrMark = max(xrMark, band * 0.55); // on an X-ray the growth plate shows as a dark line
+          if (ty <= 94) { float m; float d = shCrack(ty - 90, x, y, H, m) + jag; float gap = (0.01 + 0.03 * min(AMf, 2.0)) * H;
+            if (d < gap && gl_FrontFacing) discard;
+            drawnIn = true;
+            col = mix(col, vec3(0.14, 0.07, 0.05), (1.0 - smoothstep(gap, gap + 0.06 * H, d)) * 0.95);
+            xrMark = max(xrMark, (1.0 - smoothstep(gap, gap + 0.1 * H, d)) * 0.9);
+            col = mix(col, vec3(0.78, 0.45, 0.42), 0.3 * (1.0 - smoothstep(0.05 * H, 0.5 * H, d))); }
+        }
+        if (ty == 86) { // greenstick: a crack across the tension side that stops partway, a crease on the far side
+          float reach = smoothstep(-1.3 * H, -0.9 * H, z);
+          float d = abs(y + jag); float gap = (0.02 + 0.04 * min(AMf, 2.0)) * H;
+          if (d < gap * reach && gl_FrontFacing && reach > 0.5) discard;
+          drawnIn = true;
+          col = mix(col, vec3(0.15, 0.08, 0.06), (1.0 - smoothstep(gap, gap + 0.07 * H, d)) * reach * 0.95);
+          col = mix(col, vec3(0.45, 0.30, 0.24), (1.0 - smoothstep(0.02 * H, 0.08 * H, d)) * (1.0 - reach) * 0.5);
+          xrMark = max(xrMark, (1.0 - smoothstep(gap, gap + 0.1 * H, d)) * reach * 0.85);
+        }
+        if (ty == 85) { // buckle: a faint crease on the bulge
+          float d = abs(y + jag * 0.5); col = mix(col, vec3(0.55, 0.40, 0.32), (1.0 - smoothstep(0.03 * H, 0.12 * H, d)) * 0.85);
+          col = mix(col, vec3(0.78, 0.45, 0.42), 0.3 * exp(-(y * y) / (0.1 * H * H)));
+          xrMark = max(xrMark, (1.0 - smoothstep(0.02 * H, 0.1 * H, d)) * 0.35);
+        }
+      }
+      continue;
+    }
     vec3 perp = normalize(cross(n0, dir));
     float s = dot(rel, dir), q = dot(rel, perp), depth = abs(dot(rel, n0));
     if (ty == 21) {
@@ -570,6 +670,8 @@ for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
       injPos += (perp * (1.0 - cos(a)) + perp2 * sin(a) * 0.6) * 0.55 * k;
     }
   }
+  if (ty == 6) { injPos = cen + (injPos - cen) * (1.0 - 0.09 * min(AM, 1.8)); } // frozen shoulder: the whole capsule tightens round the head
+  if (ty == 7 || ty == 8) { float w = 1.0 - smoothstep(0.3, 1.6, ad); injPos = cen + (injPos - cen) * (1.0 + (ty == 7 ? 0.3 : 0.38) * AM * w); } // thickened pulley or tunnel
   if (ty == 11) { float w = 1.0 - smoothstep(0.0, 0.7, ad);
     injPos += tg * sg * 0.22 * w * smoothstep(0.2, 0.7, aRad); }
   if (ty == 12) { float env = 1.0 - smoothstep(0.9, 1.7, ad);
@@ -594,6 +696,10 @@ const SWEEP_FRAG = /* glsl */ `
     if (ty == 4) { float w = 1.0 - smoothstep(0.2, 1.3, ad); // dull, yellowish, with small new vessels
       float vess = 1.0 - smoothstep(0.0, 0.05, abs(inz(vec3(vIV * 9.0, vIU * 7.0, uInjB[i].x)) - 0.5));
       col = mix(col, vec3(0.80, 0.68, 0.50), w * 0.65); col = mix(col, vec3(0.70, 0.22, 0.22), vess * w * 0.55); }
+    if (ty == 6) { float vess = 1.0 - smoothstep(0.0, 0.06, abs(inz(vec3(vIV * 11.0, vIU * 5.0, uInjB[i].x)) - 0.5));
+      col = mix(col, vec3(0.86, 0.50, 0.46), 0.6); col = mix(col, vec3(0.68, 0.18, 0.2), vess * 0.6); }
+    if (ty == 7 || ty == 8) { float w = 1.0 - smoothstep(0.3, 1.6, ad); col = mix(col, vec3(0.84, 0.50, 0.44), w * 0.7);
+      col = mix(col, vec3(0.66, 0.2, 0.2), w * 0.5 * (1.0 - smoothstep(0.0, 0.06, abs(inz(vec3(vIV * 9.0, vIU * 7.0, uInjB[i].x)) - 0.5)))); }
     if (ty == 2) { float w = 1.0 - smoothstep(0.0, 0.55, ad);
       if (w > 0.05 && inz(vec3(vIV * 46.0, 0.0, uInjB[i].x)) > 0.74 - 0.16 * w) discard;
       col = mix(col, vec3(0.72, 0.35, 0.33), w * 0.6); }
@@ -699,6 +805,15 @@ function localAxis(geom, p, idx = null, R0 = 2.5) {
   const c = near.reduce((a, i) => a.add(v(i)), new THREE.Vector3()).divideScalar(near.length);
   const M = [0, 0, 0, 0, 0, 0]; for (const i of near) { const d = v(i).sub(c); M[0] += d.x * d.x; M[1] += d.x * d.y; M[2] += d.x * d.z; M[3] += d.y * d.y; M[4] += d.y * d.z; M[5] += d.z * d.z; }
   const ax = new THREE.Vector3(1, 1, 1).normalize(); for (let it = 0; it < 40; it++) ax.set(M[0] * ax.x + M[1] * ax.y + M[2] * ax.z, M[1] * ax.x + M[3] * ax.y + M[4] * ax.z, M[2] * ax.x + M[4] * ax.y + M[5] * ax.z).normalize();
+  return ax;
+}
+// the long axis of a whole bone (principal direction of all its points)
+function mainAxis(geom) {
+  const P = geom.attributes.position.array, N = P.length / 3, c = new THREE.Vector3();
+  for (let i = 0; i < N; i++) { c.x += P[i * 3]; c.y += P[i * 3 + 1]; c.z += P[i * 3 + 2]; } c.divideScalar(N);
+  const M = [0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < N; i++) { const x = P[i * 3] - c.x, y = P[i * 3 + 1] - c.y, z = P[i * 3 + 2] - c.z; M[0] += x * x; M[1] += x * y; M[2] += x * z; M[3] += y * y; M[4] += y * z; M[5] += z * z; }
+  const ax = new THREE.Vector3(0.3, 1, 0.2).normalize(); for (let it = 0; it < 50; it++) ax.set(M[0] * ax.x + M[1] * ax.y + M[2] * ax.z, M[1] * ax.x + M[3] * ax.y + M[4] * ax.z, M[2] * ax.x + M[4] * ax.y + M[5] * ax.z).normalize();
   return ax;
 }
 // a long bone (thigh, shin, arm, collarbone, metatarsal): much longer than it is wide
@@ -907,6 +1022,28 @@ export class InjuryManager {
     return { pivot, turn: d.turn, shift: d.shift, angle, axis: angle > 1e-4 ? tv.clone().divideScalar(angle) : new THREE.Vector3(1, 0, 0) };
   }
 
+  // Children's fractures: the bone's long axis (pointing to the end nearer the spot) and its half width at the spot.
+  // A quick pick can give its own axis (KID_AXIS: for the femoral neck, whose growth plate lies across the neck, not the shaft).
+  kidFrame(id, inj, p) {
+    const key = `${id}:${inj.anchor.p.join()}:${inj.k || ''}`;
+    if (inj._kfKey === key) return inj._kf;
+    const g = this.meshes[id].geometry, P = g.attributes.position.array, N = P.length / 3;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const pre = KID_AXIS[inj.k];
+    if (!g.userData.mainAxis) g.userData.mainAxis = mainAxis(g);
+    const axis = pre ? new THREE.Vector3(...pre.axis).normalize() : g.userData.mainAxis.clone();
+    // the nearer end: the mean of the bone's points on each side, weighted by how far out they reach
+    let lo = 0, hi = 0; for (let i = 0; i < N; i++) { const s = (P[i * 3] - p.x) * axis.x + (P[i * 3 + 1] - p.y) * axis.y + (P[i * 3 + 2] - p.z) * axis.z; if (s > hi) hi = s; if (s < lo) lo = s; }
+    if (!pre && hi > -lo) axis.negate();
+    // half width: from the spot to the middle of the slice of bone through it
+    const c = new THREE.Vector3(); let n = 0;
+    for (let i = 0; i < N; i++) { const dx = P[i * 3] - p.x, dy = P[i * 3 + 1] - p.y, dz = P[i * 3 + 2] - p.z, s = dx * axis.x + dy * axis.y + dz * axis.z;
+      if (Math.abs(s) < 0.25 && dx * dx + dy * dy + dz * dz < 64) { c.x += P[i * 3]; c.y += P[i * 3 + 1]; c.z += P[i * 3 + 2]; n++; } }
+    let H = 1;
+    if (n) { c.divideScalar(n); const r = p.clone().sub(c); r.addScaledVector(axis, -r.dot(axis)); H = Math.max(0.15, r.length()); }
+    inj._kf = { axis, H, shift: pre?.shift ? new THREE.Vector3(...pre.shift).normalize() : null }; inj._kfKey = key; return inj._kf;
+  }
+
   // How a displaced break looks: the break plane, which side moves, and how (see the type 24 shader).
   // A quick pick can give its own (BREAKS, by pick key); otherwise long bones get a transverse break with a small shift and tilt,
   // other bones a local break near the spot, and one bone of a group (a rib) a small swing of its broken end.
@@ -951,7 +1088,7 @@ export class InjuryManager {
       t.uniforms.uInjN.value = mine.length;
       // after fixation (plate, nail, screws, cast, replacement) a broken bone is shown lined up again, with a faint healing line
       const fixed = mine.some((x) => [T.PLATE, T.ROD, T.SCREWS, T.CAST, T.REPLACE].includes(x.type));
-      const needsBack = mine.some((x) => [T.REPLACE, T.G2, T.G3, T.SPLIT, T.BUCKET, T.FLAP, T.DISPLACED, T.SHATTERED, T.DRAWN, T.STRAIN, T.MTEAR, T.CUT, T.OPENFX, T.DEGLOVE, T.NCUT, T.VTEAR].includes(x.type));
+      const needsBack = mine.some((x) => isKidType(x.type) || [T.REPLACE, T.G2, T.G3, T.SPLIT, T.BUCKET, T.FLAP, T.DISPLACED, T.SHATTERED, T.DRAWN, T.STRAIN, T.MTEAR, T.CUT, T.OPENFX, T.DEGLOVE, T.NCUT, T.VTEAR].includes(x.type));
       for (const m of t.linked) { if (m.material.side !== (needsBack ? THREE.DoubleSide : THREE.FrontSide)) { m.material.side = needsBack ? THREE.DoubleSide : THREE.FrontSide; m.material.needsUpdate = true; } }
       this._owner = id;
       mine.forEach((inj, i) => {
@@ -979,7 +1116,13 @@ export class InjuryManager {
           let dir = new THREE.Vector3().crossVectors(n, axis);
           if (dir.lengthSq() < 0.05) dir.set(1, 0, 0);
           dir.normalize().applyAxisAngle(n, (inj.seed - 0.5) * 0.9);
-          if (ty === T.DISPLACED) {
+          if (isKidType(ty)) { // children's fractures: no random turn; E = direction to the bone's nearer end, half width there
+            const E = t.uniforms.uInjE.value[i], k = this.kidFrame(id, inj, p);
+            dir.crossVectors(n, k.axis).normalize();
+            B.set(dir.x, dir.y, dir.z, inj.seed * 10); C.set(n.x, n.y, n.z, k.shift ? 2 : 1); E.set(k.axis.x, k.axis.y, k.axis.z, k.H);
+            if (k.shift) D.set(k.shift.x, k.shift.y, k.shift.z, D.w); // the way the end slips (a pick's own, for example the hip's growth plate)
+            if (fixed && KID_MOVES.has(ty)) F.y = 0.04; // put back in line by the cast, pins or screws
+          } else if (ty === T.DISPLACED) {
             const k = this.breakFor(id, inj, p, n, pb), E = t.uniforms.uInjE.value[i];
             if (k.side === 4) k.t.z = Math.min(0.7, k.t.z * sf.move); else { k.t.multiplyScalar(sf.move); k.rv.multiplyScalar(sf.move); }
             B.set(k.pn.x, k.pn.y, k.pn.z, inj.seed * 10); C.set(k.t.x, k.t.y, k.t.z, k.side);

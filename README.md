@@ -420,6 +420,68 @@ above the toolbar (it ran under the toolbar on desktop). On phones the data cred
 
 For doctor review: the wording "Before" / "After treatment" and of the patient replay.
 
+## Frozen shoulder, trigger finger and De Quervain's (v0.48.0-preview)
+
+Three common clinic conditions that needed new (modelled, simplified) anatomy:
+
+- **Shoulder joint capsule** (`shoulder.html`): a loose sleeve from just outside the labrum to the neck of the humerus, with its
+  slack lower fold (axillary pouch). New type **Frozen shoulder (adhesive capsulitis)**: the whole capsule tightens round the head
+  (the pouch shrinks) and turns inflamed red; quick pick **Frozen shoulder** (hides the cuff and biceps tendons to show it).
+- **A1 pulleys** (`hand.html`): a short band over the flexor tendons on the palm side of each knuckle, thumb and four fingers.
+  New type **Trigger finger**: the pulley at the tapped knuckle thickens and reddens; quick pick **Trigger finger** (ring finger).
+- **First dorsal compartment** (`hand.html`): the tunnel over the radial styloid for abductor pollicis longus and extensor pollicis
+  brevis. New type **De Quervain's tenosynovitis**: the tunnel swells; quick pick **De Quervain's tenosynovitis**.
+
+Each has its own recovery plan (freezing, frozen and thawing phases; splint, injection or release). Built in
+scripts/build-shoulder.mjs and scripts/build-hand.mjs (the shoulder and hand data are rebuilt). The tendons themselves are the
+BodyParts3D muscles, which are hidden in Injury mode, so the pulley and tunnel are drawn on their own.
+
+For doctor review: the shapes and positions (pulley size, tunnel length, capsule extent), the wording and the phases and times.
+
+## Recovery plan, home exercises and printed handout (v0.47.0-preview)
+
+The injury card has **Recovery plan and exercises ›** (patients see **Your recovery plan and exercises ›** in their link). It
+opens the journey for that condition, step by step with typical times: injury, treatment (an operation or not), early rehab,
+strength, and return to work or sport with the usual criteria. Where both routes are common (ACL, meniscus, rotator cuff,
+arthritis, fractures, carpal tunnel, sciatica, ...) a switch shows **Without an operation / With an operation**; it starts on the
+operation when the structure carries a plate, nail, screws, graft or replacement, and the clinician's choice is kept in share
+links. Each stage lists its **home exercises** (62 in all, each with plain steps and a dose). **When to get help** gives the red
+flags for that body part.
+
+**Print handout** prints (or saves as PDF) one to three pages: the 3D picture, what it is, the journey, the exercises with their
+steps, when to get help, a box for the clinician's notes and a QR code that opens the patient link of the same view.
+
+30 plans cover the quick picks (ACL, meniscus, knee sprains, tendon ruptures, ankle sprain, Achilles and patellar tendinopathy,
+plantar fasciitis, knee and hip arthritis and replacement, hip fracture, leg and arm fractures, rotator cuff, cuff tendinopathy,
+shoulder instability, tennis/golfer's elbow, carpal tunnel, hand arthritis, arm sprains, low back pain, sciatica, stenosis, neck
+pain, spine/rib/pelvis fractures, muscle strains, dislocations, children's fractures, face and skull); other injuries use the plan
+for their kind of tissue and body part (src/recovery.js).
+
+For doctor and physiotherapist review: all of it, in particular the times, return-to-sport criteria, which exercises go with
+which stage, the doses, and the red flags.
+
+## Children's fractures (v0.46.0-preview)
+
+Children's bones are softer and bend, and they grow from **growth plates** (layers of cartilage near the ends of the bones), so
+they break in their own ways. Injury mode has seven new bone types on the long bones, the collarbone and the hand and foot bones:
+
+- **Buckle fracture (child)** (torus): the thin wall is squashed into a ring-shaped bulge, no crack through.
+- **Greenstick fracture (child)**: the bone bends, cracked open on the tapped side only; the far side holds like a hinge.
+- **Growth plate: Salter-Harris I to V**: a pale band shows where the growth plate is (the model is an adult skeleton) and the
+  break follows the classic pattern: I along the plate; II along the plate and out through a corner of the shaft side
+  (Thurston-Holland piece); III along part of the plate and down into the joint; IV straight through shaft side, plate and
+  joint end; V the plate crushed (darker band, no line). In I to IV the end piece slips a little, more when severe. Each line
+  shows dark in the X-ray view, and the growth plate shows as a dark band there too.
+
+A cast, nail, plate or screws on the same bone shows a greenstick or growth-plate break back in line. Eleven new quick picks:
+leg (ankle growth plate SH II of the tibia, outer ankle SH I of the fibula, knee SH II of the femur, **slipped upper femoral
+epiphysis** (SCFE), **toddler's fracture**), shoulder (**supracondylar elbow fracture**, drawn as Gartland II with the back of
+the bone hinged; collarbone greenstick) and hand (**wrist buckle**, **forearm greenstick** of both bones, wrist SH II, little
+finger SH II). Search finds them as "torus", "greenstick", "salter harris", "SCFE", "paediatric" and so on.
+
+For doctor review: everything in this section, in particular the drawings on an adult skeleton, the direction each piece slips
+(SH II toward its corner piece, SCFE backward and down), the healing times in the card texts, and the supracondylar wording.
+
 ## How bad is it? Severity meter and drawn fracture lines (v0.39.0-preview)
 
 **Severity meter.** In Injury mode every injury card has a **Mild ↔ Severe** slider (not the after-treatment parts: plates,
@@ -589,6 +651,9 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
+- v0.48.0-preview: **frozen shoulder, trigger finger and De Quervain's** (from the two-surgeon review): modelled shoulder joint capsule, A1 pulleys and first dorsal compartment, three new injury types, quick picks and recovery plans. For doctor review.
+- v0.47.0-preview: **recovery plan, home exercises and printed handout** (from the two-surgeon review): the journey from injury to return to sport for 30 conditions, 62 home exercises, a printable patient handout with a QR code. See "Recovery plan" above. For doctor and physiotherapist review.
+- v0.46.0-preview: **children's fractures** (from the two-surgeon review): buckle, greenstick and growth-plate (Salter-Harris I to V) types and 11 quick picks, see "Children's fractures" above. For doctor review.
 - v0.44.0-preview: **pain map to injury view**: a doctor opening a patient's pain link can open the marks on the
   leg, shoulder, hand, spine or skull page, see them on the anatomy, and pick from the conditions nearest each mark
   (see "From the pain map to the injury view" above). Education only; for doctor review.

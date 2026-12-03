@@ -165,6 +165,31 @@ function frameAt(a, b) {
   }
   sweeps.extensor_tendons = mergeSweeps(list, 20);
 }
+// A1 pulleys (v0.48, for trigger finger): a short band arching over the finger's flexor tendons on the palm side of each knuckle
+// (MCP joint), thumb first, then index to little; the tendons glide through it
+{
+  const list = [], ray = new THREE.Ray();
+  for (const f of ['thumb', ...FINGERS]) {
+    const mcp = J[f][0], { ax, back } = frameAt(mcp, J[f][1]), palm = back.clone().negate();
+    const bvh = bvhOf([piece[MC[f]], piece[`${f}_0`]]);
+    ray.origin.copy(mcp).addScaledVector(palm, 4); ray.direction.copy(palm).negate();
+    const h = bvh.raycastFirst(ray, THREE.DoubleSide); const s0 = h ? h.point : mcp.clone().addScaledVector(palm, 0.8);
+    const c = s0.clone().addScaledVector(palm, f === 'thumb' ? 0.3 : 0.38);
+    const pts = [-0.6, -0.2, 0.2].map((k) => c.clone().addScaledVector(ax, k).toArray());
+    list.push(sweep({ points: pts, n: 16, m: 20, frame: hintFrame(() => palm.toArray()), profile: () => ellipseProfile(f === 'thumb' ? 0.85 : 0.95, 0.62, 20, 0, 0.3) }));
+  }
+  sweeps.a1_pulleys = mergeSweeps(list, 20);
+}
+// first dorsal compartment (v0.48, for De Quervain's): the tunnel at the thumb-side tip of the radius (radial styloid) that the two
+// thumb tendons (abductor pollicis longus and extensor pollicis brevis) run through under the extensor retinaculum
+{
+  const P = bones.radius.positions; let st = null;
+  for (let i = 0; i < P.length; i += 3) if (P[i + 1] > -3.5 && (!st || P[i] > st.x)) st = v3([P[i], P[i + 1], P[i + 2]]);
+  const c = st.clone().add(v3([0.55, 0, 0.1]));
+  const pts = [[0, -2.8, -0.05], [0.02, -1.2, 0], [0.05, 0.4, 0.05]].map(([x, y, z]) => c.clone().add(v3([x, y, z])).toArray());
+  sweeps.first_dorsal_compartment = sweep({ points: relax(hug(pts, 0.55, bvhOf([bones.radius])), 1), n: 24, m: 20, frame: hintFrame(() => [1, 0, 0.15]), profile: (t) => ellipseProfile(mix(0.95, 1.1, t), 0.7, 20, 0, 0.4) });
+  log('first dorsal compartment at styloid', st.toArray().map((v) => v.toFixed(2)).join(','));
+}
 for (const [id, s] of Object.entries(sweeps)) log(id, s.positions.length / 3, 'verts', s.length.toFixed(2), 'cm');
 
 // ---------- Muscles (scanned, most include their tendons) ----------
