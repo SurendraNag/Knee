@@ -511,6 +511,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
+- v0.39.1-preview: **X-ray view fixes**: zooming in close no longer turns the picture grey and blank (the private-parts blur mistook a region behind the camera for one right in front of it and blurred the whole screen). Hairline cracks, stress fractures and drawn fracture lines now show as a dark line through the bone on the X-ray view. Cracks in foot and hand bones (and other bones that lie flat) now run across the bone, not along it.
 - v0.39.0-preview: **severity meter** (Mild to Severe) on every injury card, and **Draw the fracture line**: trace the crack seen on the X-ray, tidied into a clean crack, from hairline to displaced. Both saved in share links, cases and Undo.
 - v0.38.0-preview: **Move** panel on the Hand and Skull and face pages: bend the wrist, curl, spread and point the
   fingers, move the thumb across the palm, nod, turn and tilt the head and open the mouth, with quick positions and a play
