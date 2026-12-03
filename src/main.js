@@ -5,6 +5,7 @@ import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-
 import { STRUCTURES, LAYERS, CFG, LIMB, CARTILAGE_OF } from './limbs.js';
 import { makeMaterials } from './materials.js';
 import { InjuryManager, injuryTypesFor, injuryKind, typeInfo, T, sevOf, sevWord, hasSeverity, isTreatment } from './injuries.js';
+import { planFor, healState, COMPLICATIONS, compsFor, STOPS, weekLabel, SOURCES } from './healing.js';
 import './style.css';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -14,9 +15,12 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 import { APP_VERSION } from './version.js';
 import { snapshot, injuryList, encode, decode, listCases, saveCase, deleteCase, renameCase } from './cases.js';
 import { COMMON } from './catalog.js';
+import { initEmbed, changed as embedChanged, post as embedPost, FRAMED } from './embed.js';
 import { otaCode, OTA_CREDIT } from './ota.js';
 import { jointCode, GRADE_NOTE } from './joint-codes.js';
 import { qrSvg, initBigText } from './qr.js';
+import { planFor as rxPlanFor, journeyHTML, exercisesOf, exerciseHTML, redFlags, stagesFor, RX_NOTE, EXERCISES } from './recovery.js';
+const EX_NAME = (id) => EXERCISES[id]?.name || id;
 // every structure gets a short name for sentences ("the biceps femoris is …"); muscles, vessels and skin only have a full name
 for (const s of Object.values(STRUCTURES)) if (!s.short && s.name) s.short = s.name.replace(/^([A-Z])(?![A-Z])/, (c) => c.toLowerCase());
 import { mountSearch, mountNav } from './search.js';
@@ -28,6 +32,7 @@ import { RIGS } from './pose-rigs.js';
 import { mountMovePanel } from './move-panel.js';
 import { XRAY, XRAY_DENSITY, patchXray, setXrayState, extraDensity } from './xray.js';
 import { mountXrayOverlay } from './xray-overlay.js';
+import { mountPainOverlay } from './pain-overlay.js';
 import { BONE_LOSS, patchBoneHealth, mountBoneHealth, WEDGES, makeCollapse, SPINE_ORDER, wedgeAmount, stageOf, tScoreOf } from './bone-health.js';
 lockPageZoom();
 export { APP_VERSION };
@@ -99,6 +104,7 @@ controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 const meshes = {}; // id -> mesh
 const state = { hidden: new Set(), vessels: true, peel: 2, xray: false, radio: false, selected: null, isolate: false, labels: false, spread: 0, mode: 'explore', step: 1, injTarget: null, injType: null, joint: null, tissues: null };
 let injuries = null;
+let painOverlay = null; // the patient's pain marks (pain-overlay.js)
 
 // ---------- Move panel (hand and head pages): bend the wrist and fingers, or the head, neck and jaw (pose.js) ----------
 let pose = null, movePanel = null;
@@ -483,6 +489,7 @@ function select(id, { glass = true } = {}) {
   if (!id) { panel.classList.add('hidden'); state.isolate = false; applyVisibility(); frameFreeArea(); return; }
   revealFor(id);
   const info = STRUCTURES[id];
+  if (FRAMED) embedPost('select', { structure: id, name: info.name });
   $('#info-group').textContent = info.group;
   $('#info-name').textContent = info.name;
   $('#info-what').textContent = info.what;
@@ -694,7 +701,7 @@ function injurySentence(inj) {
   // muscles, vessels and skin have no short name: use the full name, lower case unless it starts with an abbreviation
   const short = info.short || info.name.replace(/^([A-Z])(?![A-Z])/, (c) => c.toLowerCase());
   // a break on a bone that also has a plate, nail, screws, cast or replacement is shown lined up: say so
-  const fix = [23, 24, 25, 29].includes(inj.type) && !injuries.hideTx && injuries.list.find((x) => x.id === inj.id && [61, 62, 63, 64, 67].includes(x.type));
+  const fix = ([23, 24, 25, 29, 86, 91, 92, 93, 94].includes(inj.type)) && !injuries.hideTx && injuries.list.find((x) => x.id === inj.id && [61, 62, 63, 64, 67].includes(x.type));
   if (fix) { const how = { 61: 'the plate and screws', 62: 'the rod', 63: 'the screws', 64: 'the cast', 67: 'the new joint' }[fix.type];
     return { title: `${short.replace(/^./, (c) => c.toUpperCase())}: break, now held in line`, text: `A break in the ${short}, now held in line by ${how} while it heals.` }; }
   // a quick pick can carry its own wording for its main structure (a typical fracture pattern, for example)
@@ -850,6 +857,7 @@ canvas.addEventListener('pointercancel', drawUp, { capture: true });
 
 function renderInjuryList() {
   const list = injuries ? injuries.list : [];
+  embedChanged(embedState);
   $('#inj-listwrap').hidden = list.length === 0;
   const fi = renderFocus();
   $('#inj-list').innerHTML = list.map((inj, i) => { const s = injurySentence(inj);
@@ -863,6 +871,7 @@ function renderInjuryList() {
   $('#inj-listwrap').classList.toggle('only-focus', fi >= 0 && list.every(inCard));
   if (injuries?.hideTx) list.forEach((inj, i) => { if (isTreatment(inj.type)) $('#inj-list').children[i]?.classList.add('tx-hidden'); });
   $('#inj-list').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { recordInj(); injuries.remove(Number(b.dataset.rm)); state.lastQuick = null; $('#inj-move').hidden = true; renderInjuryList(); }));
+  renderHeal();
   wireSeverity();
   // tags
   const tags = $('#tags');
@@ -888,7 +897,7 @@ const TX_SHORT = { 61: 'Plate', 62: 'Rod (nail)', 63: 'Screws', 64: 'Cast', 65: 
 const SEV3 = [['Mild', 15], ['Moderate', 50], ['Severe', 85]];
 const sev3Of = (v) => (v < 34 ? 0 : v <= 66 ? 1 : 2);
 const METAL = [T.PLATE, T.ROD, T.SCREWS, T.REPLACE];
-function setSev(i, v) { const old = injuries.list[i]; injuries.setSeverity(i, v); if (old && state.focusInj === old) state.focusInj = injuries.list[i]; }
+function setSev(i, v) { const old = injuries.list[i]; injuries.setSeverity(i, v); if (old && state.focusInj === old) state.focusInj = injuries.list[i]; embedChanged(embedState); }
 function focusIndex() {
   const list = injuries ? injuries.list : [];
   if (PATIENT || !list.length) { state.focusInj = null; return -1; }
@@ -907,6 +916,8 @@ function mountFocus() {
     if (b.dataset.sev3) { recordInj(); setSev(i, Number(b.dataset.sev3)); renderInjuryList(); }
     else if (b.dataset.tx) setTreatment(i, Number(b.dataset.tx));
     else if (b.dataset.ba) setBefore(b.dataset.ba === 'before');
+    else if (b.hasAttribute('data-heal-open')) openHeal(i);
+    else if (b.hasAttribute('data-rx')) openRecovery(injuries.list[i]);
     else if (b.hasAttribute('data-rm-focus')) { recordInj(); injuries.remove(i); state.focusInj = null; state.lastQuick = null; $('#inj-move').hidden = true; renderInjuryList(); }
   });
 }
@@ -924,11 +935,13 @@ function renderFocus() {
     + (sv != null ? `<div class="fc-row"><span class="fc-lab">How bad</span><div class="seg" role="group" aria-label="How bad">${SEV3.map(([w, v], k) => `<button data-sev3="${v}" aria-pressed="${sev3Of(sv) === k}">${w}</button>`).join('')}</div>`
       + `<span class="sev fine"><input type="range" min="0" max="100" step="5" value="${sv}" data-sev="${i}" aria-label="Fine adjust how bad" aria-valuetext="${sevWord(sv)}"><output>${sevWord(sv)}</output></span></div>` : '')
     + (txTypes.length ? `<div class="fc-row"><span class="fc-lab">Treatment</span><div class="chips tx">${txTypes.map((t) => `<button data-tx="${t.type}" aria-pressed="${onTx.some((x) => x.type === t.type)}" title="${esc(t.sub)}">${TX_SHORT[t.type] || t.label}</button>`).join('')}</div></div>` : '')
-    + (onTx.length ? `<div class="fc-row">${baSwitch()}</div>` : '');
+    + (onTx.length && !Number.isFinite(inj.hw) ? `<div class="fc-row">${baSwitch()}</div>` : '')
+    + (healPlan(inj) && !Number.isFinite(inj.hw) ? '<div class="fc-row"><span class="fc-lab">Recovery</span><button class="heal-open" data-heal-open>📅 Healing week by week</button></div>' : '')
+    + (planOf(inj) ? `<div class="fc-row"><button class="rx-open" data-rx>Recovery plan and exercises ›</button></div>` : '');
   return i;
 }
 // a treatment chip: one treatment per structure at a time (tap another to swap, tap the same one to take it off)
-function setTreatment(i, type) {
+function setTreatment(i, type, { quiet = false } = {}) {
   const inj = injuries.list[i]; if (!inj) return;
   recordInj();
   const had = injuries.list.some((x) => x.id === inj.id && x.type === type);
@@ -939,7 +952,7 @@ function setTreatment(i, type) {
     else {
       // metal sits inside the bone: show the bone see-through so it can be seen
       if (METAL.includes(type) && !state.xray) { state.xray = true; applyVisibility(); }
-      toast(`${TX_SHORT[type] || 'Treatment'} added. Tap Before and After to compare.`, 3000);
+      if (!quiet) toast(`${TX_SHORT[type] || 'Treatment'} added. Tap Before and After to compare.`, 3000);
     }
   }
   renderInjuryList();
@@ -965,6 +978,179 @@ function collapseTypes(on) {
   b.setAttribute('aria-expanded', String(!(on && mine)));
 }
 
+// ---------- healing week by week (v0.45, for doctor review) ----------
+// A card under the focus card: a timeline from the day of the injury to remodelling, the stage at the chosen week, the
+// milestones, and a complication the clinician can choose to show. The model follows the week: the break line fills in, a
+// collar of new bone (callus) grows and slims down again, and in X-ray view the new bone shows brighter as it hardens.
+// Typical ranges only; the clinician-only box holds the ranges used, the sources and '?' marks for unchecked figures.
+function alongOf(inj) {
+  const g = meshes[inj.id]?.geometry; if (!g || !inj.anchor?.p) return 0.5;
+  if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox;
+  return (inj.anchor.p[1] - b.min.y) / Math.max(1e-6, b.max.y - b.min.y);
+}
+const healPlan = (inj) => planFor(inj, injuries ? injuries.list : [], alongOf(inj));
+const healIdx = () => (injuries ? injuries.list.findIndex((x) => Number.isFinite(x.hw)) : -1);
+const healStops = (plan) => STOPS.filter((s) => s <= plan.max);
+const stopIdx = (stops, w) => { let k = 0; for (let j = 0; j < stops.length; j++) if (Math.abs(stops[j] - w) < Math.abs(stops[k] - w)) k = j; return k; };
+const fracIdx = (stops, w) => { for (let j = 0; j < stops.length - 1; j++) if (w <= stops[j + 1]) return j + (w - stops[j]) / (stops[j + 1] - stops[j]); return stops.length - 1; };
+let healPlayT = null;
+function setHeal(i, patch) {
+  const old = injuries.list[i]; if (!old) return;
+  const nu = { ...old, ...patch }; for (const k of Object.keys(patch)) if (patch[k] === undefined) delete nu[k];
+  injuries.list[i] = nu; if (state.focusInj === old) state.focusInj = nu;
+  injuries.rebuild();
+}
+function openHeal(i) {
+  const inj = injuries.list[i]; if (!inj || !healPlan(inj)) return;
+  recordInj();
+  injuries.list.forEach((x, k) => { if (k !== i && Number.isFinite(x.hw)) { const y = { ...x }; delete y.hw; delete y.hc; injuries.list[k] = y; } });
+  injuries.hideTx = false;
+  // a break heals inside the bone: show the bone see-through (casts too) so the new bone can be seen
+  if (healPlan(inj).visual === 'bone' && !state.xray) { state.xray = true; applyVisibility(); }
+  setHeal(i, { hw: 0 });
+  renderInjuryList();
+  $('#heal')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+function closeHeal() {
+  stopHealPlay();
+  recordInj();
+  injuries.list.forEach((x, k) => { if (Number.isFinite(x.hw) || x.hc) { const y = { ...x }; delete y.hw; delete y.hc; if (state.focusInj === x) state.focusInj = y; injuries.list[k] = y; } });
+  injuries.rebuild(); renderInjuryList();
+}
+function stopHealPlay() { clearTimeout(healPlayT); healPlayT = null; const b = $('#heal [data-heal-play]'); if (b) { b.textContent = '▶'; b.setAttribute('aria-label', 'Play the healing'); } }
+function playHeal() {
+  if (healPlayT) { stopHealPlay(); return; }
+  const i = healIdx(), inj = injuries.list[i], plan = inj && healPlan(inj); if (!plan) return;
+  const stops = healStops(plan); let k = stopIdx(stops, inj.hw); if (k >= stops.length - 1) k = -1;
+  const b = $('#heal [data-heal-play]'); if (b) { b.textContent = '❚❚'; b.setAttribute('aria-label', 'Pause'); }
+  const step = () => {
+    k++; const j = healIdx(); if (j < 0 || k >= stops.length) { stopHealPlay(); return; }
+    setHeal(j, { hw: stops[k] }); updateHeal();
+    healPlayT = k < stops.length - 1 ? setTimeout(step, k < 4 ? 900 : 1300) : (stopHealPlay(), null);
+  };
+  step();
+}
+function mountHeal() {
+  if ($('#heal')) return;
+  const d = document.createElement('div'); d.id = 'heal'; d.className = 'heal'; d.hidden = true;
+  if (PATIENT) $('#inj-listwrap').after(d); else ($('#inj-focus') || $('#injury .steps')).after(d);
+  let raf = 0;
+  d.addEventListener('input', (e) => {
+    const r = e.target.closest('[data-heal-w]'); if (!r) return;
+    stopHealPlay();
+    const i = healIdx(), plan = healPlan(injuries.list[i]); if (!plan) return;
+    const w = healStops(plan)[Number(r.value)];
+    const old = injuries.list[i]; injuries.list[i] = { ...old, hw: w }; if (state.focusInj === old) state.focusInj = injuries.list[i];
+    updateHeal();
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(() => injuries.rebuild());
+  });
+  d.addEventListener('change', (e) => {
+    const s = e.target.closest('[data-heal-comp]'); if (!s) return;
+    const i = healIdx(); if (i < 0) return;
+    recordInj(); setHeal(i, { hc: s.value || undefined }); renderHeal();
+  });
+  d.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-heal-close')) closeHeal();
+    else if (b.hasAttribute('data-heal-play')) playHeal();
+    else if (b.dataset.healGo != null) { stopHealPlay(); const i = healIdx(); if (i >= 0) { setHeal(i, { hw: Number(b.dataset.healGo) }); updateHeal(); } }
+    else if (b.hasAttribute('data-heal-xray')) { setRadio(!state.radio); b.setAttribute('aria-pressed', String(state.radio)); }
+  });
+}
+// the whole card (on open, a new complication, a new treatment or severity)
+function renderHeal() {
+  const el = $('#heal'); if (!el) return;
+  const i = healIdx(), inj = i >= 0 ? injuries.list[i] : null, plan = inj && healPlan(inj);
+  if (!plan) { el.hidden = true; el.innerHTML = ''; stopHealPlay(); return; }
+  el.hidden = false;
+  const stops = healStops(plan), comps = compsFor(plan);
+  if (inj.hc && !comps.includes(inj.hc)) { const y = { ...inj }; delete y.hc; injuries.list[i] = y; }
+  const ticks = plan.milestones.map((m) => `<i style="left:${(fracIdx(stops, Math.min(m.at, plan.max)) / (stops.length - 1)) * 100}%" title="${esc(m.label)}"></i>`).join('');
+  const short = STRUCTURES[inj.id]?.short || '';
+  el.innerHTML = `<div class="hl-head"><div><div class="eyebrow">Healing, week by week</div><b>${esc(plan.title)}</b><small> · ${esc(short)}</small></div>${PATIENT ? '' : '<button class="rm" data-heal-close aria-label="Close the healing timeline">×</button>'}</div>
+    <div class="hl-time"><button class="hl-play" data-heal-play aria-label="Play the healing">▶</button><b class="hl-when"></b><span class="hl-phase"></span>${plan.visual === 'bone' ? `<button class="hl-xr" data-heal-xray aria-pressed="${state.radio}" title="See the new bone as on an X-ray">X-ray</button>` : ''}</div>
+    <div class="hl-track"><input type="range" min="0" max="${stops.length - 1}" step="1" data-heal-w aria-label="Time since the injury"><div class="hl-ticks" aria-hidden="true">${ticks}</div><div class="hl-ends"><span>Day 0</span><span>${weekLabel(stops[stops.length - 1])}</span></div></div>
+    <div class="hl-dyn"></div>
+    <p class="note">${esc(plan.sayRange)} These are typical times, not a prediction: your own team will say what applies to you.</p>
+    ${PATIENT ? '' : `<label class="hl-comp-pick"><span class="fc-lab">Show a complication</span><select data-heal-comp><option value="">None: typical healing</option>${comps.map((c) => `<option value="${c}"${inj.hc === c ? ' selected' : ''}>${esc(COMPLICATIONS[c].label)}</option>`).join('')}</select></label>`}
+    <div class="hl-comp-box"></div>
+    ${PATIENT ? '' : `<details class="hl-dr"><summary>For clinicians: ranges and sources</summary><p>${esc(plan.dr)}</p><p class="hl-dr-comp"></p><ul>${plan.src.map((k) => SOURCES[k]).filter(Boolean).map((s) => `<li>${s.url ? `<a href="${s.url}" target="_blank" rel="noopener">${esc(s.cite)}</a>` : esc(s.cite)}: ${esc(s.note)}</li>`).join('')}</ul><p class="muted">'?' = not yet checked against its source by a clinician. Hidden on patient links.</p></details>`}`;
+  updateHeal();
+}
+// the parts that follow the week (cheap, so dragging the slider stays smooth)
+function updateHeal() {
+  const el = $('#heal'); if (!el || el.hidden) return;
+  const i = healIdx(), inj = injuries.list[i], plan = inj && healPlan(inj); if (!plan) return;
+  const stops = healStops(plan), w = inj.hw, st = healState(plan, w, inj.hc), ph = plan.phases[st.phase];
+  const r = el.querySelector('[data-heal-w]'); r.value = String(stopIdx(stops, w)); r.setAttribute('aria-valuetext', `${weekLabel(w)}: ${ph.name}`);
+  el.querySelector('.hl-when').textContent = weekLabel(w);
+  el.querySelector('.hl-phase').textContent = ph.name;
+  const c = inj.hc && COMPLICATIONS[inj.hc];
+  const stages = plan.phases.map((p, k) => `<button class="hl-stage${k === st.phase ? ' on' : k < st.phase ? ' done' : ''}" data-heal-go="${p.from}" aria-pressed="${k === st.phase}">${esc(p.name)}</button>`).join('');
+  const nonu = c && (inj.hc === 'nonunion' || inj.hc === 'implant') && w >= plan.U;
+  const say = nonu ? 'The bone has not joined: the break line is still open and only a thin collar of new bone has formed.' : ph.say;
+  const ms = plan.milestones.map((m) => { const done = w >= m.at - 1e-6, now = Math.abs(w - m.at) < 0.75 || (m.at > w && !plan.milestones.some((x) => x.at > w && x.at < m.at));
+    return `<li class="${done ? 'done' : now ? 'next' : ''}"><button data-heal-go="${m.at}">${done ? '✓' : '○'} ${esc(m.label)}</button> <small>${esc(m.range)}</small>${m.say && now && !done ? `<span class="muted"> ${esc(m.say)}</span>` : ''}</li>`; }).join('');
+  el.querySelector('.hl-dyn').innerHTML = `<div class="hl-stages">${stages}</div><p class="hl-say">${esc(say)}</p>${plan.visual === 'bone' && ph.xray ? `<p class="hl-xray"><b>On an X-ray:</b> ${esc(nonu ? 'A gap or line is still seen across the bone.' : ph.xray)}</p>` : ''}<div class="hl-ms"><b>Milestones</b><ul>${ms}</ul></div>`;
+  el.querySelector('.hl-comp-box').innerHTML = c ? `<div class="hl-comp"><b>${esc(c.label)}</b><p>${esc(c.sayPt)}</p><p><b>Watch for:</b> ${esc(c.signs)}</p><small class="muted">On the model: ${esc(c.visual)}</small></div>` : '';
+  const drc = el.querySelector('.hl-dr-comp'); if (drc) drc.textContent = c ? `${c.label}: ${c.dr} Source: ${SOURCES[c.src]?.cite || ''}.` : '';
+}
+
+// ---------- recovery plan and handout (v0.47): injury -> treatment -> rehab -> return to sport, home exercises, printed handout ----------
+function planOf(inj) {
+  if (!inj || isTreatment(inj.type)) return null;
+  const c = inj.k && COMMON.find((x) => x.key === inj.k);
+  return rxPlanFor({ key: inj.k, kind: injuryKind(inj.id), type: inj.type, limb: LIMB, kids: !!c?.kids });
+}
+// the injury the patient's plan is about: the first one with a plan
+function rxInjury() { return (injuries ? injuries.list : []).find((x) => planOf(x)) || null; }
+// with an operation or not: the clinician's choice (kept in the link), else "operation" when the structure has a treatment part
+// that means one (plate, nail, screws, graft, replacement), else the plan's usual route
+function rxRoute(inj, plan) {
+  if (!plan.both) return !!plan.opDefault;
+  if (state.rxOp != null) return state.rxOp;
+  if (injuries.list.some((x) => x.id === inj.id && [T.PLATE, T.ROD, T.SCREWS, T.GRAFT, T.REPLACE].includes(x.type))) return true;
+  return !!plan.opDefault;
+}
+function openRecovery(inj) {
+  const plan = planOf(inj); if (!plan) return;
+  const op = rxRoute(inj, plan), s = injurySentence(inj);
+  openDialog(`Recovery plan: ${plan.title}`, `<p class="note rx-for">For <b>${esc(s.title)}</b>. ${RX_NOTE}</p>`
+    + (plan.both ? `<div class="seg rx-route" role="group" aria-label="Treatment route">${PATIENT ? '' : ''}<button data-rxop="0" aria-pressed="${!op}">Without an operation</button><button data-rxop="1" aria-pressed="${op}">With an operation</button></div>` : '')
+    + journeyHTML(plan, op)
+    + `<p class="rx-flags"><b>When to get help.</b> ${esc(redFlags(plan))}</p>`
+    + `<div class="row rx-actions"><button id="rx-print" class="primary">Print handout</button></div>`
+    + '<p class="note">Preview content, for doctor and physiotherapist review.</p>');
+  const body = $('#dlg-body');
+  body.querySelectorAll('[data-rxop]').forEach((b) => b.addEventListener('click', () => { state.rxOp = b.dataset.rxop === '1'; openRecovery(inj); }));
+  $('#rx-print').addEventListener('click', () => printHandout(inj));
+}
+// A one-to-two page handout: the picture, what it is, the journey, the exercises with steps, when to get help and a QR code back
+// to the 3D explanation. It is laid out in a hidden block that only shows when printing (or saving as PDF).
+async function printHandout(inj) {
+  const plan = planOf(inj); if (!plan) return;
+  const op = rxRoute(inj, plan), s = injurySentence(inj);
+  let img = ''; try { img = composeImage({ list: false }).toDataURL('image/jpeg', 0.85); } catch { /* no picture */ }
+  let link = location.href;
+  if (!PATIENT) { try { link = withParam(await shareLink({ ...getSnap(), pp: undefined }), 'patient'); } catch { /* keep the page link */ } }
+  const ex = exercisesOf(plan, op);
+  const others = injuries.list.filter((x) => x !== inj && !isTreatment(x.type)).map((x) => injurySentence(x).title);
+  let h = $('#handout'); if (!h) { h = document.createElement('div'); h.id = 'handout'; document.body.appendChild(h); }
+  h.innerHTML = `<header><div><h1>${esc(plan.title)}: your recovery plan</h1><p>${esc(CFG.title)} · ${new Date().toLocaleDateString()} · v${APP_VERSION}</p></div>${link.length < 2600 ? `<div class="ho-qr">${qrSvg(link)}<span>Scan to see it in 3D</span></div>` : ''}</header>`
+    + (img ? `<img class="ho-img" src="${img}" alt="The 3D view your clinician showed">` : '')
+    + `<h2>What it is</h2><p><b>${esc(s.title)}.</b> ${esc(s.text)}</p>${others.length ? `<p class="ho-small">Also shown: ${others.map(esc).join('; ')}.</p>` : ''}`
+    + `<h2>Your journey${plan.both ? (op ? ' (with an operation)' : ' (without an operation)') : ''}</h2>${journeyHTML(plan, op, { exercises: false })}`
+    + (ex.length ? `<h2>Home exercises</h2><p class="ho-small">Your physiotherapist will tell you which to start with and when to move on (each stage above lists its exercises).</p><ol class="ho-ex">${ex.map((id) => exerciseHTML(id)).join('')}</ol>` : '')
+    + `<div class="ho-flags"><b>When to get help.</b> ${esc(redFlags(plan))}</div>`
+    + `<p class="ho-small">${esc(RX_NOTE)} Educational illustration, not for diagnosis. Anatomy: BodyParts3D, © The Database Center for Life Science, CC BY 4.0 (modified).</p>`
+    + '<div class="ho-notes"><b>Notes from your clinician</b></div>';
+  // the stage list names its exercises in the handout (the steps are in the exercise section)
+  h.querySelectorAll('.rx-stage').forEach((li, k) => { const st = stagesFor(plan, op)[k]; if (st?.ex?.length) li.querySelector('div').insertAdjacentHTML('beforeend', `<p class="ho-small">Exercises: ${st.ex.map((id) => esc(EX_NAME(id))).join(', ')}</p>`); });
+  document.documentElement.classList.add('printing-handout');
+  const done = () => { document.documentElement.classList.remove('printing-handout'); removeEventListener('afterprint', done); };
+  addEventListener('afterprint', done);
+  setTimeout(() => { window.print(); setTimeout(done, 1500); }, 60);
+}
 // ---------- patient story (v0.40): a guided replay, Before / After, and ways to keep the explanation ----------
 let storyT = [];
 function mountPatientStory() {
@@ -978,6 +1164,7 @@ function mountPatientStory() {
     else if (b.id === 'pt-send') { try { await navigator.share({ title: CFG.title, text: 'What my clinician showed me', url: location.href }); } catch { /* closed */ } }
     else if (b.id === 'pt-copy') { try { await navigator.clipboard.writeText(location.href); toast('Link copied. Paste it into a message or a note to keep it.'); } catch { toast('Copy did not work here. Bookmark this page instead.'); } }
     else if (b.id === 'pt-pic') saveImage();
+    else if (b.id === 'pt-rx') openRecovery(rxInjury());
   });
 }
 function renderPatientStory() {
@@ -985,6 +1172,7 @@ function renderPatientStory() {
   const n = injuries ? injuries.list.length : 0, tx = n && injuries.list.some((x) => isTreatment(x.type));
   d.hidden = !n;
   d.innerHTML = `<div class="pt-row"><button id="pt-play" class="primary">▶ Play the explanation</button>${tx ? baSwitch() : ''}</div>
+    ${rxInjury() ? '<div class="pt-row"><button id="pt-rx">Your recovery plan and exercises ›</button></div>' : ''}
     <div class="pt-keep"><b>Keep this explanation</b><div class="pt-row">${navigator.share ? '<button id="pt-send">Send to my family…</button>' : ''}<button id="pt-copy">Copy link</button><button id="pt-pic">Save picture</button></div>
     <p class="note">This link is your copy. Nothing about you is stored on our server, so keep the link or the picture to see this again.</p></div>`;
 }
@@ -1071,8 +1259,8 @@ function clearQuick() {
   if (state.quickJoint) { state.quickJoint = false; setJoint(null, { fly: false }); }
   applyVisibility();
 }
-function applyCommon(c) {
-  if (!c || !meshes[c.id] || !injuries.targets[c.id]) { toast('This injury is not available on this page.'); return; }
+function applyCommon(c, { quiet = false } = {}) {
+  if (!c || !meshes[c.id] || !injuries.targets[c.id]) { toast('This injury is not available on this page.'); return false; }
   closePopovers();
   if (state.spread) { state.spread = 0; $('#spread').value = '0'; applySpread(); }
   if (state.mode !== 'injury') setMode('injury');
@@ -1081,7 +1269,7 @@ function applyCommon(c) {
   const types = injuryTypesFor(c.id), type = types.some((t) => t.type === c.type) ? c.type : types[0].type;
   const p = spotOn(c.id, c.at, c.from);
   const before = injuries.list.slice();
-  if (!injuries.add(c.id, type, injuries.anchorFor(c.id, p), Math.random(), c.key)) { toast('This structure already has the maximum of 6 injuries.'); return; }
+  if (!injuries.add(c.id, type, injuries.anchorFor(c.id, p), Math.random(), c.key)) { toast('This structure already has the maximum of 6 injuries.'); return false; }
   const qi = injuries.list.length - 1;
   // a condition with more than one part (for example stenosis: a disc bulge plus bone spurs) adds the others too
   for (const e of c.also || []) if (meshes[e.id] && injuries.targets[e.id] && (revealFor(e.id), true)) injuries.add(e.id, e.type, injuries.anchorFor(e.id, spotOn(e.id, e.at, e.from)), Math.random(), c.key);
@@ -1090,7 +1278,71 @@ function applyCommon(c) {
   renderInjuryList(); setStep(2);
   $('#inj-move').hidden = false;
   bestView(c.id, c);
-  toast(`${c.label} shown. Pick another type, move the tag or add more.`, 3400);
+  if (!quiet) toast(`${c.label} shown. Pick another type, move the tag or add more.`, 3400);
+  return true;
+}
+
+// ---------- embed kit (v0.43): links and host-page commands that open straight to an injury ----------
+// injury=<common injury key> (same as pick=), severity=mild|moderate|severe|0..100, treatment=plate|rod|nail|screws|cast|
+// brace|graft|replacement, show=before|after, style=xray|see-through, side=left|right, view=front|back|inside|outside
+const DEEP_KEYS = ['pick', 'injury', 'severity', 'treatment', 'show', 'style'];
+const TX_NAME = { 61: 'plate', 62: 'rod', 63: 'screws', 64: 'cast', 65: 'brace', 66: 'graft', 67: 'replacement' };
+const TX_BY_NAME = { plate: 61, rod: 62, nail: 62, screws: 63, cast: 64, brace: 65, splint: 65, graft: 66, replacement: 67 };
+function linkOptions(qs) {
+  const o = {}, low = (k) => (qs.get(k) || '').trim().toLowerCase();
+  const inj = low('injury') || low('pick'); if (inj) o.injury = inj;
+  const sv = low('severity');
+  if (sv) { const w = { mild: 15, moderate: 50, severe: 85 }[sv]; const n = w ?? Number(sv); if (Number.isFinite(n)) o.severity = Math.max(0, Math.min(100, Math.round(n))); }
+  const tx = low('treatment'); if (tx) o.treatment = TX_BY_NAME[tx] || -1;
+  if (['before', 'after'].includes(low('show'))) o.show = low('show');
+  const st = low('style').replace(/[^a-z]/g, ''); if (st === 'xray' || st === 'seethrough') o.style = st;
+  if (['left', 'right'].includes(low('side'))) o.side = low('side');
+  if (VIEWS[low('view')]) o.view = low('view');
+  return o;
+}
+function lastInjuryIndex() { const l = injuries.list; for (let k = l.length - 1; k >= 0; k--) if (!isTreatment(l[k].type)) return k; return -1; }
+function applyDeepLink(o) {
+  const problems = [];
+  if (o.side && o.side !== state.side) setSide(o.side);
+  if (o.style === 'xray') setRadio(true);
+  if (o.style === 'seethrough' && !state.xray) { state.xray = true; applyVisibility(); }
+  if (o.injury) {
+    const c = COMMON.find((x) => x.key === o.injury && x.limb === LIMB);
+    if (!c) problems.push(`There is no injury called "${o.injury}" on this page.`);
+    else {
+      if (o.replace) { injuries.set([]); state.focusInj = null; state.lastQuick = null; setBefore(false, { quiet: true }); }
+      applyCommon(c, { quiet: true });
+    }
+  }
+  const i = lastInjuryIndex();
+  if (i >= 0) {
+    const inj = injuries.list[i];
+    if (o.severity != null && hasSeverity(inj.type)) setSev(i, o.severity);
+    if (o.treatment) {
+      if (!injuryTypesFor(inj.id).some((t) => t.treatment && t.type === o.treatment)) problems.push('That treatment cannot be shown on this injury.');
+      else if (!injuries.list.some((x) => x.id === inj.id && x.type === o.treatment)) setTreatment(i, o.treatment, { quiet: true });
+    }
+  } else if (o.severity != null || o.treatment) problems.push('Severity and treatment need an injury= as well.');
+  if (o.show) setBefore(o.show === 'before', { quiet: true });
+  if (o.view && !o.injury) setView(o.view);
+  renderInjuryList();
+  // in the patient view, "My clinician's view" goes back to this (after the camera has flown in)
+  if (PATIENT && injuries.list.length) setTimeout(() => { clinicianSnap = getSnap(); }, 1800);
+  if (o.fromHost) { if (problems.length) throw new Error(problems.join(' ')); return true; }
+  for (const m of problems) { console.warn(`[embed] ${m}`); embedPost('error', { message: m }); }
+  return !problems.length;
+}
+// what is on screen, for the host page (no personal data: there is none in the app)
+function embedState() {
+  const list = injuries ? injuries.list : [], fi = injuries ? lastInjuryIndex() : -1;
+  return {
+    part: LIMB, side: state.side, mode: state.mode, audience: PATIENT ? 'patient' : 'clinician', show: injuries && injuries.hideTx ? 'before' : 'after',
+    injuries: list.filter((j) => !isTreatment(j.type)).map((j) => {
+      const tx = list.find((x) => x.id === j.id && isTreatment(x.type));
+      return { injury: j.k || null, structure: j.id, title: injurySentence(j).title, severity: hasSeverity(j.type) ? sevWord(sevOf(j)).toLowerCase() : null, severityValue: hasSeverity(j.type) ? sevOf(j) : null, treatment: tx ? TX_NAME[tx.type] : null };
+    }),
+    treatmentsAvailable: fi >= 0 ? injuryTypesFor(list[fi].id).filter((t) => t.treatment).map((t) => TX_NAME[t.type]) : [],
+  };
 }
 
 function wireInjuryUI() {
@@ -1278,7 +1530,7 @@ function wireUI() {
   buildFind();
   wireInjuryUI();
   wireShareUI();
-  mountFocus(); mountPatientStory();
+  mountFocus(); mountHeal(); mountPatientStory();
   // phones: the data credit folds behind a small button (it used to run into the toolbar); wider screens show it as before
   { const c = $('.credit'); if (c && !c.querySelector('.credit-btn')) {
     const body = document.createElement('span'); body.className = 'credit-body'; body.append(...c.childNodes);
@@ -1293,7 +1545,7 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, ms); }
 function openDialog(title, html) { $('#dlg-title').textContent = title; $('#dlg-body').innerHTML = html; $('#dlg').classList.remove('hidden'); }
 function closeDialog() { $('#dlg').classList.add('hidden'); }
-const getSnap = () => ({ ...snapshot({ state, camera, controls, injuries }), pp: modesty.enabled && modesty.shown ? 1 : undefined, bh: bone && bone.value() ? bone.value() : undefined, xr: state.radio ? 1 : undefined, po: pose && pose.posed ? roundPose(pose.values) : undefined });
+const getSnap = () => ({ ...snapshot({ state, camera, controls, injuries }), pp: modesty.enabled && modesty.shown ? 1 : undefined, bh: bone && bone.value() ? bone.value() : undefined, xr: state.radio ? 1 : undefined, po: pose && pose.posed ? roundPose(pose.values) : undefined, rx: state.rxOp == null ? undefined : state.rxOp ? 1 : 0 });
 const roundPose = (v) => JSON.parse(JSON.stringify(v, (k, x) => (typeof x === 'number' ? Math.round(x * 100) / 100 : x)));
 // Links made before v0.22 name a whole finger ("thumb_bones"); each finger bone is its own structure now, so an injury
 // moves to the finger bone nearest its spot, and a hidden finger hides all of its bones.
@@ -1327,11 +1579,12 @@ function applySnap(sn) {
   if (sn.po && RIGS[LIMB]) { movePanel?.stopPlay(); ensurePose().set({ ...pose.defaults, ...sn.po }); movePanel?.sync(); } else if (pose) { movePanel?.stopPlay(); pose.reset(); movePanel?.sync(); }
   $('#move')?.classList.toggle('on', !!(pose && pose.posed));
   if (bone) { bone.set(sn.bh || 0); if (sn.bh && PATIENT) bone.open(); else if (!sn.bh) bone.close(); }
+  state.rxOp = sn.rx == null ? null : !!sn.rx;
   applyVisibility();
 }
 // add ?name=1 to a link, before its #hash
 function withParam(url, name) { const u = new URL(url); u.searchParams.set(name, '1'); return u.toString(); }
-function iframeCode(src) { return `<iframe src="${src}" title="${CFG.title}" width="100%" height="640" style="border:0;border-radius:12px;max-width:1100px" allow="fullscreen; clipboard-write; web-share" loading="lazy"></iframe>`; }
+function iframeCode(src) { return `<iframe src="${src}" title="${CFG.title}" width="100%" height="640" style="border:0;border-radius:12px;max-width:1100px" allow="fullscreen; clipboard-write; web-share" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"></iframe>`; }
 async function shareLink(snap = getSnap()) { return `${location.origin}${location.pathname}${PATIENT ? '?patient=1' : ''}#c=${await encode(snap)}`; }
 async function openShare(snap = getSnap()) {
   closePopovers();
@@ -1351,7 +1604,7 @@ async function openShare(snap = getSnap()) {
     <p class="note">The same view, still editable. Keep it to carry on later, or save it under Cases (in the ⋯ menu).</p>
     <div class="row"><input type="text" id="share-url" readonly value="${esc(url)}" aria-label="Editable link"><button data-copy="share-url">Copy</button></div>
     <details class="site"><summary>Put it on a website</summary>
-    <p class="note">Paste this code into a page of the clinic website. Use the second one for patients (view-only).</p>
+    <p class="note">Paste this code into a page of the clinic website. Use the second one for patients (view-only). For your clinic's name, logo and colour, open the <a href="./embed.html" target="_blank" rel="noopener">embed kit</a>.</p>
     <div class="row"><input type="text" id="share-embed" readonly value="${esc(iframeCode(withParam(url, 'embed')))}" aria-label="Embed code"><button data-copy="share-embed">Copy</button></div>
     <div class="row"><input type="text" id="share-embed-p" readonly value="${esc(iframeCode(withParam(withParam(url, 'embed'), 'patient')))}" aria-label="Embed code for patients"><button data-copy="share-embed-p">Copy</button></div></details>`);
   $('#share-pp')?.addEventListener('change', async (e) => {
@@ -1372,10 +1625,19 @@ function wrapText(g, text, maxW) {
 }
 async function saveImage() {
   if (xo?.hasPicture()) toast('The saved image shows the 3D model only, not the patient X-ray.', 4200);
+  const out = composeImage();
+  const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `${CFG.part}-explainer-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.png`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Image saved to your downloads');
+}
+// the saved picture: the view with its numbered tags, the injury list beside it and a footer (also used in the printed handout)
+function composeImage({ list: withList = true } = {}) {
   modesty.render(scene, camera);
   const w = canvas.width, h = canvas.height, k = w / canvas.clientWidth;
   const list = injuries ? injuries.list : [];
-  const side = list.length ? Math.round(340 * k) : 0, foot = Math.round(58 * k);
+  const side = list.length && withList ? Math.round(340 * k) : 0, foot = Math.round(58 * k);
   const out = document.createElement('canvas'); out.width = w + side; out.height = h + foot;
   const g = out.getContext('2d');
   g.fillStyle = '#0b0f14'; g.fillRect(0, 0, out.width, out.height);
@@ -1423,11 +1685,7 @@ async function saveImage() {
   g.fillStyle = '#ff8a8e'; const dis = 'Educational illustration, not for diagnosis.'; g.fillText(dis, out.width - 16 * k - g.measureText(dis).width, h + 22 * k);
   g.fillStyle = '#9aa7b6'; g.font = `${11 * k}px system-ui, sans-serif`;
   g.fillText(`Anatomy: BodyParts3D, © The Database Center for Life Science, CC BY 4.0 (modified). ${CFG.modelledNote}${CFG.preview ? ' Preview, pending doctor review.' : ''}`, 16 * k, h + 42 * k);
-  const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `${CFG.part}-explainer-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.png`;
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  toast('Image saved to your downloads');
+  return out;
 }
 function openCases() {
   const list = listCases();
@@ -1624,6 +1882,7 @@ function loop(now) {
   updateTags();
   updateLabels();
   updateCube();
+  if (painOverlay) painOverlay.update();
   if (injuries) injuries.syncExtras();
   if (injuries && (state.radio || injuries.extraGroup.userData.xr)) { // implants, casts, fragments drawn by the injury layer
     for (const c of injuries.extraGroup.children) { const m = c.material; if (!m || !m.isMeshStandardMaterial) continue; patchXray(m, extraDensity(m, injuries)); setXrayState(m, state.radio); }
@@ -1644,6 +1903,7 @@ function loop(now) {
   const t0 = performance.now();
   await loadAnatomy();
   injuries = new InjuryManager(scene, meshes);
+  injuries.healOf = (inj) => (Number.isFinite(inj.hw) ? healState(healPlan(inj), inj.hw, inj.hc) : null);
   wirePose();
   setupBoneHealth();
   computeLabelAnchors(); buildLabels();
@@ -1681,10 +1941,15 @@ function loop(now) {
   if (qs.has('sel')) { select(qs.get('sel')); if (qs.has('iso')) toggleIsolate(true); if (qs.has('zoom')) { anim = null; const c = focusCenter(state.selected); const d = camera.position.clone().sub(controls.target).normalize(); camera.position.copy(c).add(d.multiplyScalar(focusRadius(state.selected) * 5 + 9)); controls.target.copy(c); } }
   if (qs.has('bone')) { bone.set(Number(qs.get('bone'))); bone.open(); syncBoneBtn(); }
   await openFromHash();
+  // a patient's pain map opened here from pain.html (#pm=): the marks on the skin, with nearby conditions to pick from
+  if (!PATIENT) painOverlay = await mountPainOverlay({ scene, camera, meshes, LIMB, COMMON, spotOn, applyCommon, flyTo, setMode, toast, canvas, center: CFG.home.target });
+  if (window.__knee) window.__knee.pain = painOverlay;
   // links from the home page and the search box on other pages: ?pick=<common injury>, ?find=<structure>
-  if (!PATIENT && qs.has('pick')) applyCommon(COMMON.find((c) => c.key === qs.get('pick') && c.limb === LIMB));
+  // embed kit (v0.43): ?injury= (same as pick=), severity=, treatment=, show=before|after, style=xray|see-through
+  const deep = linkOptions(qs);
+  if (deep.injury || deep.severity != null || deep.treatment || deep.show || deep.style) applyDeepLink(deep);
   if (qs.has('find') && meshes[qs.get('find')]) findStructure(qs.get('find'));
-  if (qs.has('pick') || qs.has('find')) { const u = new URL(location.href); u.searchParams.delete('pick'); u.searchParams.delete('find'); history.replaceState(null, '', u); }
+  if (DEEP_KEYS.some((k) => qs.has(k)) || qs.has('find')) { const u = new URL(location.href); for (const k of [...DEEP_KEYS, 'find']) u.searchParams.delete(k); history.replaceState(null, '', u); }
   mountChat({ extraContext: () => [
     LIMB === 'leg' || LIMB === 'hand' ? `Side shown: ${state.side === 'left' ? 'left' : 'right'}.` : '',
     `Mode: ${state.mode === 'injury' ? 'Injury (marking injuries)' : 'Explore'}.`,
@@ -1693,6 +1958,10 @@ function loop(now) {
     pose && pose.posed && movePanel ? `Position shown (Move panel): ${movePanel.describe()}.` : '',
   ] });
   $('#loading').classList.add('done');
+  initEmbed({ name: LIMB, getState: embedState, commands: {
+    show: (d) => applyDeepLink({ ...linkOptions(new URLSearchParams(Object.entries(d).filter(([, v]) => v != null && typeof v !== 'object').map(([k, v]) => [k, String(v)]))), replace: d.keep !== true, fromHost: true }),
+    reset: () => { injuries.set([]); state.focusInj = null; state.lastQuick = null; setBefore(false, { quiet: true }); renderInjuryList(); clearQuick(); select(null); resetView(); },
+  } });
   window.__ready = { loadMs: Math.round(performance.now() - t0) };
   requestAnimationFrame(loop);
 })();

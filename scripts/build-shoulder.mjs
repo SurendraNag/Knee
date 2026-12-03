@@ -144,6 +144,29 @@ let A, RIM, E1, E2;
 }
 // rim angle (degrees from the socket centre) in a given direction
 const rimAngle = (d) => { const phi = Math.atan2(d.dot(E2), d.dot(E1)); const k = ((phi / (Math.PI * 2)) * 48 + 48) % 48, k0 = Math.floor(k) % 48, f = k - Math.floor(k); return A[k0] * (1 - f) + A[(k0 + 1) % 48] * f; };
+// shoulder joint capsule (v0.48, for frozen shoulder): a loose sleeve from just outside the labrum to the neck of the humerus,
+// with its slack lower fold (the axillary pouch) hanging below the head. uv.x runs 0 (socket rim) to 4 (humeral neck).
+{
+  const NP = 72, NT = 22, ray = new THREE.Ray(), P = [], U = [], I = [];
+  const sideAt = (phi) => E1.clone().multiplyScalar(Math.cos(phi)).addScaledVector(E2, Math.sin(phi));
+  for (let k = 0; k <= NP; k++) for (let j = 0; j <= NT; j++) {
+    const phi = (k / NP) * Math.PI * 2, t = j / NT, side = sideAt(phi);
+    const below = Math.max(0, -side.y); // 1 at the lowest point of the rim: the axillary pouch
+    const a0 = (rimAngle(side) + 5) * D, a1 = (112 + 14 * below) * D, a = mix(a0, a1, t);
+    const dir = CUP.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)).normalize();
+    let r = HR + 0.5 + (0.25 + 1.1 * below * below) * Math.sin(Math.PI * t);
+    ray.origin.copy(HC); ray.direction.copy(dir); const h = B.humerus.raycastFirst(ray, THREE.DoubleSide);
+    if (h && h.distance < HR + 2.5 && t > 0.3) r = Math.max(r * (1 - smoothstep(0.75, 1, t)) + (h.distance + 0.2) * smoothstep(0.75, 1, t), h.distance + 0.2);
+    const p = HC.clone().addScaledVector(dir, r); P.push(p.x, p.y, p.z); U.push(t * 4, k / NP);
+  }
+  const row = NT + 1;
+  for (let k = 0; k < NP; k++) for (let j = 0; j < NT; j++) { const a = k * row + j, b = (k + 1) * row + j; I.push(a, b, b + 1, a, b + 1, a + 1); }
+  let m = normals({ positions: new Float32Array(P), indices: new Uint32Array(I) });
+  let dot = 0; for (let i = 0; i < m.positions.length; i += 3) dot += (m.positions[i] - HC.x) * m.normals[i] + (m.positions[i + 1] - HC.y) * m.normals[i + 1] + (m.positions[i + 2] - HC.z) * m.normals[i + 2];
+  if (dot < 0) { for (let t = 0; t < m.indices.length; t += 3) { const q = m.indices[t + 1]; m.indices[t + 1] = m.indices[t + 2]; m.indices[t + 2] = q; } m = normals(m); }
+  m.uvs = new Float32Array(U);
+  sweeps.shoulder_capsule = { ...m, length: 4 };
+}
 // ---------- Cartilage (modelled) ----------
 const ss = smoothstep;
 const cart = {};

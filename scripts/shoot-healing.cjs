@@ -1,0 +1,45 @@
+// Screenshots of the healing timeline (v0.45): `npx vite build && npx vite preview --port 4173`, then `node scripts/shoot-healing.cjs shots`
+const { chromium } = require('playwright');
+const OUT = process.argv[2] || 'shots';
+(async () => {
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 });
+  page.on('pageerror', (e) => console.log('pageerror:', e.message));
+  page.on('console', (m) => { if (m.type() === 'error') console.log('console:', m.text().slice(0, 300)); });
+  await page.goto('http://localhost:4173/leg.html');
+  await page.waitForFunction(() => window.__ready, null, { timeout: 90000 });
+  await page.evaluate(() => window.__knee.setMode('injury'));
+  await page.click('#inj-common button:has-text("Shin bone fracture")');
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${OUT}/h00-picked.png` });
+  await page.click('#inj-focus button:has-text("Healing week by week")');
+  await page.waitForTimeout(1200);
+  const set = async (k, name) => { await page.$eval('#heal [data-heal-w]', (r, k) => { r.value = String(k); r.dispatchEvent(new Event('input', { bubbles: true })); }, k); await page.waitForTimeout(1300); await page.screenshot({ path: `${OUT}/${name}.png` }); };
+  await set(0, 'h01-day0'); await set(4, 'h02-wk3'); await set(7, 'h03-wk8'); await set(10, 'h04-wk16'); await set(14, 'h05-1yr');
+  await page.click('#heal [data-heal-xray]'); await page.waitForTimeout(800);
+  await set(3, 'h06-xr-wk2'); await set(8, 'h07-xr-wk10'); await set(11, 'h08-xr-wk20'); await set(16, 'h09-xr-2yr');
+  await page.click('#heal [data-heal-xray]');
+  await page.selectOption('#heal [data-heal-comp]', 'nonunion'); await page.waitForTimeout(500); await set(13, 'h10-nonunion-9mo');
+  await page.click('#heal [data-heal-xray]'); await page.waitForTimeout(800); await page.screenshot({ path: `${OUT}/h11-nonunion-xr.png` }); await page.click('#heal [data-heal-xray]');
+  await page.selectOption('#heal [data-heal-comp]', 'malunion'); await page.waitForTimeout(800); await set(12, 'h12-malunion');
+  // treatment: rod
+  await page.selectOption('#heal [data-heal-comp]', '');
+  await page.click('#inj-focus button:has-text("Rod")'); await page.waitForTimeout(2000); await set(7, 'h14-rod-wk8');
+  await page.selectOption('#heal [data-heal-comp]', 'infection'); await page.waitForTimeout(800); await set(4, 'h13-infection');
+  await page.selectOption('#heal [data-heal-comp]', 'implant'); await page.waitForTimeout(800); await set(13, 'h15-implant');
+  await page.selectOption('#heal [data-heal-comp]', '');
+  const link = await page.evaluate(() => window.__knee.shareLink());
+  console.log('link', link.length);
+  const p2 = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  p2.on('pageerror', (e) => console.log('pageerror2:', e.message));
+  await p2.goto(link.replace('leg.html', 'leg.html?patient=1').replace('?patient=1?patient=1', '?patient=1'));
+  await p2.waitForFunction(() => window.__ready, null, { timeout: 90000 }); await p2.waitForTimeout(9000);
+  await p2.screenshot({ path: `${OUT}/h16-patient-phone.png` });
+  const t = await p2.evaluate(() => { const h = document.querySelector('#heal'); return h && !h.hidden ? h.innerText.slice(0, 300) : 'NO HEAL'; });
+  console.log(t);
+  const dr = await p2.evaluate(() => !!document.querySelector('#heal .hl-dr, #heal [data-heal-comp]'));
+  console.log('doctor bits on patient:', dr);
+  await p2.evaluate(() => document.querySelector('#heal').scrollIntoView()); await p2.waitForTimeout(500);
+  await p2.screenshot({ path: `${OUT}/h17-patient-card.png` });
+  await browser.close();
+})();

@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
 import './style.css';
 import { APP_VERSION } from './version.js';
+import { initEmbed } from './embed.js';
 import { pageOf, keepParams } from './catalog.js';
 import { mountSearch, mountNav } from './search.js';
 import { createModesty, modestyButton, REGIONS as PRIVATE } from './modesty.js';
@@ -449,6 +450,7 @@ function loop(now) {
   if (qs.has('find')) { const a = allParts.find((x) => x.lname === qs.get('find').toLowerCase()); if (a) { await setSystem(a.pack, true); select(a.pack, a.i, { fly: true }); anim.dur = 1; if (qs.has('only')) $('#act-only').click(); if (anim) anim.dur = 1; } }
   if (qs.has('bone')) { bone.set(Number(qs.get('bone'))); bone.open(); $('#bone-btn').setAttribute('aria-pressed', 'true'); }
   $('#loading').classList.add('done');
+  initEmbed({ name: 'body' });
   window.__body = { SEX, modesty, packs, select, setSystem, camera, controls, flyTo, goRegion };
   window.__ready = { loadMs: Math.round(performance.now() - t0) };
   requestAnimationFrame(loop);
