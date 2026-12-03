@@ -124,6 +124,16 @@ function vtube(pts, radii, seg = 16, flat = null) {
   for (const [i, s] of [[0, -1], [n - 1, 1]]) { const ci = pos.length / 3; pos.push(pts[i].x, pts[i].y, pts[i].z); for (let k = 0; k < seg; k++) { const a = i * seg + k, b = i * seg + ((k + 1) % seg); if (s > 0) idx.push(ci, a, b); else idx.push(ci, b, a); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
+// loft of rounded-rectangle sections: each { c, u, v, l, m, d } = centre, sideways and front axes, half-widths toward -u (l) and +u (m), half-depth d
+function loft(secs, seg = 32, sq = 4) {
+  const pos = [], idx = [], n = secs.length;
+  secs.forEach((S, i) => { for (let k = 0; k < seg; k++) { const th = (k / seg) * Math.PI * 2, c = Math.cos(th), sn = Math.sin(th);
+      const x = Math.sign(c) * Math.pow(Math.abs(c), 2 / sq), y = Math.sign(sn) * Math.pow(Math.abs(sn), 2 / sq);
+      const p = S.c.clone().addScaledVector(S.u, x * (x < 0 ? S.l : S.m)).addScaledVector(S.v, y * S.d); pos.push(p.x, p.y, p.z); }
+    if (i) for (let k = 0; k < seg; k++) { const a0 = (i - 1) * seg + k, a1 = (i - 1) * seg + ((k + 1) % seg), b0 = i * seg + k, b1 = i * seg + ((k + 1) % seg); idx.push(a0, a1, b0, a1, b1, b0); } });
+  for (const [i, sgn] of [[0, -1], [n - 1, 1]]) { const ci = pos.length / 3; pos.push(...secs[i].c.toArray()); for (let k = 0; k < seg; k++) { const a = i * seg + k, b = i * seg + ((k + 1) % seg); if (sgn > 0) idx.push(ci, a, b); else idx.push(ci, b, a); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
 function cyl(a, b, r, r2 = r, seg = 18) { return vtube([a, b], [r, r2], seg); }
 function disc(c, nrm, r, h, seg = 24) { return cyl(c.clone().addScaledVector(nrm, -h / 2), c.clone().addScaledVector(nrm, h / 2), r, r, seg); }
 // a closed slab from an outer and an inner copy of the same triangles (cast, brace shells, knee component)
@@ -320,6 +330,23 @@ export class TreatmentBuilder {
     this.put(vtube(pts, radii, 18, [flatDir, 0.62]), this.mats.ti);
     this.put(new THREE.SphereGeometry(radii[radii.length - 1], 12, 8).translate(...pts[pts.length - 1].toArray()), this.mats.ti);
   }
+  // tapered-wedge femoral stem: straight outer edge with a shoulder, inner edge curving down from the neck along the calcar,
+  // flat front to back, rough (bone-ingrowth) coating on the top third, polished below; returns where the neck leaves it
+  hipStem(F, cut, med) {
+    const t0 = F.tOf(cut) + 0.3, L = 13, Lm = 6.5, sections = [];
+    const O = F.lineAt(t0), mc = V(med.x, med.y, med.z * 0.3).normalize(), M = Math.max(cut.clone().sub(O).dot(mc) + 0.35, Math.min(0.95, F.radiusAt(t0 - 3) * 0.55) * 2.1); // inner edge starts under the neck cut
+    const rTop = Math.min(0.95, F.radiusAt(t0 - 3) * 0.55);
+    for (let i = 0; i <= 26; i++) { const s = (i / 26) * L, t = t0 - s, c = F.lineAt(t);
+      const u = V(med.x, med.y, med.z * 0.3).addScaledVector(F.ax, -med.dot(F.ax)).normalize(), v = F.ax.clone().cross(u).normalize();
+      const f = s / L, tip = f > 0.9 ? Math.sqrt(Math.max(0.02, 1 - ((f - 0.9) / 0.1) ** 2)) : 1;
+      const l = (rTop - (rTop - 0.32) * f) * tip; // outer (lateral) edge: straight taper
+      const curve = s < Lm ? (1 - s / Lm) ** 2.2 : 0; const m = (rTop * 0.95 - (rTop * 0.95 - 0.32) * f) * tip + (M - rTop * 0.95) * curve; // inner edge: calcar curve
+      const d = (0.62 - 0.3 * f) * tip; sections.push({ c, u, v, l, m, d, s }); }
+    const k = sections.findIndex((S) => S.s > L * 0.34);
+    this.put(loft(sections.slice(0, k + 1)), this.mats.tiRough);
+    this.put(loft(sections.slice(k)), this.mats.ti);
+    const top = sections[0]; return top.c.clone().addScaledVector(top.u, top.m * 0.55);
+  }
   hipReplacement(id, F) {
     const mesh = this.mesh(id), H = jointHead(mesh), ax = F.ax;
     const d = ax.clone().multiplyScalar(Math.cos(THREE.MathUtils.degToRad(48))).addScaledVector(H.m, Math.sin(THREE.MathUtils.degToRad(48))).normalize();
@@ -327,9 +354,8 @@ export class TreatmentBuilder {
     const rB = clamp(H.r * 0.72, 1.4, 1.8); // 28-36 mm ball
     // stem: shoulder at the cut, tapering down the canal (flat wedge, wide side to the side)
     const flat = H.m.clone().addScaledVector(ax, -H.m.dot(ax)).normalize();
-    const shoulder = cut.clone().addScaledVector(d, -0.4);
-    this.stem(F, shoulder, 12.5, 1.05, 0.38, flat);
-    this.put(cyl(cut, H.c.clone().addScaledVector(d, -rB * 0.4), 0.5, 0.42), this.mats.ti); // neck and taper
+    const neckBase = this.hipStem(F, cut, flat);
+    this.put(cyl(neckBase, H.c.clone().addScaledVector(d, -rB * 0.4), 0.55, 0.42), this.mats.ti); // neck and taper
     this.put(new THREE.SphereGeometry(rB, 40, 28).translate(...H.c.toArray()), this.mats.cocr); // ball
     // cup: porous metal shell + white plastic liner, inclined ~40 degrees, anteverted ~15 degrees
     const lat = H.m.clone().negate(); const o = ax.clone().negate().multiplyScalar(Math.cos(THREE.MathUtils.degToRad(45))).addScaledVector(lat, Math.sin(THREE.MathUtils.degToRad(45))).addScaledVector(V(0, 0, 1), 0.27).normalize();
@@ -377,7 +403,21 @@ export class TreatmentBuilder {
     for (let j = 0; j < NT; j++) for (let k = 0; k < NX; k++) { const a = grid[j][k], b = grid[j][k + 1], c = grid[j + 1][k], dd = grid[j + 1][k + 1]; if (!a || !b || !c || !dd) continue;
       tri.push(vi(j, k), vi(j + 1, k), vi(j, k + 1), vi(j, k + 1), vi(j + 1, k), vi(j + 1, k + 1)); }
     if (tri.length) { this.put(slab(outer, inner, tri), this.mats.cocrDouble); }
+    this.patellaButton(ant);
     return { femurBottom: ymin - 0.38 };
+  }
+  // kneecap resurfacing: back of the kneecap cut flat, a white plastic dome with three short pegs fixed to it
+  patellaButton(ant) {
+    const pm = this.mesh('patella'); if (!pm) return;
+    const P = pm.geometry.attributes.position.array, back = V(0, 0, -ant); let c = V(), n = 0;
+    for (let i = 0; i < P.length; i += 3) { c.x += P[i]; c.y += P[i + 1]; c.z += P[i + 2]; n++; } c.divideScalar(n);
+    let far = -Infinity; for (let i = 0; i < P.length; i += 3) far = Math.max(far, (P[i + 2] - c.z) * back.z);
+    const base = c.clone().addScaledVector(back, far - 0.35), r = 1.35, h = 0.75; // about 3.5 mm of bone removed, 27 mm button
+    const dome = new THREE.SphereGeometry(1, 36, 14, 0, Math.PI * 2, 0, Math.PI / 2); dome.scale(r, h, r);
+    dome.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), back)); dome.translate(...base.toArray());
+    this.put(dome, this.mats.poly); this.put(disc(base, back, r, 0.04, 36), this.mats.poly);
+    for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 + 0.5, q = base.clone().add(V(Math.cos(a) * 0.65, Math.sin(a) * 0.65, 0));
+      this.put(cyl(q, q.clone().addScaledVector(back, -0.6), 0.2, 0.17, 12), this.mats.poly); }
   }
   kneeTibial(id, F) {
     const mesh = this.mesh(id), g = mesh.geometry; if (!g.boundingBox) g.computeBoundingBox();

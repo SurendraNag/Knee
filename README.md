@@ -489,6 +489,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
+- v0.38.1-preview: hip replacement stem reshaped like a real tapered-wedge stem (wide at the top with a curved inner edge, flat front to back, rough coated top third, polished below), and the hip view opens wider so the whole stem shows. Knee replacement now keeps the kneecap and shows a white plastic button (dome with three pegs) on its back, the usual kneecap resurfacing; the knee view opens see-through. **For doctor review**: stem size and shape, whether to show kneecap resurfacing by default (some surgeons leave the kneecap unresurfaced).
 - v0.38.0-preview: **Move** panel on the Hand and Skull and face pages: bend the wrist, curl, spread and point the
   fingers, move the thumb across the palm, nod, turn and tilt the head and open the mouth, with quick positions and a play
   button. Injuries, labels, links and cases work on the moved model. See *Moving the hand, fingers and head*, including what
