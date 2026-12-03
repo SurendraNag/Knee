@@ -410,6 +410,24 @@ above the toolbar (it ran under the toolbar on desktop). On phones the data cred
 
 For doctor review: the wording "Before" / "After treatment" and of the patient replay.
 
+## Frozen shoulder, trigger finger and De Quervain's (v0.48.0-preview)
+
+Three common clinic conditions that needed new (modelled, simplified) anatomy:
+
+- **Shoulder joint capsule** (`shoulder.html`): a loose sleeve from just outside the labrum to the neck of the humerus, with its
+  slack lower fold (axillary pouch). New type **Frozen shoulder (adhesive capsulitis)**: the whole capsule tightens round the head
+  (the pouch shrinks) and turns inflamed red; quick pick **Frozen shoulder** (hides the cuff and biceps tendons to show it).
+- **A1 pulleys** (`hand.html`): a short band over the flexor tendons on the palm side of each knuckle, thumb and four fingers.
+  New type **Trigger finger**: the pulley at the tapped knuckle thickens and reddens; quick pick **Trigger finger** (ring finger).
+- **First dorsal compartment** (`hand.html`): the tunnel over the radial styloid for abductor pollicis longus and extensor pollicis
+  brevis. New type **De Quervain's tenosynovitis**: the tunnel swells; quick pick **De Quervain's tenosynovitis**.
+
+Each has its own recovery plan (freezing, frozen and thawing phases; splint, injection or release). Built in
+scripts/build-shoulder.mjs and scripts/build-hand.mjs (the shoulder and hand data are rebuilt). The tendons themselves are the
+BodyParts3D muscles, which are hidden in Injury mode, so the pulley and tunnel are drawn on their own.
+
+For doctor review: the shapes and positions (pulley size, tunnel length, capsule extent), the wording and the phases and times.
+
 ## Recovery plan, home exercises and printed handout (v0.47.0-preview)
 
 The injury card has **Recovery plan and exercises ›** (patients see **Your recovery plan and exercises ›** in their link). It
@@ -603,6 +621,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
+- v0.48.0-preview: **frozen shoulder, trigger finger and De Quervain's** (from the two-surgeon review): modelled shoulder joint capsule, A1 pulleys and first dorsal compartment, three new injury types, quick picks and recovery plans. For doctor review.
 - v0.47.0-preview: **recovery plan, home exercises and printed handout** (from the two-surgeon review): the journey from injury to return to sport for 27 conditions, 60 home exercises, a printable patient handout with a QR code. See "Recovery plan" above. For doctor and physiotherapist review.
 - v0.46.0-preview: **children's fractures** (from the two-surgeon review): buckle, greenstick and growth-plate (Salter-Harris I to V) types and 11 quick picks, see "Children's fractures" above. For doctor review.
 - v0.42.0-preview: **attachment check**: an automatic check that every tendon, ligament and muscle reaches its bone (305 attachments in the leg, shoulder, hand, spine and head models), with a close-up picture of each (see "Attachment check" above). Found and fixed: the three bands of the inner ankle ligament (deltoid ligament) started under the tip of the inner ankle bone instead of on it; they now fan out from the inner face of the medial malleolus to the navicular, the heel bone and the back of the talus. Two left as they are, both expected: the serratus anterior's lower slips end 3 mm from the ribs (the shoulder model only has the upper ribs), and palmaris longus ends 5 mm short of the flexor retinaculum (it really ends in the palm's fascia, which is not modelled). **For doctor review**: all close-ups; the check cannot judge appearance.

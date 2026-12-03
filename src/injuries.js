@@ -9,7 +9,9 @@ import { TreatmentBuilder } from './treatments.js';
 const MAX = 6;
 export const T = {
   G1: 1, G2: 2, G3: 3, // ligament / tendon
-  TENDINO: 4, // tendon (v0.37): tendinopathy, worn and thickened from overuse, no clean tear
+  TENDINO: 4, // tendon (v0.37)
+  FROZEN: 6, TRIGGER: 7, TENOSYN: 8, // (v0.48) frozen shoulder on the joint capsule, trigger finger on an A1 pulley, De Quervain's in the thumb tendon tunnel
+  // TENDINO: tendinopathy, worn and thickened from overuse, no clean tear
   SPLIT: 11, BUCKET: 12, FLAP: 13, // meniscus
   BRUISE: 21, STRESS: 22, HAIRLINE: 23, DISPLACED: 24, SHATTERED: 25, // bone
   ARTHRITIS: 26, SLIP: 27, DISLOC: 28, // DISLOC (v0.30): a bone moved out of its joint
@@ -150,6 +152,15 @@ export const INJURY_TYPES = {
     { type: T.VTEAR, label: 'Torn blood vessel', sub: 'Bleeding', say: (s) => `The ${s} is torn here, which causes bleeding.` },
     { type: T.CLOT, label: 'Blood clot', sub: 'Vessel blocked', say: (s) => `A blood clot is blocking the ${s} here. In a deep leg vein this is a deep vein thrombosis (DVT), a risk after leg injuries, operations and long rest in bed.` },
   ],
+  jointcapsule: [
+    { type: T.FROZEN, label: 'Frozen shoulder (adhesive capsulitis)', sub: 'Capsule inflamed, thick and tight', say: (s) => `The ${s} has become inflamed, thickened and tight (frozen shoulder, or adhesive capsulitis), and its loose lower fold has shrunk. The shoulder becomes painful and then stiff in every direction, especially turning the arm out. It goes through a painful "freezing" phase, a stiff "frozen" phase and a slow "thawing" phase, and most people recover over one to three years. It is more common between 40 and 60 and with diabetes or thyroid disease.` },
+  ],
+  pulley: [
+    { type: T.TRIGGER, label: 'Trigger finger', sub: 'Thick pulley, tendon catches', say: (s) => `The ${s} at this knuckle has thickened, and the finger-bending tendon under it has swollen into a small lump (nodule), so the tendon catches as it slides through. The finger clicks or locks bent and may need pushing straight (trigger finger, or stenosing tenosynovitis). A splint or a steroid injection often helps; if not, a small operation releases the pulley.` },
+  ],
+  sheath: [
+    { type: T.TENOSYN, label: "De Quervain's tenosynovitis", sub: 'Tunnel and tendon sheath swollen', say: () => "The tunnel over the thumb-side tip of the radius and the slippery sheath of the two thumb tendons inside it have become swollen and thickened, so the tendons rub as they glide (De Quervain's tenosynovitis). The thumb side of the wrist hurts when gripping, lifting or moving the thumb, often in new parents and with repeated thumb use. Rest in a thumb splint, changing how you lift, and a steroid injection help most people; if not, a small operation opens the tunnel." },
+  ],
   ligament: [
     { type: T.G1, label: 'Mild sprain (grade I)', sub: 'Stretched, not torn', say: (s) => `The ${s} is stretched but not torn. This kind of injury often heals with rest and exercises; your clinician will say what applies to you.` },
     { type: T.G2, label: 'Partial tear (grade II)', sub: 'Some fibres torn', say: (s) => `The ${s} is partly torn: some of its fibres are frayed and broken, so it is looser and weaker.` },
@@ -228,7 +239,7 @@ export const INJURY_TYPES = {
 export const injuryKind = (id) => {
   let k = STRUCTURES[id]?.injury || STRUCTURES[id]?.kind;
   if (k === 'artery' || k === 'vein') k = 'vessel';
-  return k === 'muscle' || k === 'skin' || k === 'nerve' || k === 'vessel' || k === 'bone' || k === 'ligament' || k === 'tendon' || k === 'meniscus' || k === 'labrum' || k === 'disc' || k === 'spinaldisc' || k === 'jawdisc' ? k : null;
+  return k === 'muscle' || k === 'skin' || k === 'nerve' || k === 'vessel' || k === 'bone' || k === 'ligament' || k === 'tendon' || k === 'meniscus' || k === 'labrum' || k === 'disc' || k === 'spinaldisc' || k === 'jawdisc' || k === 'jointcapsule' || k === 'pulley' || k === 'sheath' ? k : null;
 };
 export const typeInfo = (kind, type) => INJURY_TYPES[kind].find((t) => t.type === type);
 // The injury types offered for one structure: a structure can narrow its kind's list with `injuryTypes` (for example, no
@@ -659,6 +670,8 @@ for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
       injPos += (perp * (1.0 - cos(a)) + perp2 * sin(a) * 0.6) * 0.55 * k;
     }
   }
+  if (ty == 6) { injPos = cen + (injPos - cen) * (1.0 - 0.09 * min(AM, 1.8)); } // frozen shoulder: the whole capsule tightens round the head
+  if (ty == 7 || ty == 8) { float w = 1.0 - smoothstep(0.3, 1.6, ad); injPos = cen + (injPos - cen) * (1.0 + (ty == 7 ? 0.3 : 0.38) * AM * w); } // thickened pulley or tunnel
   if (ty == 11) { float w = 1.0 - smoothstep(0.0, 0.7, ad);
     injPos += tg * sg * 0.22 * w * smoothstep(0.2, 0.7, aRad); }
   if (ty == 12) { float env = 1.0 - smoothstep(0.9, 1.7, ad);
@@ -683,6 +696,10 @@ const SWEEP_FRAG = /* glsl */ `
     if (ty == 4) { float w = 1.0 - smoothstep(0.2, 1.3, ad); // dull, yellowish, with small new vessels
       float vess = 1.0 - smoothstep(0.0, 0.05, abs(inz(vec3(vIV * 9.0, vIU * 7.0, uInjB[i].x)) - 0.5));
       col = mix(col, vec3(0.80, 0.68, 0.50), w * 0.65); col = mix(col, vec3(0.70, 0.22, 0.22), vess * w * 0.55); }
+    if (ty == 6) { float vess = 1.0 - smoothstep(0.0, 0.06, abs(inz(vec3(vIV * 11.0, vIU * 5.0, uInjB[i].x)) - 0.5));
+      col = mix(col, vec3(0.86, 0.50, 0.46), 0.6); col = mix(col, vec3(0.68, 0.18, 0.2), vess * 0.6); }
+    if (ty == 7 || ty == 8) { float w = 1.0 - smoothstep(0.3, 1.6, ad); col = mix(col, vec3(0.84, 0.50, 0.44), w * 0.7);
+      col = mix(col, vec3(0.66, 0.2, 0.2), w * 0.5 * (1.0 - smoothstep(0.0, 0.06, abs(inz(vec3(vIV * 9.0, vIU * 7.0, uInjB[i].x)) - 0.5)))); }
     if (ty == 2) { float w = 1.0 - smoothstep(0.0, 0.55, ad);
       if (w > 0.05 && inz(vec3(vIV * 46.0, 0.0, uInjB[i].x)) > 0.74 - 0.16 * w) discard;
       col = mix(col, vec3(0.72, 0.35, 0.33), w * 0.6); }

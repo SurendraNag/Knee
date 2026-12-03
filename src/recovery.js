@@ -267,6 +267,26 @@ export const PLANS = {
     { name: 'Back to play', when: 'Weeks 4 to 10', text: 'Children usually get their movement back by themselves through play; formal physiotherapy is seldom needed.' },
     { name: 'Growth checks', when: 'Months 3 to 12', text: 'Growth-plate injuries are checked with X-rays to make sure the bone keeps growing straight and evenly.', criteria: ['Back to sport usually 2 to 6 weeks after the cast comes off', 'Tell the doctor if the limb looks crooked or shorter later'] },
   ] }),
+  frozenShoulder: P({ title: 'Frozen shoulder', limb: 'arm', stages: [
+    { name: 'Freezing', when: 'About 2 to 9 months', text: 'Pain, often worse at night, and the shoulder slowly stiffens. Pain relief, and a steroid injection into the joint, ease this phase the most. Gentle movement within comfort; forcing it hurts.', ex: ['pendulum', 'table-slide', 'scap-squeeze'] },
+    { name: 'Frozen', when: 'About 4 to 12 months', text: 'Less pain but very stiff, especially turning the arm out and reaching behind the back. Daily stretching keeps the movement you have and helps it return.', ex: ['table-slide', 'wall-walk', 'er-stick', 'cross-stretch'] },
+    { name: 'Thawing', when: 'About 6 months to 2 years or more', text: 'Movement slowly comes back. Strength exercises are added as it frees up. If it stays stuck, a hydrodilatation (stretching the capsule with fluid), manipulation under anaesthetic or a keyhole release can help.', ex: ['wall-walk', 'er-stick', 'band-er', 'band-ir', 'band-row'] },
+    { name: 'Outlook', when: '1 to 3 years', criteria: ['Most people get back most of their movement', 'A little stiffness can remain but rarely limits daily life', 'The other shoulder is affected later in some people'] },
+  ] }),
+  triggerFinger: P({ title: 'Trigger finger', limb: 'arm', both: true, opDefault: false, stages: [
+    { name: 'What it is', when: 'Weeks to months', text: 'The tendon catches in its pulley at the base of the finger; the finger clicks or locks, worst in the morning.' },
+    { name: 'Splint and injection', nonop: true, when: 'Weeks 0 to 12', text: 'A small splint that keeps the knuckle straight at night, and a steroid injection into the tendon sheath, settle it in many people (an injection works in about 6 to 7 out of 10).', ex: ['tendon-glide', 'finger-block'] },
+    { name: 'Operation: trigger finger release', op: true, when: 'If it keeps locking', text: 'The A1 pulley is cut through a small cut in the palm (or with a needle) under local anaesthetic, so the tendon glides freely. Day case.' },
+    { name: 'After the release', op: true, when: 'Weeks 0 to 4', text: 'Move the finger fully from the first day; keep the wound clean and dry until it heals.', ex: ['tendon-glide', 'finger-block', 'grip'] },
+    { name: 'Outlook', when: 'Weeks', criteria: ['No more catching or locking', 'Full bending and straightening', 'Back to normal use, grip strength over a few weeks'] },
+  ] }),
+  deQuervain: P({ title: "De Quervain's tenosynovitis", limb: 'arm', both: true, opDefault: false, stages: [
+    { name: 'What it is', when: 'Weeks to months', text: 'The two thumb tendons rub in a thickened tunnel at the wrist. Pain on the thumb side of the wrist when gripping or lifting.' },
+    { name: 'Rest the tendons', nonop: true, when: 'Weeks 0 to 6', text: 'A splint that holds the thumb and wrist still, lifting with the palm up and the thumb tucked in (for example lifting a baby under the bottom), and pain relief. A steroid injection into the tunnel helps most people.', ex: ['thumb-opp', 'wrist-rom'] },
+    { name: 'Operation: tunnel release', op: true, when: 'If it does not settle after months', text: 'The roof of the tunnel is opened under local anaesthetic, taking care of the small skin nerve beside it. Day case.' },
+    { name: 'Strength', when: 'Weeks 4 to 12', text: 'Build grip and thumb strength gradually as the pain settles.', ex: ['grip', 'thumb-iso', 'wrist-rom', 'forearm-turn'] },
+    { name: 'Outlook', when: 'Most settle within weeks to a few months', criteria: ['Gripping and lifting without pain', 'Thumb use back to normal'] },
+  ] }),
   facial: P({ title: 'Face or skull injury', limb: 'head', stages: [
     { name: 'Injury', when: 'Day 0', text: 'Swelling and bruising peak at 2 to 3 days. Keep the head raised and use cold packs.' },
     { name: 'Treatment', when: 'Days 0 to 14', text: 'Many breaks heal on their own; a break that is out of line is set, sometimes with small plates. Soft food for a jaw fracture.' },
@@ -299,6 +319,7 @@ const BY_KEY = {
   'tennis-elbow': 'elbowTendinopathy', 'golfers-elbow': 'elbowTendinopathy', 'carpal-tunnel': 'carpalTunnel', 'cubital-tunnel': 'carpalTunnel',
   'shoulder-arthritis': 'handOA', 'ac-joint-arthritis': 'handOA', 'elbow-arthritis': 'handOA', 'thumb-base-arthritis': 'handOA', 'heberden-nodes': 'handOA', 'bouchard-nodes': 'handOA', 'rheumatoid-hand': 'handOA', 'wrist-arthritis': 'handOA', 'shoulder-replacement': 'handOA',
   'skiers-thumb': 'sprainArm', 'tfcc-tear': 'sprainArm', 'scapholunate-tear': 'sprainArm', 'elbow-ucl-tear': 'sprainArm', 'mallet-finger': 'sprainArm',
+  'frozen-shoulder': 'frozenShoulder', 'trigger-finger': 'triggerFinger', 'de-quervain': 'deQuervain',
   'herniated-disc-l4-l5': 'sciatica', 'herniated-disc-l5-s1': 'sciatica', 'annular-tear': 'backPain', 'worn-disc': 'backPain', 'facet-arthritis': 'backPain', 'low-back-strain': 'backPain', 'si-joint-sprain': 'backPain', 'sacroiliitis': 'backPain', 'spondylolysis': 'backPain',
   'spinal-stenosis': 'stenosis', 'spondylolisthesis': 'stenosis', 'neck-disc-herniation': 'neck', 'whiplash': 'neck', 'neck-arthritis': 'neck',
   'compression-fracture': 'spineFracture', 'rib-fracture': 'spineFracture', 'pelvic-fracture': 'spineFracture', 'acetabulum-fracture': 'hipFracture',
@@ -324,6 +345,9 @@ export function planFor({ key, kind, type, limb, kids }) {
   if (kind === 'meniscus') return arm ? PLANS.sprainArm : PLANS.meniscus;
   if (kind === 'labrum') return arm ? PLANS.shoulderInstability : PLANS.hipOA;
   if (kind === 'muscle') return PLANS.muscleStrain;
+  if (kind === 'jointcapsule') return PLANS.frozenShoulder;
+  if (kind === 'pulley') return PLANS.triggerFinger;
+  if (kind === 'sheath') return PLANS.deQuervain;
   return null;
 }
 // a plan used on the arm pages keeps its own red flags; the generic "dislocation" plan follows the page
