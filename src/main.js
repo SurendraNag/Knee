@@ -654,16 +654,25 @@ function otaTag(inj) {
   const g = meshes[inj.id].geometry; if (!g.boundingBox) g.computeBoundingBox();
   const o = otaCode(LIMB, inj.id, inj.type, inj.anchor.p, g.boundingBox, inj.k);
   if (!o) return jointTag(inj, g.boundingBox);
+  if (!o.ok) return ''; // a code no doctor has checked yet is not shown (one wrong code costs trust in the rest)
   const tip = `${o.code.startsWith('AO') ? '' : 'AO/OTA '}${o.code}: ${o.name}.${o.ok ? '' : ' Numbering follows the compendium; a doctor still needs to check this code.'} Shown to clinicians only. ${OTA_CREDIT}`;
   return ` <span class="ota${o.ok ? '' : ' unchecked'}" title="${esc(tip)}">${o.code.startsWith('AO') ? '' : 'AO/OTA '}${esc(o.code)}${o.ok ? '' : '?'}</span>`;
 }
 // ICD-10-CM code and grade beside a cartilage or arthritis condition: for clinicians only
 function jointTag(inj, box) {
-  const o = jointCode(LIMB, inj.id, inj.type, inj.anchor.p, box, inj.k, CFG.sides === false ? null : state.side);
+  let o = jointCode(LIMB, inj.id, inj.type, inj.anchor.p, box, inj.k, CFG.sides === false ? null : state.side);
   if (!o) return '';
-  const label = [o.code && `ICD-10 ${o.code}${o.ok ? '' : '?'}`, o.grade].filter(Boolean).join(' · ');
+  if (!o.ok) o = { ...o, code: null }; // unchecked ICD-10 code: hidden until a doctor checks it; the grade still shows
+  const label = [o.code && `ICD-10 ${o.code}`, o.grade].filter(Boolean).join(' · ');
+  if (!label) return '';
   const tip = `${o.code ? `ICD-10-CM ${o.code}: ${o.name}.${o.ok ? '' : ' A doctor still needs to check this code.'} ` : ''}${o.grade ? `${o.grade}. ` : ''}Shown to clinicians only. ${GRADE_NOTE}`;
-  return ` <span class="ota${o.ok ? '' : ' unchecked'}" title="${esc(tip)}">${esc(label)}</span>`;
+  return ` <span class="ota" title="${esc(tip)}">${esc(label)}</span>`;
+}
+// Cards show the first sentence (about two lines); the rest (treatment, outlook) opens with "More"
+function shortCard(text) {
+  const m = text.match(/^(.{40,}?[.!?])\s+(?=[A-Z(])/);
+  if (!m || text.length - m[0].length < 40) return text;
+  return `${m[1]} <details class="inj-rest"><summary>More</summary>${text.slice(m[0].length)}</details>`;
 }
 function renderInjuryList() {
   const list = injuries ? injuries.list : [];
@@ -672,7 +681,7 @@ function renderInjuryList() {
     // one condition shown on several bones (for example rheumatoid knuckles): explain it once, then point back to it
     const first = inj.k ? list.findIndex((x) => x.k === inj.k && x.type === inj.type) : i;
     if (first >= 0 && first < i) return `<li class="same"><span class="num">${i + 1}</span><span><b>${s.title}.</b>${otaTag(inj)} <span class="muted">Same condition as ${first + 1}.</span></span><button class="rm" data-rm="${i}" aria-label="Remove injury ${i + 1}">×</button></li>`;
-    return `<li><span class="num">${i + 1}</span><span><b>${s.title}.</b>${otaTag(inj)} ${s.text}${moreLink(inj)}</span><button class="rm" data-rm="${i}" aria-label="Remove injury ${i + 1}">×</button></li>`; }).join('');
+    return `<li><span class="num">${i + 1}</span><span><b>${s.title}.</b>${otaTag(inj)} ${shortCard(s.text)}${moreLink(inj)}</span><button class="rm" data-rm="${i}" aria-label="Remove injury ${i + 1}">×</button></li>`; }).join('');
   $('#inj-list').querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { recordInj(); injuries.remove(Number(b.dataset.rm)); state.lastQuick = null; $('#inj-move').hidden = true; renderInjuryList(); }));
   // tags
   const tags = $('#tags');

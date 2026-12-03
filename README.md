@@ -455,6 +455,9 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
   hamstring strain, calf strain, bruised thigh (dead leg), compartment syndrome of the shin, crushed lower leg (crushed
   muscle, shin bone in several pieces, broken fibula), open fracture of the shin, DVT, fibular nerve injury (foot drop),
   low back muscle strain and crushed fingertip. All soft tissue injuries and their wording are for doctor review.
+- v0.34.3-preview: two-line injury cards: each card shows its first sentence and opens the rest (treatment, outlook) with
+  **More**; AO/OTA and ICD-10 codes that no doctor has checked yet (the ones marked `?`) are no longer shown, only checked
+  codes and grades.
 - v0.34.2-preview: fixes from the two-surgeon review (AI-simulated): bone health no longer puts dark spots on the outside
   of the bones (they looked like a tumour or infection; a thin bone looks almost normal from outside); severe "bone on
   bone" arthritis now closes the joint gap where the cartilage is gone, with bigger spurs; the Ask AI button moves left of

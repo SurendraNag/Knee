@@ -391,3 +391,9 @@ html:not(.patient) body.mode-injury .show-chip { left: var(--hist-right, 232px);
 /* the whole-body page has its meter on the right, where the Ask AI button sits */
 html.bh-open .body-app .chat-fab { display: none; }
 #inj-list .muted { color: var(--muted); }
+/* two-line injury cards: the rest of the text opens with "More" */
+.inj-rest { display: inline; }
+.inj-rest > summary { display: inline; cursor: pointer; color: var(--accent); font-weight: 600; list-style: none; margin-left: 4px; }
+.inj-rest > summary::-webkit-details-marker { display: none; }
+.inj-rest[open] { display: block; margin-top: 4px; }
+.inj-rest[open] > summary { display: none; }
