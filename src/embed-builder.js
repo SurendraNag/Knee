@@ -6,7 +6,8 @@ import { PAGES, COMMON } from './catalog.js';
 
 const $ = (s) => document.querySelector(s);
 const BASE = new URL('./', location.href).href;
-const PUBLIC_BASE = /^(localhost|127\.|\[::1\])/.test(location.hostname) ? 'https://knee.surendranag.workers.dev/' : BASE;
+// snippets point at the live site, or at this copy when it is a released version on Cloudflare (each release has its own link)
+const PUBLIC_BASE = /\.workers\.dev$/.test(location.hostname) ? BASE : 'https://knee.surendranag.workers.dev/';
 const DEFAULT_ACCENT = '#3d8bff';
 const SANDBOX = 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals';
 const EXTRA = [
