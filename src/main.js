@@ -33,6 +33,7 @@ import { mountMovePanel } from './move-panel.js';
 import { XRAY, XRAY_DENSITY, patchXray, setXrayState, extraDensity } from './xray.js';
 import { mountXrayOverlay } from './xray-overlay.js';
 import { mountPainOverlay } from './pain-overlay.js';
+import { mountPainMarking } from './pain-mark.js';
 import { BONE_LOSS, patchBoneHealth, mountBoneHealth, WEDGES, makeCollapse, SPINE_ORDER, wedgeAmount, stageOf, tScoreOf } from './bone-health.js';
 lockPageZoom();
 export { APP_VERSION };
@@ -105,6 +106,7 @@ const meshes = {}; // id -> mesh
 const state = { hidden: new Set(), vessels: true, peel: 2, xray: false, radio: false, selected: null, isolate: false, labels: false, spread: 0, mode: 'explore', step: 1, injTarget: null, injType: null, joint: null, tissues: null };
 let injuries = null;
 let painOverlay = null; // the patient's pain marks (pain-overlay.js)
+let painMark = null; // Pain mode: mark where it hurts on this page (pain-mark.js)
 
 // ---------- Move panel (hand and head pages): bend the wrist and fingers, or the head, neck and jaw (pose.js) ----------
 let pose = null, movePanel = null;
@@ -512,6 +514,7 @@ canvas.addEventListener('pointercancel', () => { down = null; });
 canvas.addEventListener('pointerup', (e) => {
   if (!down || !e.isPrimary) return;
   const d = down; down = null;
+  if (state.mode === 'pain') return; // Pain mode handles its own taps and strokes (pain-mark.js)
   pose?.refit();
   if (!isTap(d, e) || drawing()) return; // while drawing a fracture line, a tap off the bone does nothing
   const r = canvas.getBoundingClientRect();
@@ -621,8 +624,9 @@ function injuryHit() {
 const injUndo = [], injRedo = [];
 function updateInjHist() {
   const h = $('#hist'); if (!h) return;
-  h.hidden = state.mode !== 'injury' || PATIENT;
-  $('#h-undo').disabled = !injUndo.length; $('#h-redo').disabled = !injRedo.length;
+  h.hidden = !(state.mode === 'injury' || state.mode === 'pain') || PATIENT;
+  const pm = state.mode === 'pain' && painMark;
+  $('#h-undo').disabled = pm ? !painMark.canUndo : !injUndo.length; $('#h-redo').disabled = pm ? !painMark.canRedo : !injRedo.length;
   placeInjHist();
 }
 function placeInjHist() { // just below the mode buttons, wherever they wrap to
@@ -643,9 +647,15 @@ function mountInjHist() {
   h.innerHTML = `<button id="h-undo" disabled aria-label="Undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Undo</span></button>`
     + `<button id="h-redo" disabled aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><span>Redo</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
   document.querySelector('.modes').after(h);
-  $('#h-undo').addEventListener('click', injUndoStep);
-  $('#h-redo').addEventListener('click', injRedoStep);
+  $('#h-undo').addEventListener('click', () => (state.mode === 'pain' ? painMark?.undo() : injUndoStep()));
+  $('#h-redo').addEventListener('click', () => (state.mode === 'pain' ? painMark?.redo() : injRedoStep()));
   addEventListener('keydown', (e) => {
+    if (state.mode === 'pain' && painMark && (e.ctrlKey || e.metaKey) && !e.altKey) {
+      const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) && t.type !== 'range') return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); painMark.undo(); } else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); painMark.redo(); }
+      return;
+    }
     if (state.mode !== 'injury' || !(e.ctrlKey || e.metaKey) || e.altKey) return;
     const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     const k = e.key.toLowerCase();
@@ -657,14 +667,34 @@ function mountInjHist() {
 
 // ---------- injury mode ----------
 function setMode(mode) {
+  if (mode === 'pain' && !painMark) mode = 'explore';
+  const wasPain = state.mode === 'pain';
+  if (wasPain && mode !== 'pain') { painMark.leave(); leavePainView(); }
   state.mode = mode;
   document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
   document.body.classList.toggle('mode-injury', mode === 'injury');
+  document.body.classList.toggle('mode-pain', mode === 'pain');
   $('#injury').classList.toggle('hidden', mode !== 'injury');
   // vessels and nerves hide in injury mode so ligaments and bones are easy to reach (the button brings them back)
   if (mode === 'injury') { select(null); setVessels(false); setStep(state.injTarget ? 2 : 1); }
+  else if (mode === 'pain') { if (!wasPain) { closePopovers(); select(null); setTraceNext(false); setHighlight(null); enterPainView(); painMark.enter(); } frameFreeArea(); }
   else { setTraceNext(false); setVessels(true); setHighlight(null); frameFreeArea(); }
   updateInjHist();
+}
+// Pain mode marks the skin: show it, solid, at rest (no X-ray, no peeled layers, no spread, no moved fingers or head);
+// the Layers and see-through settings come back on leaving
+let painSaved = null;
+function enterPainView() {
+  painSaved = { peel: state.peel, xray: state.xray, radio: state.radio, tissues: state.tissues };
+  state.peel = 0; $('#peel').value = '0'; state.xray = false; state.radio = false; state.tissues = null; state.hidden.delete('skin');
+  if (state.spread) { state.spread = 0; const sp = $('#spread'); if (sp) sp.value = '0'; applySpread(); }
+  if (pose?.posed) pose.reset();
+  applyVisibility();
+}
+function leavePainView() {
+  const s = painSaved; painSaved = null; if (!s) return;
+  state.peel = s.peel; $('#peel').value = String(s.peel); state.xray = s.xray; state.radio = s.radio; state.tissues = s.tissues;
+  applyVisibility();
 }
 function setStep(n) {
   state.step = n;
@@ -1764,7 +1794,7 @@ function frameFreeArea() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   document.documentElement.style.setProperty('--tbh', `${$('.toolbar').offsetHeight}px`);
   const top = $('.modes').getBoundingClientRect().bottom + 8;
-  const info = state.mode === 'injury' ? $('#injury') : $('#info');
+  const info = state.mode === 'injury' ? $('#injury') : state.mode === 'pain' && painMark ? painMark.panel : $('#info');
   const phone = w <= 760;
   let bottom = $('.toolbar').getBoundingClientRect().top - 8;
   if (phone && !info.classList.contains('hidden')) bottom = info.getBoundingClientRect().top - 8;
@@ -1883,6 +1913,7 @@ function loop(now) {
   updateLabels();
   updateCube();
   if (painOverlay) painOverlay.update();
+  painMark?.update();
   if (injuries) injuries.syncExtras();
   if (injuries && (state.radio || injuries.extraGroup.userData.xr)) { // implants, casts, fragments drawn by the injury layer
     for (const c of injuries.extraGroup.children) { const m = c.material; if (!m || !m.isMeshStandardMaterial) continue; patchXray(m, extraDensity(m, injuries)); setXrayState(m, state.radio); }
@@ -1944,6 +1975,13 @@ function loop(now) {
   // a patient's pain map opened here from pain.html (#pm=): the marks on the skin, with nearby conditions to pick from
   if (!PATIENT) painOverlay = await mountPainOverlay({ scene, camera, meshes, LIMB, COMMON, spotOn, applyCommon, flyTo, setMode, toast, canvas, center: CFG.home.target });
   if (window.__knee) window.__knee.pain = painOverlay;
+  // Pain mode (v0.53): mark where it hurts on this page and send it to the doctor (not in the patient view of a clinician's link)
+  if (!PATIENT) {
+    painMark = mountPainMarking({ camera, canvas, controls, meshes, LIMB, flyTo, toast, openDialog, closeDialog, embedded: EMBED,
+      getSide: () => state.side || 'right', frame: frameFreeArea, onHistory: updateInjHist });
+    if (painMark) { $('[data-mode=pain]').addEventListener('click', () => setMode('pain')); if (window.__knee) window.__knee.painMark = painMark; }
+    if (painMark && qs.get('mode') === 'pain' && !painOverlay) setMode('pain');
+  }
   // links from the home page and the search box on other pages: ?pick=<common injury>, ?find=<structure>
   // embed kit (v0.43): ?injury= (same as pick=), severity=, treatment=, show=before|after, style=xray|see-through
   const deep = linkOptions(qs);
