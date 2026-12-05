@@ -24,6 +24,10 @@ export const T = {
   NBRUISE: 51, NCUT: 52, VTEAR: 53, CLOT: 54, NCOMP: 55, // NCOMP (v0.37): a nerve squeezed in a tunnel
   // after treatment (v0.24): drawn as extra parts (metal, cast, brace) on top of the anatomy
   PLATE: 61, ROD: 62, SCREWS: 63, CAST: 64, BRACE: 65, GRAFT: 66, REPLACE: 67,
+  // more operations (v0.51, simplified illustrations for doctor review): stitched repair (meniscus, tendon, ligament, labrum;
+  // anchors where it is fixed to bone), trimmed meniscus, injection, spinal fusion (screws, rods, cage), kyphoplasty (cement),
+  // tension-band wiring, pins (K-wires), external fixator, release (carpal tunnel, trigger finger), discectomy
+  REPAIR: 101, TRIM: 102, INJECT: 103, FUSION: 104, CEMENT: 105, TBW: 106, KWIRE: 107, EXFIX: 108, RELEASE: 109, DECOMP: 110,
   // cartilage behind the kneecap (v0.26): chondromalacia patella, grades I to IV (modified Outerbridge), drawn on the
   // patellar cartilage, which shares the kneecap's injury slots
   CM1: 71, CM2: 72, CM3: 73, CM4: 74,
@@ -47,15 +51,31 @@ export const CART_TYPES = new Set([26, 71, 72, 73, 74, 75, 76, 77, 78, 79, 81, 8
 export const SEV_DEFAULT = 50;
 export const sevOf = (inj) => (inj && Number.isFinite(inj.sv) ? Math.max(0, Math.min(100, inj.sv)) : SEV_DEFAULT);
 export const sevWord = (v) => (v < 20 ? 'Mild' : v < 40 ? 'Mild to moderate' : v <= 60 ? 'Moderate' : v <= 80 ? 'Moderate to severe' : 'Severe');
-export const hasSeverity = (type) => !(type >= 61 && type <= 67);
-// after-treatment parts (plate, nail, screws, cast, brace, graft, replacement)
-export const isTreatment = (type) => type >= 61 && type <= 67;
+// after-treatment parts (plate, nail, screws, cast, brace, graft, replacement, and the operations added in v0.51)
+export const isTreatment = (type) => (type >= 61 && type <= 67) || (type >= 101 && type <= 110);
+export const hasSeverity = (type) => !isTreatment(type);
+// treatments that hold a broken bone in line (the break is then drawn lined up, with a faint healing line)
+export const FIXING = [61, 62, 63, 64, 67, 105, 106, 107, 108];
+// treatments made of metal or cement inside the body: the bone is shown see-through when one is added
+export const INSIDE_TX = [61, 62, 63, 67, 101, 104, 105, 106, 107, 108];
+// tears that a stitched repair closes or a trim removes
+const TEARS = [2, 3, 11, 12, 13];
 // 0..100 -> a factor that is `lo` at 0, 1 at 50 and `hi` at 100
 const sevK = (v, lo, hi) => (v <= 50 ? lo + (1 - lo) * (v / 50) : 1 + (hi - 1) * ((v - 50) / 50));
 export const sevFactors = (v) => ({ size: sevK(v, 0.6, 1.5), amount: sevK(v, 0.35, 1.7), move: sevK(v, 0.2, 1.8) });
 // a drawn fracture line: how wide the crack opens and whether the pieces step out of line
 export const drawnStage = (v) => (v < 34 ? 0 : v <= 66 ? 1 : 2);
 const DRAW_PTS = 64; // points per drawn fracture (after smoothing)
+// ---------- more operations (v0.51): one entry per kind of tissue, with the structures each one fits ----------
+const SPINE_BONE = (id) => /^[ctl]\d+$/.test(id);
+const FUSABLE = (id) => /^(c[3-6]|t\d+|l[1-5])$/.test(id); // a vertebra with a vertebra (or the sacrum) below it in the model
+const INJ_SAY = 'The medicine is usually a steroid with a local anaesthetic; for some joints a lubricant (hyaluronic acid) or a preparation from your own blood (PRP) is used. The needle is often guided by ultrasound or X-ray. Relief can take a few days and lasts weeks to months; your clinician will say what applies to you.';
+const REPAIR_TX = { type: 101, treatment: true, label: 'Stitched repair', sub: 'Torn edges stitched, anchors in the bone', ok: (id) => LIMB !== 'spine' && LIMB !== 'head' && id !== 'plantar_fascia',
+  say: (s, i = {}) => i.repairSay || `The torn ${s} has been stitched back together with strong surgical thread. Where it tears away from the bone, small anchors are put into the bone and the thread ties the ${s} back down onto it. A brace and a slow, guided rehab programme protect the repair for the first weeks while it heals.` };
+const INJECT_TX = { type: 103, treatment: true, label: 'Injection', sub: 'Needle to this spot', ok: (id) => LIMB !== 'head' && !/rib|stern|tooth|teeth|skull/.test(id),
+  say: (s, i = {}) => i.injectSay || `A thin needle delivers medicine to the ${s} (shown in blue where it spreads). ${INJ_SAY}` };
+const RELEASE_TX = { type: 109, treatment: true, label: 'Release (cut to free it)', sub: 'Tight band divided', ok: (id) => ['flexor_retinaculum', 'a1_pulleys', 'first_dorsal_compartment'].includes(id),
+  say: (s, i = {}) => i.releaseSay || `The tight ${s} has been cut through along its length (a release), so the tendon or nerve under it has room again. The band heals in a looser position over the following weeks. It is a short operation, often under local anaesthetic.` };
 const SH_NOTE = 'Growth-plate injuries are checked with X-rays for some months to make sure the bone keeps growing straight and evenly. The model is an adult skeleton; the pale band shows where the growth plate is in a child.';
 const CD_SAY = 'Cartilage heals poorly on its own. Many people do well with exercises, weight control and pain relief; larger defects in active people can sometimes be repaired with surgery. Your clinician will say what applies to you.';
 // Dislocations (v0.30, simplified illustrations for doctor review): the whole bone turns about a pivot and shifts, so
@@ -147,18 +167,24 @@ export const INJURY_TYPES = {
     { type: T.NBRUISE, label: 'Bruised or stretched nerve', sub: 'Swollen, not cut', say: (s) => `The ${s} is bruised or stretched but not cut. This can cause numbness, tingling or weakness, which often recovers slowly.` },
     { type: T.NCOMP, label: 'Pinched nerve (compression)', sub: 'Squeezed in a tight space', say: (s) => `The ${s} is squeezed here, where it runs through a tight space. The pinched part is flattened and the nerve just before it swells. This causes tingling, numbness and, if it goes on, weakness in the area the nerve supplies. Splints, avoiding the position that presses on it, an injection or a small operation to free the nerve can help.` },
     { type: T.NCUT, label: 'Nerve cut through', sub: 'Ends separated', say: (s) => `The ${s} is cut through, so feeling and movement it controls are lost below this point until it is repaired and regrows.` },
+    { ...INJECT_TX, say: (s, i = {}) => i.injectSay || `A thin needle delivers medicine next to the ${s} (shown in blue where it spreads), to calm the swelling around it or to numb it (a nerve block). ${INJ_SAY}` },
   ],
   vessel: [
     { type: T.VTEAR, label: 'Torn blood vessel', sub: 'Bleeding', say: (s) => `The ${s} is torn here, which causes bleeding.` },
     { type: T.CLOT, label: 'Blood clot', sub: 'Vessel blocked', say: (s) => `A blood clot is blocking the ${s} here. In a deep leg vein this is a deep vein thrombosis (DVT), a risk after leg injuries, operations and long rest in bed.` },
   ],
   jointcapsule: [
+    { ...INJECT_TX, say: (s) => `A needle delivers medicine into the joint inside the ${s} (shown in blue where it spreads). For a frozen shoulder this is often a steroid, sometimes with a larger volume of fluid to stretch the tight capsule (hydrodilatation). It eases the pain so the stretching exercises can work. ${INJ_SAY}` },
     { type: T.FROZEN, label: 'Frozen shoulder (adhesive capsulitis)', sub: 'Capsule inflamed, thick and tight', say: (s) => `The ${s} has become inflamed, thickened and tight (frozen shoulder, or adhesive capsulitis), and its loose lower fold has shrunk. The shoulder becomes painful and then stiff in every direction, especially turning the arm out. It goes through a painful "freezing" phase, a stiff "frozen" phase and a slow "thawing" phase, and most people recover over one to three years. It is more common between 40 and 60 and with diabetes or thyroid disease.` },
   ],
   pulley: [
+    { ...RELEASE_TX, say: (s) => `The tight ${s} at this knuckle has been cut through along its length (a trigger finger release), so the tendon glides freely again and the finger no longer catches or locks. It is a short operation under local anaesthetic, through a small cut in the palm (or with a needle); the finger can be moved straight away.` },
+    { ...INJECT_TX, say: (s) => `A thin needle puts a steroid into the tendon sheath at the ${s} (shown in blue where it spreads). It shrinks the swollen tendon and pulley, and often stops the catching for months or for good. ${INJ_SAY}` },
     { type: T.TRIGGER, label: 'Trigger finger', sub: 'Thick pulley, tendon catches', say: (s) => `The ${s} at this knuckle has thickened, and the finger-bending tendon under it has swollen into a small lump (nodule), so the tendon catches as it slides through. The finger clicks or locks bent and may need pushing straight (trigger finger, or stenosing tenosynovitis). A splint or a steroid injection often helps; if not, a small operation releases the pulley.` },
   ],
   sheath: [
+    { ...RELEASE_TX, say: () => "The roof of the tunnel over the thumb tendons has been cut along its length (a De Quervain's release), so the swollen tendons have room to glide. Care is taken to protect a small skin nerve nearby. It is done under local anaesthetic; the thumb is moved early." },
+    { ...INJECT_TX, say: () => `A thin needle puts a steroid into the sheath of the two thumb tendons (shown in blue where it spreads). It calms the swelling in most people, often together with a thumb splint. ${INJ_SAY}` },
     { type: T.TENOSYN, label: "De Quervain's tenosynovitis", sub: 'Tunnel and tendon sheath swollen', say: () => "The tunnel over the thumb-side tip of the radius and the slippery sheath of the two thumb tendons inside it have become swollen and thickened, so the tendons rub as they glide (De Quervain's tenosynovitis). The thumb side of the wrist hurts when gripping, lifting or moving the thumb, often in new parents and with repeated thumb use. Rest in a thumb splint, changing how you lift, and a steroid injection help most people; if not, a small operation opens the tunnel." },
   ],
   ligament: [
@@ -166,20 +192,30 @@ export const INJURY_TYPES = {
     { type: T.G2, label: 'Partial tear (grade II)', sub: 'Some fibres torn', say: (s) => `The ${s} is partly torn: some of its fibres are frayed and broken, so it is looser and weaker.` },
     { type: T.G3, label: 'Complete tear (grade III)', sub: 'Torn all the way through', say: (s, i = {}) => `The ${s} is torn all the way through, so its two ends have pulled apart and it no longer holds the ${i.joint || CFG.defaultJoint} steady.` },
     { type: T.GRAFT, treatment: true, label: 'Reconstructed (graft)', sub: 'New ligament from a tendon', say: (s) => `The torn ${s} has been replaced by a graft (usually a piece of tendon) held in tunnels in the bone with screws: a reconstruction.` },
+    { ...REPAIR_TX, ok: (id) => REPAIR_TX.ok(id) && id !== 'flexor_retinaculum' && !/pulley|interosseous/.test(id), say: (s, i = {}) => i.repairSay || `The torn ${s} has been stitched back together, and where it came off the bone it is tied back down with small anchors put into the bone. Sometimes a strong tape is added alongside to protect it (an internal brace). A brace protects the repair while it heals.` },
+  ],
+  // the roof of the carpal tunnel (v0.51): drawn by position on its surface, like bone
+  retinaculum: [
+    { ...RELEASE_TX, say: () => 'The tight band across the front of the wrist (the roof of the carpal tunnel) has been cut through along its length (a carpal tunnel release). This gives the squeezed median nerve room again; tingling at night often improves within days, numbness and weakness more slowly. The band heals in a looser position. It is a short operation, usually under local anaesthetic.' },
   ],
   tendon: [
     { type: T.TENDINO, label: 'Tendinopathy (overuse)', sub: 'Thickened, worn, no clean tear', say: (s) => `The ${s} is worn from overuse (tendinopathy): this part is thickened and swollen, its fibres are disorganised and small new blood vessels grow into it, but it is not torn through. It hurts with use and is often stiff in the morning. Most people get better over weeks to months with a graded loading exercise programme; rest alone rarely fixes it.` },
     { type: T.G2, label: 'Partial tear', sub: 'Frayed fibres', say: (s) => `The ${s} is partly torn: some fibres are frayed and broken.` },
     { type: T.G3, label: 'Complete tear', sub: 'Torn through', say: (s, i = {}) => `The ${s} is torn all the way through, so ${i.tearEffect || CFG.defaultTearEffect}.` },
+    REPAIR_TX,
+    INJECT_TX,
   ],
   meniscus: [
     { type: T.SPLIT, label: 'Split tear', sub: 'Radial split from the inner edge', say: (s) => `The ${s} has a split running in from its inner edge, like a cut across a rubber ring.` },
     { type: T.BUCKET, label: 'Bucket-handle tear', sub: 'Strip flipped into the joint', say: (s) => `A long strip of the ${s} has torn loose and flipped toward the middle of the knee like a bucket handle, which can lock the knee.` },
     { type: T.FLAP, label: 'Flap tear', sub: 'Loose flap lifted up', say: (s) => `A loose flap of the ${s} has peeled up and can catch in the joint.` },
+    { ...REPAIR_TX, label: 'Repaired (stitched)', sub: 'Tear held with stitches', ok: () => LIMB === 'leg', say: (s) => `The tear in the ${s} has been stitched together through a keyhole (arthroscopic) operation. Small stitches cross the tear, held by tiny anchors that sit just outside the edge of the meniscus. Repairs heal best in the outer part, which has a blood supply. Crutches and a brace that limits bending protect it for about 4 to 6 weeks.` },
+    { type: 102, treatment: true, label: 'Trimmed (partial meniscectomy)', sub: 'Torn part removed', ok: () => LIMB === 'leg', say: (s) => `The torn part of the ${s} has been trimmed away through a keyhole (arthroscopic) operation, leaving a smooth edge and as much healthy meniscus as possible (a partial meniscectomy). Recovery is quick, usually walking straight away. Less meniscus means a little more load on the cartilage over the years, so torn menisci that can be repaired are often stitched instead.` },
   ],
   labrum: [
     { type: T.SPLIT, label: 'Labral tear', sub: 'Split at the rim', say: (s, i = {}) => `The ${s} is split where it joins the rim of the socket, so it no longer seals the joint and ${i.labrumEffect || 'can catch, click or cause groin pain'}.` },
     { type: T.FLAP, label: 'Flap tear', sub: 'Loose flap lifted up', say: (s) => `A flap of the ${s} has torn loose and can catch between the ball and the socket.` },
+    { ...REPAIR_TX, label: 'Repaired (anchors)', sub: 'Stitched back onto the rim', say: (s) => `The torn ${s} has been tied back onto the rim of the socket through a keyhole (arthroscopic) operation. Small anchors are put into the edge of the bone, and the thread from each one loops round the ${s} and pulls it back into place, so it seals and deepens the socket again (in the shoulder this is a Bankart repair). A sling or a period of protected movement follows while it heals.` },
   ],
   disc: [
     { type: T.SPLIT, label: 'Central tear', sub: 'Split through the pad', say: (s) => `The ${s} has a tear through its thin centre, which can cause clicking and pain on the little-finger side of the wrist.` },
@@ -189,6 +225,8 @@ export const INJURY_TYPES = {
     { type: T.FLAP, label: 'Herniated disc', sub: 'Soft centre pushed out backward', say: (s) => `The ${s} is herniated ("slipped"): its soft centre has pushed out through a tear in the tough outer ring, backward toward the spinal canal, where it can press on ${/^(T12-|L\d)/.test(s) ? 'a nerve root (the spinal cord ends higher up, at about L1)' : 'a nerve root or the spinal cord'}.` },
     { type: T.SPLIT, label: 'Annular tear', sub: 'Crack in the outer ring', say: (s) => `The outer ring of the ${s} has a crack. It can be painful on its own and is often the first step before a herniation.` },
     { type: T.WORN, label: 'Worn disc (degeneration)', sub: 'Dried out, flatter', say: (s) => `The ${s} has worn with time: it has dried out and lost height, so it cushions less and the joints behind it take more load. This is very common with age and does not always cause pain.` },
+    { ...INJECT_TX, ok: () => LIMB === 'spine', say: (s) => `A needle, guided by X-ray, delivers a steroid with a local anaesthetic into the space around the nerve roots next to the ${s} (an epidural or nerve-root injection; the medicine is shown in blue). It calms an inflamed, squashed nerve root and can ease leg or arm pain for weeks to months, while the body and exercises do the rest. It does not shrink the disc.` },
+    { type: 110, treatment: true, label: 'Disc operation (discectomy)', sub: 'Bulging part removed, nerve freed', ok: (id) => /^disc_(l|t12)/.test(id), say: (s) => `The part of the ${s} that was pressing on the nerve has been removed through a small opening in the back of the spine (a microdiscectomy). A little bone and ligament are removed to make a window (shown as a gap in the bone), and the rest of the disc is left in place. Leg pain usually eases quickly; most people walk the same day. About 1 in 10 herniate again at the same level.` },
     { type: T.STENOSIS, label: 'Bulge narrowing the canal (stenosis)', sub: 'Broad bulge backward', say: (s) => `The ${s} bulges broadly backward into the spinal canal. Together with thickened ligaments and bone spurs this narrows the space for the nerves (spinal stenosis), which can cause leg pain or heaviness when walking that eases on sitting or bending forward.` },
   ],
   jawdisc: [
@@ -232,6 +270,12 @@ export const INJURY_TYPES = {
     { type: T.CAST, treatment: true, label: 'Cast', sub: 'Hard cast around the limb', say: (s) => `A cast around the limb holds the ${s} still while it heals.` },
     { type: T.BRACE, treatment: true, label: 'Brace or splint', sub: 'Straps and side supports', say: (s) => `A brace around the joint near the ${s} supports it and limits movement while it heals.` },
     { type: T.REPLACE, treatment: true, label: 'Joint replacement', sub: 'Worn joint end replaced with metal', say: (s) => `The worn joint end of the ${s} has been replaced with a metal part (a joint replacement). The other side of the joint usually gets a metal or plastic part too.` },
+    { type: 106, treatment: true, label: 'Tension-band wiring', sub: 'Two pins and a figure-of-eight wire', ok: (id) => id === 'patella' || id === 'ulna', say: (s) => `The broken ${s} is held with two parallel pins (K-wires) and a wire looped round their ends in a figure of eight over the back of the bone (tension-band wiring). When the muscle pulls, the wire turns that pull into pressure that squeezes the break together. The wires often rub under the skin and are sometimes removed after the bone has healed.` },
+    { type: 107, treatment: true, label: 'Pins (K-wires)', sub: 'Thin wires across the break', ok: (id) => LIMB === 'hand' || /humerus|radius|ulna|metatarsal|toe|phalan|clavicle|_proximal$|_middle$|_distal$/.test(id), say: (s) => `Two or three thin, smooth metal pins (K-wires) have been passed through the skin and across the break in the ${s} to hold the pieces in line, usually with a cast or splint as well. The ends are often left bent outside the skin and covered, and the pins are pulled out in clinic after about 4 to 6 weeks, without another operation.` },
+    { type: 108, treatment: true, label: 'External fixator (frame)', sub: 'Pins to a bar outside the limb', ok: (id) => ['tibia', 'femur', 'radius', 'humerus'].includes(id), say: (s) => `Metal pins pass through the skin into the ${s} above and below the break and are clamped to a strong bar outside the limb (an external fixator). It holds the break steady when the skin and soft tissue are too badly injured for a plate or rod, often as a first step after an open fracture, until a final operation. The pin sites are cleaned regularly to prevent infection.` },
+    { type: 104, treatment: true, only: 'vertebra', label: 'Spinal fusion', sub: 'Screws, rods and a cage', ok: (id) => LIMB === 'spine' && FUSABLE(id), say: (s) => /^C\d/.test(s) ? `The disc below the ${s} has been removed from the front of the neck and replaced with a spacer (cage) filled with bone graft, and a small metal plate with screws holds the two vertebrae together while they grow into one solid bone (an anterior cervical discectomy and fusion, ACDF). It takes the pressure off the nerve or spinal cord. Turning and bending at this one level is lost; most people do not notice it.` : `The ${s} and the vertebra below it are held together with screws through the pedicles (the short pillars at the back of each vertebra) joined by two rods, and the disc between them is replaced by a spacer (cage) filled with bone graft. Over 6 to 12 months the two vertebrae grow into one solid bone (a spinal fusion). It is used for a slipped or unstable vertebra and some fractures. Movement at this one level is lost; the levels above and below carry a little more.` },
+    { type: 105, treatment: true, only: 'vertebra', label: 'Cement (kyphoplasty)', sub: 'Collapsed bone filled with cement', ok: (id) => LIMB === 'spine' && /^(t\d+|l[1-5])$/.test(id), say: (s) => `Through two needles in the back, a small balloon has lifted the squashed ${s} partly back up, and the space has been filled with bone cement (shown in white), which sets hard in minutes (a kyphoplasty; without the balloon it is a vertebroplasty). It is used for painful compression fractures from osteoporosis or cancer and often eases the pain within days. Treating the osteoporosis itself helps prevent the next fracture.` },
+    INJECT_TX,
     { type: T.DISLOC, only: 'disloc', label: 'Dislocated', sub: 'Out of its joint', say: (s, i = {}) => i.dislocSay || `The ${s} has come out of its joint (a dislocation).` },
     { type: T.SLIP, only: 'vertebra', label: 'Slipped forward (spondylolisthesis)', sub: 'Vertebra shifted over the one below', say: (s) => `The ${s} has slipped forward over the vertebra below it (spondylolisthesis), which can narrow the space for the nerves.` },
   ],
@@ -239,7 +283,7 @@ export const INJURY_TYPES = {
 export const injuryKind = (id) => {
   let k = STRUCTURES[id]?.injury || STRUCTURES[id]?.kind;
   if (k === 'artery' || k === 'vein') k = 'vessel';
-  return k === 'muscle' || k === 'skin' || k === 'nerve' || k === 'vessel' || k === 'bone' || k === 'ligament' || k === 'tendon' || k === 'meniscus' || k === 'labrum' || k === 'disc' || k === 'spinaldisc' || k === 'jawdisc' || k === 'jointcapsule' || k === 'pulley' || k === 'sheath' ? k : null;
+  return k === 'muscle' || k === 'skin' || k === 'nerve' || k === 'vessel' || k === 'bone' || k === 'ligament' || k === 'tendon' || k === 'meniscus' || k === 'labrum' || k === 'disc' || k === 'spinaldisc' || k === 'jawdisc' || k === 'jointcapsule' || k === 'pulley' || k === 'sheath' || k === 'retinaculum' ? k : null;
 };
 export const typeInfo = (kind, type) => INJURY_TYPES[kind].find((t) => t.type === type);
 // The injury types offered for one structure: a structure can narrow its kind's list with `injuryTypes` (for example, no
@@ -252,7 +296,7 @@ const CHILD = (id) => LONG.has(id) || /^clavicle$|metacarpal|metatarsal|_proxima
 const hasCart = (id) => (CARTILAGE_OF[id] || []).some((c) => c !== 'costal_cartilage');
 // limb treatments (plate, nail, screws, cast, brace, replacement) only on limb bones, not on the spine, ribs, skull, face or teeth
 const NOT_LIMB = /rib|stern|vert|cervical|thoracic|lumbar|sacr|cocc|atlas|axis|dens|skull|cran|front|pariet|tempor|occip|sphen|ethm|nasal|maxill|mandib|zygom|lacrim|palat|vomer|tooth|teeth|incisor|canine|molar|hyoid|disc/;
-const limbOk = (t, id) => !t.treatment || t.type === T.GRAFT || ((LIMB === 'leg' || LIMB === 'hand' || LIMB === 'shoulder') && !NOT_LIMB.test(id));
+const limbOk = (t, id) => !t.treatment || t.type === T.GRAFT || (t.ok ? t.ok(id) : (LIMB === 'leg' || LIMB === 'hand' || LIMB === 'shoulder') && !NOT_LIMB.test(id));
 const onlyOk = (t, id) => limbOk(t, id) && (!t.only || (t.only === 'long' ? LONG.has(id) : t.only === 'child' ? CHILD(id) : t.only === 'cart' ? hasCart(id) && !STRUCTURES[id]?.chondro : t.only === 'cartAny' ? hasCart(id) : STRUCTURES[id]?.[t.only]));
 export const injuryTypesFor = (id) => { const k = injuryKind(id), only = STRUCTURES[id]?.injuryTypes; return k ? INJURY_TYPES[k].filter((t) => (!only || only.includes(t.type) || t.draw || (t.treatment && t.type !== T.ROD && t.type !== T.REPLACE)) && onlyOk(t, id)) : []; };
 
@@ -275,7 +319,7 @@ uniform float uInjH[${MAX}]; // healing (v0.45): how far a break line has filled
 uniform vec4 uInjF[${MAX}]; // severity (v0.39): x = size, y = amount; drawn fracture: z = point count, w = stage
 uniform sampler2D uDraw; // drawn fracture lines: row i = points of injury i (w: 1 = joined to the last point, 2 = a new stroke), row i + ${MAX} = normals
 uniform vec4 uFlap;
-varying vec3 vIP; varying float vIU; varying float vIV; varying float vIR; varying float vSide; varying float vPiece; varying float vNear;
+varying vec3 vIP; varying vec3 vOut; varying float vIU; varying float vIV; varying float vIR; varying float vSide; varying float vPiece; varying float vNear;
 const float INJ_SC = ${(CFG.injuryScale ?? 1).toFixed(3)}; // cartilage and arthritis patches are drawn smaller on small joints (hand, jaw)
 // distance from q to drawn fracture i; c = the nearest point on it, nn = the surface normal there, sd = the side of the line q is on
 // tip: how far q lies beyond the end of the line (0 beside it), so nothing moves past the tip of a crack
@@ -625,6 +669,8 @@ float xrMark = 0.0; // how dark this spot is on the X-ray view: a crack is a thi
       #endif
     }
     if (ty == 67 && dot(rel, uInjB[i].xyz) > 0.0) discard; // joint replacement: the native joint end is cut away
+    if (ty == 110 && length(rel) < uInjB[i].x) discard; // discectomy (v0.51): a small window cut in the bony arch
+    if (ty == 109 && length(rel) < 4.0) { float cd = abs(dot(rel, uInjB[i].xyz)); if (cd < 0.1) discard; col = mix(col, vec3(0.78, 0.46, 0.42), (1.0 - smoothstep(0.1, 0.3, cd)) * 0.6); } // released band (v0.51)
     if (ty == 24 && abs(uInjC[i].w) < 1.5) {
       float sd = dot(rel, uInjB[i].xyz) + (inz(vIP * 4.0 + seed) - 0.5) * (uInjE[i].w > 0.0 || uInjD[i].w > 0.5 ? 0.18 : 0.5);
       float near = uInjE[i].w > 0.0 ? 1.0 - smoothstep(min(uInjE[i].w * 0.6, 2.0), min(uInjE[i].w, 3.0), length(rel)) : 1.0;
@@ -688,7 +734,7 @@ for (int i = 0; i < ${MAX}; i++) { if (i >= uInjN) break;
       if (toward) injPos += normalize(uFlap.xyz - cen) * 0.6 * lift + normal * 0.08 * lift;
       else injPos += vec3(0.0, 0.85, 0.0) * lift * r + (-aSide) * 0.35 * lift * r; } }
 }
-vIU = uv.x; vIV = uv.y; vIR = aRad;
+vIU = uv.x; vIV = uv.y; vIR = aRad; vOut = position - aCen;
 `;
 const SWEEP_FRAG = /* glsl */ `
 {
@@ -711,6 +757,15 @@ const SWEEP_FRAG = /* glsl */ `
     if (ty == 12) { if (ad < 1.55 && abs(vIR - 0.5) < 0.05) discard; }
     if (ty == 14) col = mix(col, vec3(0.55, 0.48, 0.36), 0.75);
     if (ty == 66) discard; // reconstructed: the graft is drawn as its own part
+    if (ty == 104) discard; // (v0.51) the disc taken out in a fusion: the cage is drawn in its place
+    if (ty == 101) { int o = int(uInjB[i].y + 0.5); // stitched repair: the tear closed, a fine pinkish seam where it was
+      float seam = o == 12 ? (1.0 - smoothstep(0.015, 0.05, abs(vIR - 0.5))) * step(ad, 1.55) : o == 13 ? (1.0 - smoothstep(0.015, 0.05, abs(vIR - 0.42))) * step(0.0, du) * step(du, 1.1) : (1.0 - smoothstep(0.02, 0.07, ad)) * (o == 11 ? step(0.2, vIR) : 1.0);
+      col = mix(col, vec3(0.74, 0.46, 0.42), seam * 0.8); }
+    if (ty == 102) { int o = int(uInjB[i].y + 0.5); // trimmed: the inner part cut back to a smooth, slightly scooped edge
+      float w0 = o == 12 ? 1.55 : o == 13 ? 1.2 : 0.7; float edge = mix(0.52, 1.01, smoothstep(w0 * 0.75, w0 + 0.35, ad));
+      if (vIR > edge) discard; col = mix(col, vec3(0.86, 0.80, 0.74), (1.0 - smoothstep(0.0, 0.12, edge - vIR)) * step(edge, 1.0) * 0.5); }
+    if (ty == 109) { float c = dot(normalize(vOut), normalize(uInjB[i].yzw)); float on = step(abs(du), 1.2); // released: slit along its length on the side it was opened from
+      if (on > 0.5 && c > 0.93) discard; col = mix(col, vec3(0.78, 0.46, 0.42), on * smoothstep(0.75, 0.93, c) * 0.65); }
     if (ty == 15) col = mix(col, vec3(0.78, 0.5, 0.45), 0.3);
     if (ty == 13) { if ((du > 0.0 && du < 1.1 && abs(vIR - 0.42) < 0.04) || (abs(du) < 0.035 && vIR > 0.42)) discard; }
   }
@@ -860,7 +915,7 @@ export class InjuryManager {
     this.metalMat = new THREE.MeshStandardMaterial({ color: 0xb9c2cc, metalness: 0.85, roughness: 0.28, side: THREE.DoubleSide });
     this.castMat = new THREE.MeshStandardMaterial({ color: 0xdfe8f2, roughness: 0.95, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
     this.braceMat = new THREE.MeshStandardMaterial({ color: 0x2c3e66, roughness: 0.7, side: THREE.DoubleSide });
-    this.tx = new TreatmentBuilder(this);
+    this.tx = new TreatmentBuilder(this); this.tx.ringAt = ringAt;
     this.swellMat = new THREE.MeshStandardMaterial({ color: 0xd2484a, roughness: 0.55, transparent: true, opacity: 0.45, depthWrite: false });
     this.tophusMat = new THREE.MeshStandardMaterial({ color: 0xf3efe2, roughness: 1, flatShading: true });
     // drawn fracture lines live in a small float texture per bone (made when the first line is drawn on it)
@@ -889,7 +944,7 @@ export class InjuryManager {
       if (!kind) continue;
       const uniforms = newUniforms(id);
       // soft tissue is drawn like bone (by position on the surface), whatever the mesh's shape
-      const family = ['bone', 'muscle', 'skin', 'nerve', 'vessel'].includes(kind) ? 'bone' : 'sweep';
+      const family = ['bone', 'muscle', 'skin', 'nerve', 'vessel', 'retinaculum'].includes(kind) ? 'bone' : 'sweep';
       if (family === 'sweep') addSweepAttributes(mesh.geometry);
       else addPieceAttribute(mesh.geometry, kind === 'bone');
       patchMaterial(mesh.material, uniforms, family);
@@ -1086,13 +1141,20 @@ export class InjuryManager {
 
   rebuild() {
     for (const c of [...this.extraGroup.children]) { this.extraGroup.remove(c); c.geometry.dispose(); if (c.material?.userData.xdens != null) c.material.dispose(); }
+    // v0.51: some operations change a neighbouring structure too: a fusion removes the disc below the vertebra, a discectomy
+    // cuts a small window in the bony arch above the disc. These extra entries are drawn but are not in the injury list.
+    const shown = this.list.filter((x) => !(this.hideTx && isTreatment(x.type)));
+    const virt = this.tx.linkedParts ? this.tx.linkedParts(shown) : [];
     for (const [id, t] of Object.entries(this.targets)) {
       // Before / After (v0.40): "before" hides the treatment parts, so a fixed break shows out of line again
-      const mine = this.list.filter((x) => x.id === id && !(this.hideTx && isTreatment(x.type)));
+      const mine = [...shown.filter((x) => x.id === id), ...virt.filter((x) => x.id === id)].slice(0, MAX);
       t.uniforms.uInjN.value = mine.length;
-      // after fixation (plate, nail, screws, cast, replacement) a broken bone is shown lined up again, with a faint healing line
-      const fixed = mine.some((x) => [T.PLATE, T.ROD, T.SCREWS, T.CAST, T.REPLACE].includes(x.type));
-      const needsBack = mine.some((x) => isKidType(x.type) || [T.REPLACE, T.G2, T.G3, T.SPLIT, T.BUCKET, T.FLAP, T.DISPLACED, T.SHATTERED, T.DRAWN, T.STRAIN, T.MTEAR, T.CUT, T.OPENFX, T.DEGLOVE, T.NCUT, T.VTEAR].includes(x.type));
+      // after fixation (plate, nail, screws, cast, replacement, wires, frame, cement) a broken bone is shown lined up again, with a faint healing line
+      const fixed = mine.some((x) => FIXING.includes(x.type));
+      const txOn = new Set(mine.filter((x) => isTreatment(x.type)).map((x) => x.type));
+      const mended = txOn.has(T.REPAIR) ? T.REPAIR : txOn.has(T.TRIM) ? T.TRIM : 0; // a stitched or trimmed tear
+      const tear = mended ? mine.find((x) => TEARS.includes(x.type)) : null;
+      const needsBack = mine.some((x) => isKidType(x.type) || [T.REPLACE, T.G2, T.G3, T.SPLIT, T.BUCKET, T.FLAP, T.DISPLACED, T.SHATTERED, T.DRAWN, T.STRAIN, T.MTEAR, T.CUT, T.OPENFX, T.DEGLOVE, T.NCUT, T.VTEAR, T.TRIM, T.RELEASE, T.DECOMP, T.FUSION].includes(x.type));
       for (const m of t.linked) { if (m.material.side !== (needsBack ? THREE.DoubleSide : THREE.FrontSide)) { m.material.side = needsBack ? THREE.DoubleSide : THREE.FrontSide; m.material.needsUpdate = true; } }
       this._owner = id;
       // healing week by week (v0.45): the page sets healOf(inj) -> the state at the chosen week, or null when not shown
@@ -1117,9 +1179,11 @@ export class InjuryManager {
           const x = this.dislocXf(id, sf.move); A.set(x.pivot.x, x.pivot.y, x.pivot.z, T.DISLOC); B.set(...x.turn, 0); C.set(...x.shift, 0); F.x = 1;
         } else if (t.family === 'bone') {
           const mal = hs && hs.malunion && (inj.type === T.DISPLACED || inj.type === T.SHATTERED);
-          const ty = mal ? T.DISPLACED : (fixed || healAligned) && (inj.type === T.DISPLACED || inj.type === T.SHATTERED) ? T.HAIRLINE : inj.type;
+          let ty = mal ? T.DISPLACED : (fixed || healAligned) && (inj.type === T.DISPLACED || inj.type === T.SHATTERED) ? T.HAIRLINE : inj.type;
+          if (ty === T.SLIP && txOn.has(T.FUSION)) ty = 0; // a fusion puts the slipped vertebra back in line
           if (mal) sf.move *= 0.6; // healed out of line: often partly lined up, then set in that position
           A.set(p.x, p.y, p.z, ty);
+          if (inj.virt) { B.set(inj.r || 1, 0, 0, 0); return; } // the window of a discectomy: bone cut away round the spot
           if (ty === T.DISPLACED || ty === T.SHATTERED) F.x = 1; // these scale on this side (move, piece size)
           if (ty === T.DRAWN) { F.z = inj.path ? this.fillPath(id, t, i, inj) : 0; F.w = hs && hs.malunion ? 2 : fixed || healAligned ? 0 : drawnStage(sevOf(inj)); }
           // crack direction: roughly around the bone (perpendicular to its long axis), randomised by seed.
@@ -1147,13 +1211,14 @@ export class InjuryManager {
             C.set(n.x, n.y, n.z, ty === T.SHATTERED ? (isLong(this.meshes[id].geometry) || this.meshes[id].geometry.boundingSphere.radius > 2.5 ? 1 : 0.55) * sf.size : 1);
           }
           if (ty === T.SHATTERED) this.addFragments(p, n, dir, inj.seed, C.w);
+          if (ty === T.RELEASE) { const cut = new THREE.Vector3().crossVectors(n, new THREE.Vector3(0, 1, 0)); if (cut.lengthSq() < 1e-4) cut.set(1, 0, 0); cut.normalize(); B.set(cut.x, cut.y, cut.z, 0); }
           // healing: a collar of new bone (callus) around the break; an inflamed area when infection is shown
           if (hs && hs.callus * hs.callusK > 0.02) this.addCallus(id, p, crackN || new THREE.Vector3().crossVectors(dir, n).normalize(), hs.callus * hs.callusK * Math.min(1.3, sf.size), hs.mineral, inj.seed);
           if (hs && hs.infect > 0.05) this.addCallus(id, p, crackN || new THREE.Vector3().crossVectors(dir, n).normalize(), 0.6 + 1.6 * hs.infect, 0, inj.seed + 1, this.swellMat);
           if (inj.type === T.INFLAM || inj.type === T.GOUT) this.addSwelling(id, p, (inj.type === T.GOUT ? 0.9 : 2.4) * sf.size, (inj.type === T.GOUT ? 0.45 : 1) * sf.amount);
           if (inj.type === T.GOUT) this.addTophus(p, n, dir, inj.seed);
           // healing: the cast or brace comes off at its milestone
-          if ((inj.type === T.CAST || inj.type === T.BRACE) && boneHs && boneHs.castOff && boneHs.w >= boneHs.castOff) { /* off */ } else if (inj.type >= 61 && inj.type <= 67) {
+          if ((inj.type === T.CAST || inj.type === T.BRACE) && boneHs && boneHs.castOff && boneHs.w >= boneHs.castOff) { /* off */ } else if (isTreatment(inj.type)) {
             const before = this.extraGroup.children.length;
             const res = this.addTreatment(id, inj, p, n);
             // implant problem (healing complication): the metal shown loosened, tinted orange and backed out a little
@@ -1161,9 +1226,20 @@ export class InjuryManager {
             if (inj.type === T.REPLACE) { const c = res?.cut; if (c) { A.set(c.p.x, c.p.y, c.p.z, T.REPLACE); B.set(c.n.x, c.n.y, c.n.z, 0); } else B.set(0, 0, 0, 0); }
           }
         } else {
-          A.set(inj.anchor.u, 0, 0, inj.type); B.set(inj.seed * 10, 0, 0, 0);
-          if (inj.type === T.G2 || inj.type === T.G3) this.addFibres(id, inj);
+          let ty = inj.type, orig = 0;
+          // a stitched or trimmed tear: the tear is drawn closed (a fine seam) or cut back to a smooth edge; the treatment entry
+          // itself draws nothing more when there is a tear to work on
+          if (mended && TEARS.includes(ty)) { orig = ty; ty = mended; } else if ((ty === T.REPAIR || ty === T.TRIM) && tear) ty = 0;
+          // a fusion removes the whole disc (the cage takes its place); a fusion or discectomy takes the bulge away
+          if ((txOn.has(T.FUSION) || txOn.has(T.DECOMP)) && (ty === T.FLAP || ty === T.STENOSIS || ty === T.SPLIT)) ty = 0;
+          A.set(inj.anchor.u, 0, 0, ty); if (ty === T.RELEASE) B.set(inj.seed * 10, n.x, n.y, n.z); else B.set(inj.seed * 10, orig, 0, 0);
+          if (ty === T.G2 || ty === T.G3) this.addFibres(id, inj);
           if (inj.type === T.GRAFT) this.tx.graft(id, ringAt);
+          else if (isTreatment(inj.type) && !inj.virt) {
+            const before = this.extraGroup.children.length;
+            this.addTreatment(id, inj, p, n, { tear });
+            if (boneHs && boneHs.implant) for (const c of this.extraGroup.children.slice(before)) if (c.material && c.material.metalness > 0.5) c.material = this.warnMetal();
+          }
         }
       });
     }
@@ -1248,7 +1324,7 @@ export class InjuryManager {
 
   // ---------- after treatment: implants, casts and braces (simplified illustrations, for doctor review) ----------
   _put(geom, mat) { const m = new THREE.Mesh(geom, mat); m.userData.owner = this._owner; this.extraGroup.add(m); return m; }
-  addTreatment(id, inj, p, n) { try { return this.tx.build(id, inj, p, n); } catch (e) { console.warn('treatment', e); return null; } }
+  addTreatment(id, inj, p, n, ctx = {}) { try { return this.tx.build(id, inj, p, n, ctx); } catch (e) { console.warn('treatment', e); return null; } }
   // casts and braces turn see-through with the "see-through bone" setting
   setSeeThrough(on) { for (const m of [this.tx.mats.cast, this.tx.mats.shell, this.tx.mats.strap]) { m.transparent = on; m.opacity = on ? 0.32 : 1; m.depthWrite = !on; m.needsUpdate = true; } }
 

@@ -604,6 +604,17 @@ For doctor review: the severity ranges (how far a severe break or dislocation mo
 direction of a severe drawn break (always the side to the right of the drawing direction, outward and away), and the wording of
 the three drawn-fracture stages.
 
+## More operations in After treatment (v0.51.0-preview, for doctor review)
+
+22 new quick picks show common operations and injections. Open one, then use **Before / After** to compare. Each one is also a chip on the injury card (Repair, Trim, Injection, Fusion, Cement, Wiring, Pins, Frame, Release, Discectomy). The models are simplified, for patient education only.
+
+- **Leg:** meniscus repair (stitches and all-inside anchors), partial meniscectomy (trimmed edge), knee joint injection, Achilles tendon repair, hip labral repair (anchors), kneecap tension-band wiring, shin external fixator, plantar fascia injection.
+- **Shoulder and elbow:** rotator cuff repair (double-row anchors), Bankart (labrum) repair, shoulder injection under the acromion, olecranon tension-band wiring.
+- **Hand and wrist:** wrist pins (K-wires), carpal tunnel release (cut ligament), trigger finger release (opened A1 pulley), skier's thumb (UCL) repair with an anchor.
+- **Spine:** lumbar fusion (pedicle screws, rods, cage and bone graft), kyphoplasty (cement in the collapsed vertebra), microdiscectomy (lamina window, disc fragment removed), epidural and facet injections, ACDF neck fusion (cage and front plate).
+
+For doctor review: needle angles and entry points, anchor numbers and positions in the cuff and Bankart repairs, screw trajectories in the fusion, wire placement in the tension-band wiring, cement volume in kyphoplasty, and the patient wording on each card.
+
 ## Patient X-ray overlay: trace a real break (v0.50.0-preview, clinicians only)
 
 Lay your patient's X-ray over the 3D model, line the two up, and trace the break you see. The same break is built on the 3D bone, so you can turn it, change how bad it looks, add the treatment and send the patient a link.
@@ -775,6 +786,8 @@ Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own
 - v0.55.0-preview: **heart** (`heart.html`): blocked heart artery to heart attack (pick the artery and where; the muscle it feeds turns short of blood, dies and scars), stent and bypass, narrow aortic valve with TAVI and valve surgery, details for each, and how other organs and the heart affect each other both ways; plus the **vessel and valve check** (`npm run check:vessels`) and the neck arteries drawn in where BodyParts3D leaves a gap (see "Heart" and "Vessel and valve check" above). **For cardiologist review**. (v0.51.0 is "more operations", PR #37; v0.54.0 is PR #39.)
 
 - v0.53.0-preview: **tissue filter instead of the Layers slider**: the Display panel's Layers slider and Vessels and nerves button are replaced by on/off buttons for each tissue (skin, muscles, tendons, ligaments, cartilage, bones, nerves, blood vessels and so on) plus quick picks, on the leg, hand, shoulder, spine and skull pages. Old links and saved cases with a Layers setting still open the same view.
+
+- v0.51.0-preview: **more operations in After treatment**: meniscus repair and trim, rotator cuff and Bankart anchors, Achilles and thumb UCL repair, hip labral repair, tension-band wiring (kneecap, elbow), wrist pins, shin external fixator, carpal tunnel and trigger finger release, lumbar fusion, ACDF, kyphoplasty, microdiscectomy, and knee, shoulder, plantar, epidural and facet injections (22 quick picks; see "More operations" above).
 
 - v0.50.0-preview: **patient X-ray overlay**: open a patient's X-ray (file or camera) see-through over the model, line it up (move, size, turn, mirror, invert, contrast), then trace the break on it; the break is built on the 3D bone with the fracture-line tool. The picture never leaves the browser tab and is never in links, QR codes, cases or saved images (see "Patient X-ray overlay" above). (v0.43.0 is the liver page.)
 
