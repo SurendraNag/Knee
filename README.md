@@ -604,6 +604,24 @@ For doctor review: the severity ranges (how far a severe break or dislocation mo
 direction of a severe drawn break (always the side to the right of the drawing direction, outward and away), and the wording of
 the three drawn-fracture stages.
 
+## Pain mode: mark where it hurts on each body part (v0.57.0-preview)
+
+The leg, shoulder and elbow, hand and wrist, spine and pelvis, and skull and face pages have a third mode, **Pain**, beside
+Explore and Injury. The patient (or the clinician with them) marks the skin:
+
+- **Spot**: tap where it hurts; tap elsewhere for more spots.
+- **Area**: drag a finger over the skin to paint a patch (Small, Medium or Large brush); "Paint more" adds to the same area.
+- Up to 30 marks, spots and areas mixed. Each has a **0 to 10 pain score** (yellow to deep red), what it feels like,
+  when it is worse and a note, with the same words as the whole-body pain map. Undo and Redo sit top left.
+- Place names ("Inner side of the right knee") come from the whole-body pain map's names, after mapping the point back onto
+  the body (`fromPage` in `src/pain-link.js`, names in `src/pain-where.js`). They are approximate, a little more so near the
+  cut ends of a page.
+- **Send to my doctor**: when it started and a message, then Send / Email / Copy / Save picture / QR code. The marks travel
+  inside a link to the same page (`#pm=...`, the format the whole-body map already uses), which opens them for the doctor
+  with the nearby conditions to explain. Nothing is stored on a server. The left side is kept (`?side=left`).
+- `?mode=pain` opens a page straight in Pain mode (for a clinic website link). Not shown in the patient view of a
+  clinician's link.
+
 ## More operations in After treatment (v0.51.0-preview, for doctor review)
 
 22 new quick picks show common operations and injections. Open one, then use **Before / After** to compare. Each one is also a chip on the injury card (Repair, Trim, Injection, Fusion, Cement, Wiring, Pins, Frame, Release, Discectomy). The models are simplified, for patient education only.
@@ -794,6 +812,8 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 ## Versions
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
+
+- v0.57.0-preview: **Pain mode on every body part page**: mark spots, painted areas or several of each on the leg, shoulder, hand, spine and head pages, each with a 0 to 10 pain score, and send them to the doctor in a link (see "Pain mode" above).
 
 - v0.56.0-preview: **tendons and ligaments in yellow everywhere** (ligaments lemon, tendons golden), and **in the X-ray view** as yellow outlines with the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.54 was skipped; v0.55 is the heart page.)
 

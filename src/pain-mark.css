@@ -1,0 +1,74 @@
+/* Pain mode on the region pages (leg, shoulder, hand, spine, head): mark where it hurts (pain-mark.js) */
+#painmode { padding: 14px 16px 16px; }
+#painmode .lead { font-size: 14.5px; margin: 6px 0 10px; }
+#painmode h3 { margin: 14px 0 6px; }
+#painmode .pm-seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+#painmode .pm-seg button { flex: 1; border: 0; border-radius: 0; min-height: 40px; }
+#painmode .pm-seg button + button { border-left: 1px solid var(--line); }
+#painmode .pm-seg button.on { background: var(--accent); color: #fff; }
+#painmode .pm-seg.small button { min-height: 32px; padding: 4px 8px; font-size: 13px; }
+#painmode .pm-brush { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+#painmode .pm-brush[hidden] { display: none; }
+#painmode .pm-brush .pm-seg { flex: 1; }
+#painmode .num { color: #fff; font-weight: 700; border-radius: 50%; width: 26px; height: 26px; display: grid; place-items: center; font-size: 13px; flex: none; text-shadow: 0 1px 2px rgba(0,0,0,.55); }
+#painmode .pm-editor { border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.04); border-radius: 12px; padding: 12px; margin-top: 12px; }
+#painmode .pm-editor[hidden] { display: none; }
+#painmode .pm-ed-head { display: flex; gap: 10px; align-items: flex-start; }
+#painmode .pm-ed-head .num { width: 32px; height: 32px; font-size: 15px; margin-top: 2px; }
+#painmode .pm-ed-head h2 { margin: 2px 0 6px; font-size: 18px; }
+#painmode .pm-lvl-label { display: block; font-size: 14.5px; margin-top: 8px; }
+#painmode .pm-lvl-word { color: var(--muted); margin-left: 4px; }
+#painmode .pm-lvl { width: 100%; margin: 10px 0 2px; height: 28px; -webkit-appearance: none; appearance: none; background: transparent; --thumb: #f08c2e; }
+#painmode .pm-lvl::-webkit-slider-runnable-track { height: 10px; border-radius: 6px; background: linear-gradient(90deg, #f7e26b, #f5c542 30%, #f08c2e 50%, #e5484d 70%, #9e0f2e); }
+#painmode .pm-lvl::-moz-range-track { height: 10px; border-radius: 6px; background: linear-gradient(90deg, #f7e26b, #f5c542 30%, #f08c2e 50%, #e5484d 70%, #9e0f2e); }
+#painmode .pm-lvl::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%; background: var(--thumb); border: 3px solid #fff; margin-top: -9px; box-shadow: 0 1px 6px rgba(0,0,0,.5); }
+#painmode .pm-lvl::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--thumb); border: 3px solid #fff; }
+#painmode .pm-lvl-ends { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+#painmode .pm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#painmode .pm-chips button { min-height: 34px; padding: 5px 11px; font-size: 13.5px; border-radius: 18px; }
+#painmode .pm-chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+#painmode .pm-note-label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 5px; }
+#painmode input[type=text] { width: 100%; font: inherit; font-size: 14.5px; color: var(--text); background: rgba(255,255,255,0.06); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+#painmode button.danger, #dlg button.danger { border-color: rgba(229,72,77,.6); color: #ffb3b5; }
+#painmode button.big, #dlg button.pm-big { width: 100%; min-height: 48px; font-size: 16px; }
+#pm-marks { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+#pm-marks li { display: flex; gap: 8px; align-items: center; border: 1px solid transparent; border-radius: 10px; padding: 2px; }
+#pm-marks li.sel { border-color: var(--accent); background: rgba(61,139,255,0.08); }
+#pm-marks .mk { flex: 1; min-width: 0; text-align: left; background: transparent; border: 0; padding: 4px 2px; display: flex; flex-direction: column; min-height: 0; }
+#pm-marks .mk b { font-size: 14px; font-weight: 650; }
+#pm-marks .mk small { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+#pm-marks .rm { min-height: 28px; width: 28px; padding: 0; border-radius: 50%; flex: none; }
+#painmode .pm-empty { font-size: 13.5px; color: var(--muted); margin: 0; }
+#painmode .pm-send { display: grid; gap: 8px; margin: 14px -16px -16px; padding: 10px 16px 16px; position: sticky; bottom: 0; background: linear-gradient(rgba(20,26,34,0), #141a22 12px); }
+#painmode .pm-whole { font-size: 12.5px; color: var(--muted); text-align: center; margin: 0; }
+#painmode .pm-whole a { color: var(--accent); }
+#pm-tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#pm-tags[hidden] { display: none; }
+#pm-tags .pmtag { position: absolute; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px #fff, 0 2px 8px rgba(0,0,0,.6); width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 12.5px; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+#dlg .pm-about label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 5px; }
+#dlg .pm-about select, #dlg .pm-about textarea { width: 100%; max-width: none; font: inherit; font-size: 14.5px; color: var(--text); background: rgba(255,255,255,0.06); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; resize: vertical; }
+#dlg .pm-send-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 12px 0 4px; }
+#dlg .pm-send-grid .btnlink, #dlg .pm-send-grid button { justify-content: center; text-align: center; font-size: 14px; padding: 8px 6px; }
+#dlg .pm-summary { white-space: pre-wrap; font: 13px/1.45 system-ui, sans-serif; background: rgba(255,255,255,0.05); border: 1px solid var(--line); border-radius: 10px; padding: 10px; max-height: 180px; overflow: auto; margin: 6px 0; }
+#dlg .pm-row { display: flex; gap: 6px; margin-top: 8px; } #dlg .pm-row input { flex: 1; min-width: 0; }
+html:not(.patient) body.mode-pain #info { display: none; }
+@media (max-width: 760px) {
+  #painmode { max-height: 38%; padding: 10px 12px 12px; }
+  .modes:has([data-mode=pain]) { gap: 4px; } .modes:has([data-mode=pain]) button { padding-left: 9px; padding-right: 9px; }
+  #painmode .lead { font-size: 13.5px; margin-bottom: 8px; }
+  #painmode .pm-seg button { min-height: 36px; }
+  #painmode h3 { margin: 10px 0 5px; }
+  #painmode .pm-send { margin: 10px -12px -12px; padding: 8px 12px 12px; }
+  #painmode .pm-chips button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+  #dlg .pm-send-grid { grid-template-columns: 1fr 1fr; } #dlg .pm-send-grid .btnlink { grid-column: 1 / -1; }
+  html:not(.patient) body.mode-pain .toolbar .group.goto, html:not(.patient) body.mode-pain .toolbar .group.find { display: none; }
+}
+.big-text #painmode .lead, .big-text #painmode .pm-lvl-label, .big-text #pm-marks .mk b { font-size: 17.5px; }
+.big-text #pm-marks .mk small, .big-text #painmode .pm-empty, .big-text #painmode .pm-note-label { font-size: 15.5px; }
+.big-text #painmode .pm-chips button, .big-text #painmode .pm-seg button { font-size: 16px; }
+@media (min-width: 701px) { html:not(.patient) body.mode-pain .credit { top: 158px; } }
+body.mode-pain .hint { visibility: hidden; }
+#dlg:not(.hidden) ~ #painmode { visibility: hidden; } /* the Send dialog sits where the panel is */
+@media (max-width: 430px) { .modes:has([data-mode=pain]) #part-nav { max-width: 96px; } }
+@media (max-width: 760px) { #painmode.editing .pm-send, #painmode.editing #pm-listwrap { display: none; } #painmode .pm-whole { font-size: 11.5px; } }

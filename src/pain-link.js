@@ -37,6 +37,14 @@ export function toPage(page, p, side) {
   return [0, 1, 2].map((i) => f.s * (f.R[i][0] * v[0] + f.R[i][1] * v[1] + f.R[i][2] * v[2]) + f.t[i]);
 }
 
+// page point (cm) -> body point (metres), the inverse of toPage; with dir = true, a direction (a skin normal)
+export function fromPage(page, q, side, dir = false) {
+  const f = FIT[page], d = dir ? q : [0, 1, 2].map((i) => (q[i] - f.t[i]) / f.s);
+  const v = [0, 1, 2].map((i) => f.R[0][i] * d[0] + f.R[1][i] * d[1] + f.R[2][i] * d[2]); // R is a rotation: R^-1 = R^T
+  if (side === 'left') v[0] = -v[0];
+  return v;
+}
+
 // payload carried to the page: { v, pg, sd, d, st, g, m: [[number, kind, level, types, when, where, note, flat]] }
 // flat = page points in mm, delta-coded
 export async function packFor(page, side, info, marks) {
