@@ -4,7 +4,9 @@
 // native joint end away and add the cup, liner, tray and plastic insert. Simplified illustrations, for doctor review.
 // Model units are centimetres. Leg: +Y up, +Z front, medial +X (right leg). Hand: fingers +Y. Arm: +X toward the body.
 import * as THREE from 'three';
-import { LIMB } from './limbs.js';
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
+import { LIMB, STRUCTURES } from './limbs.js';
+import { buildMore, linkedParts } from './operations.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = THREE.MathUtils.clamp;
@@ -30,7 +32,23 @@ export function makeMaterials(scene) {
     graft: new THREE.MeshStandardMaterial({ color: 0xf0e4cc, roughness: 0.6, map: fibreTexture() }),
     tunnel: new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: 0.9, transparent: true, opacity: 0.4, depthWrite: false }),
     suture: new THREE.MeshStandardMaterial({ color: 0x2d4fb0, roughness: 0.6 }),
+    // v0.51
+    anchor: new THREE.MeshStandardMaterial({ color: 0xece4cf, roughness: 0.5 }), // PEEK or bio-composite suture anchor
+    drug: new THREE.MeshStandardMaterial({ color: 0x3f8cff, roughness: 0.3, transparent: true, opacity: 0.38, depthWrite: false }),
+    glass: new THREE.MeshStandardMaterial({ color: 0xe8f1f8, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, envMap: env }),
+    fluid: new THREE.MeshStandardMaterial({ color: 0x9cc6ff, roughness: 0.2, transparent: true, opacity: 0.5, depthWrite: false }),
+    hub: new THREE.MeshStandardMaterial({ color: 0x3aa35c, roughness: 0.4, transparent: true, opacity: 0.85 }),
+    rubber: new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.7 }),
+    white: new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 0.5 }),
+    cement: new THREE.MeshStandardMaterial({ color: 0xe9e6dc, roughness: 0.75, flatShading: false }),
+    cage: new THREE.MeshStandardMaterial({ color: 0xd8c9a4, roughness: 0.45 }), // PEEK interbody spacer
+    graftChips: new THREE.MeshStandardMaterial({ color: 0xe6d3b0, roughness: 0.95, flatShading: true }),
+    carbon: new THREE.MeshStandardMaterial({ color: 0x1b1e23, roughness: 0.32, metalness: 0.2, envMap: env }),
+    clamp: metal(0x9aa3ad, 0.35),
   };
+  // how they show in the X-ray view: cement is dense, plastic and carbon hardly show, the drug as a faint cloud (like contrast)
+  mats.cement.userData.xdens = 0.8; mats.cage.userData.xdens = 0.03; mats.anchor.userData.xdens = 0.03; mats.carbon.userData.xdens = 0.06;
+  mats.drug.userData.xdens = 0.05; mats.glass.userData.xdens = 0.01; mats.fluid.userData.xdens = 0.01; mats.hub.userData.xdens = 0.01; mats.rubber.userData.xdens = 0.01; mats.white.userData.xdens = 0.01; mats.graftChips.userData.xdens = 0.3; mats.suture.userData.xdens = 0.01;
   mats.tiDouble = mats.ti.clone(); mats.tiDouble.side = THREE.DoubleSide; mats.cocrDouble = mats.cocr.clone(); mats.cocrDouble.side = THREE.DoubleSide;
   mats.cast.userData.seeThrough = true; mats.shell.userData.seeThrough = true; mats.strap.userData.seeThrough = true;
   return mats;
@@ -148,10 +166,13 @@ function slab(outer, inner, tri, colors) {
   g.computeVertexNormals(); return g;
 }
 
+export { V, clamp, hits, farSide, nearSide, surfaceFrom, vtube, loft, cyl, disc, slab, jointHead, ConvexGeometry, STRUCTURES };
+
 // ---------- the builder ----------
 export class TreatmentBuilder {
   constructor(mgr) { this.m = mgr; this.mats = makeMaterials(mgr.scene); }
   put(g, mat) { return this.m._put(g, mat); }
+  linkedParts(list) { return linkedParts(this, list); }
   mesh(id) { return this.m.meshes[id]; }
 
   // a screw from `head` along `dir`; kind: 'plate' (low head in a plate hole), 'washer', 'cortex', 'peg' (locking peg, no thread)
@@ -173,7 +194,8 @@ export class TreatmentBuilder {
     else if (kind === 'peg') this.put(cyl(head.clone().addScaledVector(dir, -r * 0.3), head.clone().addScaledVector(dir, r * 0.4), r * 1.25, r * 1.0), mat);
   }
 
-  build(id, inj, p, n) {
+  build(id, inj, p, n, ctx = {}) {
+    if (inj.type >= 101) return buildMore(this, id, inj, p, n, ctx);
     const T = inj.type, F = boneFrame(this.mesh(id));
     if (T === 61) return this.plate(id, p, n, F);
     if (T === 62) return this.nail(id, p, F);

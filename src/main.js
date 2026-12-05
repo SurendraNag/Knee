@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
-import { STRUCTURES, LAYERS, CFG, LIMB, CARTILAGE_OF } from './limbs.js';
+import { STRUCTURES, CFG, LIMB, CARTILAGE_OF } from './limbs.js';
 import { makeMaterials } from './materials.js';
-import { InjuryManager, injuryTypesFor, injuryKind, typeInfo, T, sevOf, sevWord, hasSeverity, isTreatment } from './injuries.js';
+import { InjuryManager, injuryTypesFor, injuryKind, typeInfo, T, sevOf, sevWord, hasSeverity, isTreatment, FIXING, INSIDE_TX } from './injuries.js';
 import { planFor, healState, COMPLICATIONS, compsFor, STOPS, weekLabel, SOURCES } from './healing.js';
 import './style.css';
 
@@ -30,7 +30,7 @@ import { mountChat } from './chat.js';
 import { createPose } from './pose.js';
 import { RIGS } from './pose-rigs.js';
 import { mountMovePanel } from './move-panel.js';
-import { XRAY, XRAY_DENSITY, patchXray, setXrayState, extraDensity } from './xray.js';
+import { XRAY, XRAY_DENSITY, XSOFT, SOFT_KINDS, patchXray, setXrayState, extraDensity } from './xray.js';
 import { mountXrayOverlay } from './xray-overlay.js';
 import { mountPainOverlay } from './pain-overlay.js';
 import { mountPainMarking } from './pain-mark.js';
@@ -103,7 +103,7 @@ controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
 // ---------- state ----------
 const meshes = {}; // id -> mesh
-const state = { hidden: new Set(), vessels: true, peel: 2, xray: false, radio: false, selected: null, isolate: false, labels: false, spread: 0, mode: 'explore', step: 1, injTarget: null, injType: null, joint: null, tissues: null };
+const state = { hidden: new Set(), vessels: true, peel: 2, xray: false, radio: false, soft: true, selected: null, isolate: false, labels: false, spread: 0, mode: 'explore', step: 1, injTarget: null, injType: null, joint: null, tissues: null };
 let injuries = null;
 let painOverlay = null; // the patient's pain marks (pain-overlay.js)
 let painMark = null; // Pain mode: mark where it hurts on this page (pain-mark.js)
@@ -239,7 +239,7 @@ async function loadAnatomy() {
 
 // ---------- visibility: layers + see-through ----------
 const VESSEL_KINDS = new Set(['artery', 'vein', 'nerve']);
-function setVessels(on) { state.vessels = on; $('#vessels').setAttribute('aria-pressed', String(on)); applyVisibility(); }
+function setVessels(on) { state.vessels = on; applyVisibility(); }
 function applyVisibility() {
   for (const mesh of Object.values(meshes)) {
     const { layer } = mesh.userData.info;
@@ -273,16 +273,32 @@ function applyVisibility() {
     m.needsUpdate = true;
     updateCap(mesh, faded || state.radio);
   }
-  $('#peel-label').textContent = state.tissues ? 'Chosen with Show' : state.peel === 0 ? 'Showing everything' : `Removed: ${LAYERS.slice(0, state.peel).join(', ')}`;
   renderShowChip();
+  renderTissueChips();
   $('#xray').setAttribute('aria-pressed', String(state.xray));
   XRAY.value = state.radio ? 1 : 0;
   renderer.setClearColor(0x000000, state.radio ? 1 : 0);
   document.documentElement.classList.toggle('xray-view', state.radio);
   for (const b of document.querySelectorAll('.radio-btn')) b.setAttribute('aria-pressed', String(state.radio));
+  XSOFT.value = state.radio && state.soft ? 1 : 0;
+  document.documentElement.classList.toggle('xray-soft', !!XSOFT.value);
+  for (const b of document.querySelectorAll('.xsoft-btn')) b.setAttribute('aria-pressed', String(state.soft));
   injuries?.setSeeThrough(state.xray);
 }
 function setRadio(on) { state.radio = !!on; applyVisibility(); }
+function setSoft(on) { state.soft = !!on; applyVisibility(); }
+// X-ray view, "Tendons & ligaments" on: the injured soft parts (torn ligament, tendon, meniscus, labrum, disc, muscle) glow red.
+// Breaks in bone already show on the film, and treatments are not injuries, so neither is marked.
+const NO_MARK = new Set(['bone', 'skin', 'artery', 'vein', 'nerve']);
+let softKey = '';
+function markInjuredSoft() {
+  const hurt = new Set();
+  if (XSOFT.value && injuries) for (const inj of injuries.list) if (!isTreatment(inj.type) && meshes[inj.id] && !NO_MARK.has(meshes[inj.id].userData.info.kind)) hurt.add(inj.id);
+  const key = [...hurt].sort().join(',');
+  if (key === softKey) return;
+  softKey = key;
+  for (const [id, mesh] of Object.entries(meshes)) { const u = mesh.material?.userData?.xray; if (u) u.uXHi.value = hurt.has(id) ? 1 : 0; }
+}
 
 // ---------- "Show": one joint only, and only the chosen kinds of tissue ----------
 // A joint is a box around its cartilage, ligaments and discs (CFG.joints[k].core, padded). Everything is cut to that box with
@@ -305,6 +321,62 @@ const TISSUE_OF_KIND = Object.fromEntries(TISSUES.flatMap(([k, , kinds]) => kind
 const tissueOf = (id) => TISSUE_OF_KIND[STRUCTURES[id].kind] || 'muscle';
 const PRESETS = [['Bones only', ['bone']], ['Bones and ligaments', ['bone', 'ligament']], ['Bones, cartilage and ligaments', ['bone', 'cartilage', 'ligament', 'disc']],
   ['Bones and tendons', ['bone', 'tendon']], ['Bones and muscles', ['bone', 'muscle', 'tendon']], ['Bones, nerves and vessels', ['bone', 'nerve', 'vessel']]];
+// v0.53: the Display panel's tissue filter (on/off chips) replaces the Layers slider and the Vessels and nerves button.
+// Chips go from the outside in. Untouched, the page shows its start view (no skin or muscle); the first tap makes it a chosen set.
+const CHIP_ORDER = ['skin', 'muscle', 'fascia', 'tendon', 'ligament', 'cartilage', 'disc', 'bone', 'nerve', 'vessel', 'organ'];
+const CHIP_NAME = { skin: 'Skin', muscle: 'Muscles', fascia: 'Fascia', tendon: 'Tendons', ligament: 'Ligaments', cartilage: 'Cartilage', disc: 'Discs', bone: 'Bones', nerve: 'Nerves', vessel: 'Blood vessels', organ: 'Brain and eyes' };
+const CHIP_TIP = { cartilage: 'Cartilage, menisci and labrum', ligament: 'Ligaments and joint capsule', fascia: 'Fascia (IT band, plantar fascia)' };
+// what the start view (or an old link's Layers setting) shows, as a set of tissues
+function effectiveTissues() {
+  if (state.tissues) return state.tissues;
+  const on = new Set();
+  for (const id of Object.keys(meshes)) {
+    const info = STRUCTURES[id];
+    if (info.layer >= state.peel && (state.vessels || !VESSEL_KINDS.has(info.kind))) on.add(tissueOf(id));
+  }
+  return on;
+}
+const sameSet = (a, b) => a.size === b.size && [...a].every((k) => b.has(k));
+function quickPicks() {
+  const present = PRESENT_TISSUES().map(([k]) => k);
+  const keep = ['Bones only', 'Bones and ligaments', 'Bones and muscles', 'Bones, nerves and vessels'];
+  return [['Everything', null, 0], ['Start view', null, 2], ...PRESETS.filter(([n, l]) => keep.includes(n) && (l.length === 1 || l.some((k) => k !== 'bone' && present.includes(k))))
+    .map(([n, l]) => [n, l.filter((k) => present.includes(k))])];
+}
+function applyQuick(i) {
+  const [, list, peel] = quickPicks()[i];
+  if (list) setTissues(list);
+  else { state.peel = peel; state.vessels = true; setTissues(null); }
+  if (state.selected && meshes[state.selected] && !meshes[state.selected].visible) select(null);
+}
+function toggleTissue(k) {
+  const next = new Set(effectiveTissues());
+  if (next.has(k)) next.delete(k); else next.add(k);
+  setTissues([...next]);
+  if (state.selected && meshes[state.selected] && !meshes[state.selected].visible) select(null);
+}
+let chipsBuilt = false;
+function renderTissueChips() {
+  const box = $('#tissue-chips'), quick = $('#tissue-quick');
+  if (!box) return;
+  const present = new Set(PRESENT_TISSUES().map(([k]) => k));
+  if (!chipsBuilt && present.size) {
+    chipsBuilt = true;
+    box.innerHTML = CHIP_ORDER.filter((k) => present.has(k)).map((k) =>
+      `<button class="tchip" data-tissue="${k}" aria-pressed="false"${CHIP_TIP[k] ? ` title="${CHIP_TIP[k]}"` : ''}><span class="tick" aria-hidden="true"></span>${CHIP_NAME[k]}</button>`).join('');
+    box.querySelectorAll('[data-tissue]').forEach((b) => b.addEventListener('click', () => toggleTissue(b.dataset.tissue)));
+    quick.innerHTML = '<span class="q-label">Quick:</span>' + quickPicks().map(([n], i) => `<button class="qchip" data-quick="${i}">${n}</button>`).join('');
+    quick.querySelectorAll('[data-quick]').forEach((b) => b.addEventListener('click', () => applyQuick(Number(b.dataset.quick))));
+  }
+  const on = effectiveTissues();
+  box.querySelectorAll('[data-tissue]').forEach((b) => b.setAttribute('aria-pressed', String(on.has(b.dataset.tissue))));
+  const picks = quickPicks();
+  quick.querySelectorAll('[data-quick]').forEach((b) => {
+    const [, list, peel] = picks[Number(b.dataset.quick)];
+    const cur = list ? !!state.tissues && sameSet(state.tissues, new Set(list)) : !state.tissues && state.peel === peel && state.vessels;
+    b.classList.toggle('on', cur);
+  });
+}
 let jointBox = null, jointPlanes = null;
 const _bb = new THREE.Box3();
 function boxOfJoint(k) {
@@ -362,7 +434,7 @@ function revealFor(id) {
   if (state.tissues && !state.tissues.has(tissueOf(id))) state.tissues.add(tissueOf(id));
   // soft tissue: bring its layer back (muscle, skin) and the vessels and nerves when one of them is injured
   const info = STRUCTURES[id];
-  if (info && !state.tissues && info.layer < state.peel) { state.peel = info.layer; $('#peel').value = String(state.peel); applyVisibility(); }
+  if (info && !state.tissues && info.layer < state.peel) { state.peel = info.layer; applyVisibility(); }
   if (info && VESSEL_KINDS.has(info.kind) && !state.vessels) setVessels(true);
   if (jointBox && meshes[id] && !inJointBox(meshes[id])) setJoint(null, { fly: false });
 }
@@ -374,38 +446,27 @@ function renderShowChip() {
     chip = document.createElement('div'); chip.id = 'show-chip'; chip.className = 'show-chip';
     chip.innerHTML = '<span class="txt"></span><button class="chg">Change</button><button class="clr" aria-label="Show everything">Show all</button>';
     document.body.appendChild(chip);
-    chip.querySelector('.chg').addEventListener('click', () => openShow());
-    chip.querySelector('.clr').addEventListener('click', () => { setTissues(null); setJoint(null, { fly: false }); resetView(); });
+    chip.querySelector('.chg').addEventListener('click', (e) => { if (state.joint) openShow(); else { e.stopPropagation(); $('#display').click(); } });
+    chip.querySelector('.clr').addEventListener('click', () => { state.peel = 2; state.vessels = true; setTissues(null); setJoint(null, { fly: false }); resetView(); });
   }
   chip.hidden = false;
   const parts = [];
   if (state.joint) parts.push(JOINTS[state.joint].label);
-  if (state.tissues) { const names = TISSUES.filter(([k]) => state.tissues.has(k)).map(([, n]) => n.split(',')[0].split(' and ')[0]); parts.push(names.join(', ')); }
+  if (state.tissues) { const names = CHIP_ORDER.filter((k) => state.tissues.has(k)).map((k) => CHIP_NAME[k]); parts.push(names.length ? names.join(', ') : 'Nothing chosen'); }
   chip.querySelector('.txt').textContent = parts.join(' · ');
 }
 function openShow() {
-  const present = PRESENT_TISSUES();
-  const on = (k) => !state.tissues || state.tissues.has(k);
-  openDialog('Show', `
+  openDialog('One joint', `
     <h3>Joint</h3>
     <div class="show-joints">
       <label><input type="radio" name="show-joint" value=""${!state.joint ? ' checked' : ''}> Whole ${esc(CFG.part)}</label>
       ${Object.entries(JOINTS).map(([k, j]) => `<label><input type="radio" name="show-joint" value="${k}"${state.joint === k ? ' checked' : ''}> ${esc(j.label)} only</label>`).join('')}
     </div>
-    <h3>Tissues</h3>
-    <div class="show-presets">${PRESETS.filter(([, l]) => l.some((k) => present.some(([p]) => p === k))).map(([n], i) => `<button data-preset="${i}">${n}</button>`).join('')}</div>
-    <div class="show-tissues">${present.map(([k, n]) => `<label><input type="checkbox" value="${k}"${on(k) ? ' checked' : ''}> ${n}</label>`).join('')}</div>
+    <p class="note">Pick which tissues show with the on/off buttons under Display.</p>
     <div class="row"><button id="show-all">Show everything</button><button id="show-done" class="primary">Done</button></div>`);
   const body = $('#dlg-body');
-  const readTissues = () => { const l = [...body.querySelectorAll('.show-tissues input:checked')].map((i) => i.value); return l.length === present.length ? null : l; };
   body.querySelectorAll('[name=show-joint]').forEach((r) => r.addEventListener('change', () => { if (r.checked) { setJoint(r.value || null); if (!r.value) resetView(); } }));
-  body.querySelectorAll('.show-tissues input').forEach((c) => c.addEventListener('change', () => setTissues(readTissues() || [])));
-  body.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
-    const l = PRESETS[Number(b.dataset.preset)][1];
-    body.querySelectorAll('.show-tissues input').forEach((c) => { c.checked = l.includes(c.value); });
-    setTissues(readTissues() || []);
-  }));
-  $('#show-all').addEventListener('click', () => { setTissues(null); setJoint(null, { fly: false }); closeDialog(); resetView(); });
+  $('#show-all').addEventListener('click', () => { state.peel = 0; state.vessels = true; setTissues(null); setJoint(null, { fly: false }); closeDialog(); resetView(); });
   $('#show-done').addEventListener('click', () => closeDialog());
 }
 
@@ -480,7 +541,9 @@ function setHighlight(id) {
 }
 function ensureVisible(id) {
   const info = STRUCTURES[id];
-  if (info.layer < state.peel) { state.peel = info.layer; $('#peel').value = String(state.peel); }
+  if (state.tissues && !state.tissues.has(tissueOf(id))) state.tissues.add(tissueOf(id));
+  if (info.layer < state.peel) state.peel = info.layer;
+  if (VESSEL_KINDS.has(info.kind)) state.vessels = true;
   applyVisibility();
 }
 function select(id, { glass = true } = {}) {
@@ -502,7 +565,8 @@ function select(id, { glass = true } = {}) {
   if (PATIENT && state.mode === 'injury' && innerWidth <= 760) setPatientCard(false);
   frameFreeArea();
   // make sure the structure is visible, and turn everything else to glass
-  if (info.layer < state.peel) { state.peel = info.layer; $('#peel').value = String(state.peel); }
+  if (state.tissues && !state.tissues.has(tissueOf(id))) state.tissues.add(tissueOf(id));
+  if (info.layer < state.peel) state.peel = info.layer;
   applyVisibility();
 }
 
@@ -590,7 +654,7 @@ function injuryTap() {
     const anchor = injuries.anchorFor(state.injTarget, point);
     const before = injuries.list.slice();
     // metal implants sit inside the bone: show the bone see-through so they can be seen
-    if ([61, 62, 63, 67].includes(state.injType) && !state.xray) { state.xray = true; applyVisibility(); }
+    if (INSIDE_TX.includes(state.injType) && !state.xray) { state.xray = true; applyVisibility(); }
     if (injuries.hideTx) setBefore(false, { quiet: true });
     const added = injuries.add(state.injTarget, state.injType, anchor);
     if (!added) { $('#inj-tap-msg').textContent = 'This structure already has the maximum of 6 injuries.'; return; }
@@ -686,14 +750,14 @@ function setMode(mode) {
 let painSaved = null;
 function enterPainView() {
   painSaved = { peel: state.peel, xray: state.xray, radio: state.radio, tissues: state.tissues };
-  state.peel = 0; $('#peel').value = '0'; state.xray = false; state.radio = false; state.tissues = null; state.hidden.delete('skin');
+  state.peel = 0; state.xray = false; state.radio = false; state.tissues = null; state.hidden.delete('skin');
   if (state.spread) { state.spread = 0; const sp = $('#spread'); if (sp) sp.value = '0'; applySpread(); }
   if (pose?.posed) pose.reset();
   applyVisibility();
 }
 function leavePainView() {
   const s = painSaved; painSaved = null; if (!s) return;
-  state.peel = s.peel; $('#peel').value = String(s.peel); state.xray = s.xray; state.radio = s.radio; state.tissues = s.tissues;
+  state.peel = s.peel; state.xray = s.xray; state.radio = s.radio; state.tissues = s.tissues;
   applyVisibility();
 }
 function setStep(n) {
@@ -731,8 +795,8 @@ function injurySentence(inj) {
   // muscles, vessels and skin have no short name: use the full name, lower case unless it starts with an abbreviation
   const short = info.short || info.name.replace(/^([A-Z])(?![A-Z])/, (c) => c.toLowerCase());
   // a break on a bone that also has a plate, nail, screws, cast or replacement is shown lined up: say so
-  const fix = ([23, 24, 25, 29, 86, 91, 92, 93, 94].includes(inj.type)) && !injuries.hideTx && injuries.list.find((x) => x.id === inj.id && [61, 62, 63, 64, 67].includes(x.type));
-  if (fix) { const how = { 61: 'the plate and screws', 62: 'the rod', 63: 'the screws', 64: 'the cast', 67: 'the new joint' }[fix.type];
+  const fix = ([23, 24, 25, 29, 86, 91, 92, 93, 94].includes(inj.type)) && !injuries.hideTx && injuries.list.find((x) => x.id === inj.id && FIXING.includes(x.type));
+  if (fix) { const how = { 61: 'the plate and screws', 62: 'the rod', 63: 'the screws', 64: 'the cast', 67: 'the new joint', 105: 'bone cement', 106: 'pins and a figure-of-eight wire', 107: 'thin pins (K-wires)', 108: 'an external frame' }[fix.type];
     return { title: `${short.replace(/^./, (c) => c.toUpperCase())}: break, now held in line`, text: `A break in the ${short}, now held in line by ${how} while it heals.` }; }
   // a quick pick can carry its own wording for its main structure (a typical fracture pattern, for example)
   const pick = inj.k && COMMON.find((c) => c.key === inj.k && c.id === inj.id && c.type === inj.type && c.say);
@@ -923,10 +987,11 @@ function renderInjuryList() {
 // ---------- focus card (v0.40): the injury being explained, pinned at the top of the injury panel ----------
 // One card holds what a consult needs in a few taps: how bad (Mild, Moderate, Severe, with a fine slider), a treatment chip
 // that puts the plate, nail, screws, cast, brace, graft or replacement straight onto the injury, and Before / After.
-const TX_SHORT = { 61: 'Plate', 62: 'Rod (nail)', 63: 'Screws', 64: 'Cast', 65: 'Brace', 66: 'Graft', 67: 'Replacement' };
+const TX_SHORT = { 61: 'Plate', 62: 'Rod (nail)', 63: 'Screws', 64: 'Cast', 65: 'Brace', 66: 'Graft', 67: 'Replacement',
+  101: 'Repair', 102: 'Trim', 103: 'Injection', 104: 'Fusion', 105: 'Cement', 106: 'Wiring', 107: 'Pins', 108: 'Frame', 109: 'Release', 110: 'Discectomy' };
 const SEV3 = [['Mild', 15], ['Moderate', 50], ['Severe', 85]];
 const sev3Of = (v) => (v < 34 ? 0 : v <= 66 ? 1 : 2);
-const METAL = [T.PLATE, T.ROD, T.SCREWS, T.REPLACE];
+const METAL = INSIDE_TX;
 function setSev(i, v) { const old = injuries.list[i]; injuries.setSeverity(i, v); if (old && state.focusInj === old) state.focusInj = injuries.list[i]; embedChanged(embedState); }
 function focusIndex() {
   const list = injuries ? injuries.list : [];
@@ -1302,7 +1367,8 @@ function applyCommon(c, { quiet = false } = {}) {
   if (!injuries.add(c.id, type, injuries.anchorFor(c.id, p), Math.random(), c.key)) { toast('This structure already has the maximum of 6 injuries.'); return false; }
   const qi = injuries.list.length - 1;
   // a condition with more than one part (for example stenosis: a disc bulge plus bone spurs) adds the others too
-  for (const e of c.also || []) if (meshes[e.id] && injuries.targets[e.id] && (revealFor(e.id), true)) injuries.add(e.id, e.type, injuries.anchorFor(e.id, spotOn(e.id, e.at, e.from)), Math.random(), c.key);
+  // `dir` (v0.51): the direction a needle or wire comes from, kept as the anchor's normal (so share links keep it)
+  for (const e of c.also || []) if (meshes[e.id] && injuries.targets[e.id] && (revealFor(e.id), true)) { const same = e.id === c.id, a = injuries.anchorFor(e.id, spotOn(e.id, e.at ?? (same ? c.at : undefined), e.from ?? (same ? c.from : undefined))); if (e.dir) a.n = new THREE.Vector3(...e.dir).normalize().toArray().map((x) => Math.round(x * 1000) / 1000); injuries.add(e.id, e.type, a, Math.random(), c.key); }
   injUndo.push(before); injRedo.length = 0; updateInjHist();
   state.lastQuick = qi; state.focusInj = injuries.list[qi];
   renderInjuryList(); setStep(2);
@@ -1316,8 +1382,10 @@ function applyCommon(c, { quiet = false } = {}) {
 // injury=<common injury key> (same as pick=), severity=mild|moderate|severe|0..100, treatment=plate|rod|nail|screws|cast|
 // brace|graft|replacement, show=before|after, style=xray|see-through, side=left|right, view=front|back|inside|outside
 const DEEP_KEYS = ['pick', 'injury', 'severity', 'treatment', 'show', 'style'];
-const TX_NAME = { 61: 'plate', 62: 'rod', 63: 'screws', 64: 'cast', 65: 'brace', 66: 'graft', 67: 'replacement' };
-const TX_BY_NAME = { plate: 61, rod: 62, nail: 62, screws: 63, cast: 64, brace: 65, splint: 65, graft: 66, replacement: 67 };
+const TX_NAME = { 61: 'plate', 62: 'rod', 63: 'screws', 64: 'cast', 65: 'brace', 66: 'graft', 67: 'replacement',
+  101: 'repair', 102: 'trim', 103: 'injection', 104: 'fusion', 105: 'kyphoplasty', 106: 'wiring', 107: 'pins', 108: 'fixator', 109: 'release', 110: 'discectomy' };
+const TX_BY_NAME = { plate: 61, rod: 62, nail: 62, screws: 63, cast: 64, brace: 65, splint: 65, graft: 66, replacement: 67,
+  repair: 101, trim: 102, meniscectomy: 102, injection: 103, fusion: 104, kyphoplasty: 105, cement: 105, vertebroplasty: 105, wiring: 106, pins: 107, kwires: 107, fixator: 108, frame: 108, release: 109, discectomy: 110 };
 function linkOptions(qs) {
   const o = {}, low = (k) => (qs.get(k) || '').trim().toLowerCase();
   const inj = low('injury') || low('pick'); if (inj) o.injury = inj;
@@ -1509,7 +1577,11 @@ function wireUI() {
   document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
   $('#xray').addEventListener('click', () => { state.xray = !state.xray; applyVisibility(); });
   for (const b of document.querySelectorAll('.radio-btn')) b.addEventListener('click', () => setRadio(!state.radio));
-  $('#peel').addEventListener('input', (e) => { state.peel = Number(e.target.value); state.tissues = null; applyVisibility(); if (state.selected && !meshes[state.selected].visible) select(null); });
+  // X-ray view extras (v0.56): the "Tendons & ligaments" switch sits next to "X-ray view" and only shows while it is on;
+  // a key on the picture says what the colours are and that a real X-ray does not show them
+  $('#radio')?.insertAdjacentHTML('afterend', '<button id="xsoft" aria-pressed="true" class="toggle xsoft-btn" title="In the X-ray view, outline the tendons and ligaments over the bones (a real X-ray does not show them)">Tendons &amp; ligaments</button>');
+  document.body.insertAdjacentHTML('beforeend', `<div id="xsoft-key" class="xsoft-key" role="note"><span><i class="k-lig"></i>Ligaments</span><span><i class="k-ten"></i>Tendons</span><span><i class="k-hurt"></i>Injured</span><small><span class="long">Drawn in to explain: a</span><span class="short">Not on a</span> real X-ray<span class="long"> does not show these</span>.</small><button class="xsoft-btn xsoft-off" aria-pressed="true" title="Hide the tendon and ligament outlines">Hide</button></div>`);
+  for (const b of document.querySelectorAll('.xsoft-btn')) b.addEventListener('click', () => setSoft(!state.soft));
   $('#zoom-in').addEventListener('click', () => zoomStructure(0.7));
   $('#zoom-out').addEventListener('click', () => zoomStructure(1.4));
   $('#zoom-reset').addEventListener('click', () => zoomStructure(0));
@@ -1518,7 +1590,6 @@ function wireUI() {
   $('#pt-toggle').addEventListener('click', () => setPatientCard($('#injury').classList.contains('collapsed')));
   $('#info-close').addEventListener('click', () => select(null));
   $('#isolate').addEventListener('click', () => toggleIsolate());
-  $('#vessels').addEventListener('click', () => { if (state.tissues) { state.tissues = null; setVessels(true); } else setVessels(!state.vessels); });
   $('#show').addEventListener('click', () => { closePopovers(); openShow(); });
   $('#labels').addEventListener('click', () => setLabels(!state.labels));
   $('#pt-labels').addEventListener('click', () => setLabels(!state.labels));
@@ -1575,7 +1646,7 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, ms); }
 function openDialog(title, html) { $('#dlg-title').textContent = title; $('#dlg-body').innerHTML = html; $('#dlg').classList.remove('hidden'); }
 function closeDialog() { $('#dlg').classList.add('hidden'); }
-const getSnap = () => ({ ...snapshot({ state, camera, controls, injuries }), pp: modesty.enabled && modesty.shown ? 1 : undefined, bh: bone && bone.value() ? bone.value() : undefined, xr: state.radio ? 1 : undefined, po: pose && pose.posed ? roundPose(pose.values) : undefined, rx: state.rxOp == null ? undefined : state.rxOp ? 1 : 0 });
+const getSnap = () => ({ ...snapshot({ state, camera, controls, injuries }), pp: modesty.enabled && modesty.shown ? 1 : undefined, bh: bone && bone.value() ? bone.value() : undefined, xr: state.radio ? 1 : undefined, sf: state.radio && !state.soft ? 0 : undefined, po: pose && pose.posed ? roundPose(pose.values) : undefined, rx: state.rxOp == null ? undefined : state.rxOp ? 1 : 0 });
 const roundPose = (v) => JSON.parse(JSON.stringify(v, (k, x) => (typeof x === 'number' ? Math.round(x * 100) / 100 : x)));
 // Links made before v0.22 name a whole finger ("thumb_bones"); each finger bone is its own structure now, so an injury
 // moves to the finger bone nearest its spot, and a hidden finger hides all of its bones.
@@ -1591,9 +1662,10 @@ function applySnap(sn) {
   anim = null;
   setSide(sn.sd ? 'left' : 'right');
   setMode(sn.m === 1 ? 'injury' : 'explore');
-  state.peel = sn.p ?? 2; $('#peel').value = String(state.peel);
+  state.peel = sn.p ?? 2;
   state.xray = !!sn.x;
   state.radio = !!sn.xr;
+  state.soft = sn.sf !== 0;
   state.spread = sn.s || 0; $('#spread').value = String(state.spread); applySpread();
   setLabels(!!sn.l);
   setVessels(!!sn.ve);
@@ -1814,7 +1886,7 @@ function setupBoneHealth() {
   // X-ray view: every structure's material learns to draw itself as a radiograph (switched by one shared uniform)
   for (const mesh of Object.values(meshes)) {
     const k = mesh.userData.info.kind, m = mesh.material;
-    if (m && m.isMeshStandardMaterial) patchXray(m, mesh.userData.id === 'teeth' || /tooth|teeth/.test(mesh.userData.id) ? 0.2 : XRAY_DENSITY[k] ?? 0.012, k === 'bone' ? BONE_LOSS : null);
+    if (m && m.isMeshStandardMaterial) patchXray(m, mesh.userData.id === 'teeth' || /tooth|teeth/.test(mesh.userData.id) ? 0.2 : XRAY_DENSITY[k] ?? 0.012, k === 'bone' ? BONE_LOSS : null, SOFT_KINDS[k] || 0);
   }
   // spine page: T7, T11, T12 and L1 collapse at the front; their discs follow
   const ids = Object.keys(WEDGES).filter((id) => meshes[id]);
@@ -1916,9 +1988,10 @@ function loop(now) {
   painMark?.update();
   if (injuries) injuries.syncExtras();
   if (injuries && (state.radio || injuries.extraGroup.userData.xr)) { // implants, casts, fragments drawn by the injury layer
-    for (const c of injuries.extraGroup.children) { const m = c.material; if (!m || !m.isMeshStandardMaterial) continue; patchXray(m, extraDensity(m, injuries)); setXrayState(m, state.radio); }
+    for (const c of injuries.extraGroup.children) { const m = c.material; if (!m || !m.isMeshStandardMaterial) continue; patchXray(m, extraDensity(m, injuries)); if (m === injuries.fiberMat) m.userData.xray.uXHi.value = 1; setXrayState(m, state.radio); }
     injuries.extraGroup.userData.xr = state.radio;
   }
+  markInjuredSoft();
   modesty.render(scene, camera);
   xo?.frame();
   frames++;
@@ -1942,7 +2015,7 @@ function loop(now) {
   applyVisibility();
   mountXray();
   // test hooks
-  window.__knee = { get xo() { return xo; }, ensurePose, get pose() { return pose; }, modesty, meshes, setJoint, setTissues, openShow, getSnap, applySnap, shareLink, saveImage, openCases, openShare, goRegion, REGIONS, setVessels, injuries, state, setMode, chooseInjTarget, renderInjuryList, THREE, camera, controls, flyTo, VIEWS, setView,
+  window.__knee = { get xo() { return xo; }, applyVisibility, ensurePose, get pose() { return pose; }, modesty, meshes, setJoint, setTissues, openShow, getSnap, applySnap, shareLink, saveImage, openCases, openShare, goRegion, REGIONS, setVessels, injuries, state, setMode, chooseInjTarget, renderInjuryList, THREE, camera, controls, flyTo, VIEWS, setView,
     look(i, dist = 9, dir) { const inj = injuries.list[i]; const p = injuries.tagPoint(inj); const n = dir ? new THREE.Vector3(...dir).normalize() : new THREE.Vector3().fromArray(inj.anchor.n);
       anim = null; controls.target.copy(p); camera.position.copy(p).addScaledVector(n, dist); controls.update(); },
     addAt(id, type, frac, side = 0) { // frac along a swept structure, or [x,y,z] near a bone
@@ -1957,9 +2030,10 @@ function loop(now) {
   if (qs.has('hide')) { for (const k of qs.get('hide').split(',')) for (const id of Object.keys(meshes)) if (id === k || STRUCTURES[id].kind === k) state.hidden.add(id); applyVisibility(); }
   if (qs.has('tissues')) setTissues(qs.get('tissues').split(','));
   if (qs.has('joint')) setJoint(qs.get('joint'), { fly: !qs.has('cam') });
-  if (qs.has('peel')) { state.peel = Number(qs.get('peel')); $('#peel').value = qs.get('peel'); applyVisibility(); }
+  if (qs.has('peel')) { state.peel = Number(qs.get('peel')); applyVisibility(); }
   if (qs.has('xray')) { state.xray = true; applyVisibility(); }
   if (qs.has('radio')) setRadio(true);
+  if (qs.has('soft')) setSoft(qs.get('soft') !== '0');
   if (qs.has('labels')) { state.labels = true; }
   if (qs.has('spread')) { state.spread = Number(qs.get('spread')); $('#spread').value = qs.get('spread'); applySpread(); }
   if (qs.has('region')) { const r = REGIONS[qs.get('region')]; controls.target.set(...r.target); camera.position.copy(controls.target).add(new THREE.Vector3(...r.dir).normalize().multiplyScalar(r.dist)); $('#region').value = qs.get('region'); }
@@ -1975,7 +2049,7 @@ function loop(now) {
   // a patient's pain map opened here from pain.html (#pm=): the marks on the skin, with nearby conditions to pick from
   if (!PATIENT) painOverlay = await mountPainOverlay({ scene, camera, meshes, LIMB, COMMON, spotOn, applyCommon, flyTo, setMode, toast, canvas, center: CFG.home.target });
   if (window.__knee) window.__knee.pain = painOverlay;
-  // Pain mode (v0.53): mark where it hurts on this page and send it to the doctor (not in the patient view of a clinician's link)
+  // Pain mode (v0.57): mark where it hurts on this page and send it to the doctor (not in the patient view of a clinician's link)
   if (!PATIENT) {
     painMark = mountPainMarking({ camera, canvas, controls, meshes, LIMB, flyTo, toast, openDialog, closeDialog, embedded: EMBED,
       getSide: () => state.side || 'right', frame: frameFreeArea, onHistory: updateInjHist });
@@ -1991,7 +2065,7 @@ function loop(now) {
   mountChat({ extraContext: () => [
     LIMB === 'leg' || LIMB === 'hand' ? `Side shown: ${state.side === 'left' ? 'left' : 'right'}.` : '',
     `Mode: ${state.mode === 'injury' ? 'Injury (marking injuries)' : 'Explore'}.`,
-    `Layers: ${$('#peel-label').textContent}.${state.xray ? ' Bone is see-through.' : ''}${state.radio ? ' Shown as an X-ray-style picture.' : ''}`,
+    `Tissues shown: ${CHIP_ORDER.filter((k) => effectiveTissues().has(k)).map((k) => CHIP_NAME[k].toLowerCase()).join(', ') || 'none'}.${state.xray ? ' Bone is see-through.' : ''}${state.radio ? ' Shown as an X-ray-style picture.' : ''}`,
     bone.value() ? `Bone health meter: ${stageOf(bone.value()).name} (illustrative T-score about ${tScoreOf(bone.value()).toFixed(1)}).` : '',
     pose && pose.posed && movePanel ? `Position shown (Move panel): ${movePanel.describe()}.` : '',
   ] });

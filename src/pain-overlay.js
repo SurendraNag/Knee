@@ -15,7 +15,7 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const LEVEL_WORD = (l) => (l === 0 ? 'no pain' : l <= 3 ? 'mild' : l <= 6 ? 'moderate' : l <= 8 ? 'severe' : 'very severe');
 
 // injury types (numbers from T in injuries.js) grouped for the symptom hints
-const TREATMENT = new Set([61, 62, 63, 64, 65, 66, 67]);
+const TREATMENT = new Set([61, 62, 63, 64, 65, 66, 67, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110]);
 const NERVE = new Set([51, 55]);
 const LONG_STANDING = new Set([4, 14, 15, 26, 72, 77, 79, 81, 82, 83]); // tendinopathy, worn, stenosis, arthritis, cartilage
 const SUDDEN = new Set([1, 2, 3, 11, 12, 13, 24, 25, 28, 31, 33, 34, 35, 41, 42]); // sprains and tears, breaks, dislocations, strains, bruises
