@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
-import { STRUCTURES, LAYERS, CFG, LIMB, CARTILAGE_OF } from './limbs.js';
+import { STRUCTURES, CFG, LIMB, CARTILAGE_OF } from './limbs.js';
 import { makeMaterials } from './materials.js';
 import { InjuryManager, injuryTypesFor, injuryKind, typeInfo, T, sevOf, sevWord, hasSeverity, isTreatment, FIXING, INSIDE_TX } from './injuries.js';
 import { planFor, healState, COMPLICATIONS, compsFor, STOPS, weekLabel, SOURCES } from './healing.js';
@@ -237,7 +237,7 @@ async function loadAnatomy() {
 
 // ---------- visibility: layers + see-through ----------
 const VESSEL_KINDS = new Set(['artery', 'vein', 'nerve']);
-function setVessels(on) { state.vessels = on; $('#vessels').setAttribute('aria-pressed', String(on)); applyVisibility(); }
+function setVessels(on) { state.vessels = on; applyVisibility(); }
 function applyVisibility() {
   for (const mesh of Object.values(meshes)) {
     const { layer } = mesh.userData.info;
@@ -271,8 +271,8 @@ function applyVisibility() {
     m.needsUpdate = true;
     updateCap(mesh, faded || state.radio);
   }
-  $('#peel-label').textContent = state.tissues ? 'Chosen with Show' : state.peel === 0 ? 'Showing everything' : `Removed: ${LAYERS.slice(0, state.peel).join(', ')}`;
   renderShowChip();
+  renderTissueChips();
   $('#xray').setAttribute('aria-pressed', String(state.xray));
   XRAY.value = state.radio ? 1 : 0;
   renderer.setClearColor(0x000000, state.radio ? 1 : 0);
@@ -303,6 +303,62 @@ const TISSUE_OF_KIND = Object.fromEntries(TISSUES.flatMap(([k, , kinds]) => kind
 const tissueOf = (id) => TISSUE_OF_KIND[STRUCTURES[id].kind] || 'muscle';
 const PRESETS = [['Bones only', ['bone']], ['Bones and ligaments', ['bone', 'ligament']], ['Bones, cartilage and ligaments', ['bone', 'cartilage', 'ligament', 'disc']],
   ['Bones and tendons', ['bone', 'tendon']], ['Bones and muscles', ['bone', 'muscle', 'tendon']], ['Bones, nerves and vessels', ['bone', 'nerve', 'vessel']]];
+// v0.53: the Display panel's tissue filter (on/off chips) replaces the Layers slider and the Vessels and nerves button.
+// Chips go from the outside in. Untouched, the page shows its start view (no skin or muscle); the first tap makes it a chosen set.
+const CHIP_ORDER = ['skin', 'muscle', 'fascia', 'tendon', 'ligament', 'cartilage', 'disc', 'bone', 'nerve', 'vessel', 'organ'];
+const CHIP_NAME = { skin: 'Skin', muscle: 'Muscles', fascia: 'Fascia', tendon: 'Tendons', ligament: 'Ligaments', cartilage: 'Cartilage', disc: 'Discs', bone: 'Bones', nerve: 'Nerves', vessel: 'Blood vessels', organ: 'Brain and eyes' };
+const CHIP_TIP = { cartilage: 'Cartilage, menisci and labrum', ligament: 'Ligaments and joint capsule', fascia: 'Fascia (IT band, plantar fascia)' };
+// what the start view (or an old link's Layers setting) shows, as a set of tissues
+function effectiveTissues() {
+  if (state.tissues) return state.tissues;
+  const on = new Set();
+  for (const id of Object.keys(meshes)) {
+    const info = STRUCTURES[id];
+    if (info.layer >= state.peel && (state.vessels || !VESSEL_KINDS.has(info.kind))) on.add(tissueOf(id));
+  }
+  return on;
+}
+const sameSet = (a, b) => a.size === b.size && [...a].every((k) => b.has(k));
+function quickPicks() {
+  const present = PRESENT_TISSUES().map(([k]) => k);
+  const keep = ['Bones only', 'Bones and ligaments', 'Bones and muscles', 'Bones, nerves and vessels'];
+  return [['Everything', null, 0], ['Start view', null, 2], ...PRESETS.filter(([n, l]) => keep.includes(n) && (l.length === 1 || l.some((k) => k !== 'bone' && present.includes(k))))
+    .map(([n, l]) => [n, l.filter((k) => present.includes(k))])];
+}
+function applyQuick(i) {
+  const [, list, peel] = quickPicks()[i];
+  if (list) setTissues(list);
+  else { state.peel = peel; state.vessels = true; setTissues(null); }
+  if (state.selected && meshes[state.selected] && !meshes[state.selected].visible) select(null);
+}
+function toggleTissue(k) {
+  const next = new Set(effectiveTissues());
+  if (next.has(k)) next.delete(k); else next.add(k);
+  setTissues([...next]);
+  if (state.selected && meshes[state.selected] && !meshes[state.selected].visible) select(null);
+}
+let chipsBuilt = false;
+function renderTissueChips() {
+  const box = $('#tissue-chips'), quick = $('#tissue-quick');
+  if (!box) return;
+  const present = new Set(PRESENT_TISSUES().map(([k]) => k));
+  if (!chipsBuilt && present.size) {
+    chipsBuilt = true;
+    box.innerHTML = CHIP_ORDER.filter((k) => present.has(k)).map((k) =>
+      `<button class="tchip" data-tissue="${k}" aria-pressed="false"${CHIP_TIP[k] ? ` title="${CHIP_TIP[k]}"` : ''}><span class="tick" aria-hidden="true"></span>${CHIP_NAME[k]}</button>`).join('');
+    box.querySelectorAll('[data-tissue]').forEach((b) => b.addEventListener('click', () => toggleTissue(b.dataset.tissue)));
+    quick.innerHTML = '<span class="q-label">Quick:</span>' + quickPicks().map(([n], i) => `<button class="qchip" data-quick="${i}">${n}</button>`).join('');
+    quick.querySelectorAll('[data-quick]').forEach((b) => b.addEventListener('click', () => applyQuick(Number(b.dataset.quick))));
+  }
+  const on = effectiveTissues();
+  box.querySelectorAll('[data-tissue]').forEach((b) => b.setAttribute('aria-pressed', String(on.has(b.dataset.tissue))));
+  const picks = quickPicks();
+  quick.querySelectorAll('[data-quick]').forEach((b) => {
+    const [, list, peel] = picks[Number(b.dataset.quick)];
+    const cur = list ? !!state.tissues && sameSet(state.tissues, new Set(list)) : !state.tissues && state.peel === peel && state.vessels;
+    b.classList.toggle('on', cur);
+  });
+}
 let jointBox = null, jointPlanes = null;
 const _bb = new THREE.Box3();
 function boxOfJoint(k) {
@@ -360,7 +416,7 @@ function revealFor(id) {
   if (state.tissues && !state.tissues.has(tissueOf(id))) state.tissues.add(tissueOf(id));
   // soft tissue: bring its layer back (muscle, skin) and the vessels and nerves when one of them is injured
   const info = STRUCTURES[id];
-  if (info && !state.tissues && info.layer < state.peel) { state.peel = info.layer; $('#peel').value = String(state.peel); applyVisibility(); }
+  if (info && !state.tissues && info.layer < state.peel) { state.peel = info.layer; applyVisibility(); }
   if (info && VESSEL_KINDS.has(info.kind) && !state.vessels) setVessels(true);
   if (jointBox && meshes[id] && !inJointBox(meshes[id])) setJoint(null, { fly: false });
 }
@@ -372,38 +428,27 @@ function renderShowChip() {
     chip = document.createElement('div'); chip.id = 'show-chip'; chip.className = 'show-chip';
     chip.innerHTML = '<span class="txt"></span><button class="chg">Change</button><button class="clr" aria-label="Show everything">Show all</button>';
     document.body.appendChild(chip);
-    chip.querySelector('.chg').addEventListener('click', () => openShow());
-    chip.querySelector('.clr').addEventListener('click', () => { setTissues(null); setJoint(null, { fly: false }); resetView(); });
+    chip.querySelector('.chg').addEventListener('click', (e) => { if (state.joint) openShow(); else { e.stopPropagation(); $('#display').click(); } });
+    chip.querySelector('.clr').addEventListener('click', () => { state.peel = 2; state.vessels = true; setTissues(null); setJoint(null, { fly: false }); resetView(); });
   }
   chip.hidden = false;
   const parts = [];
   if (state.joint) parts.push(JOINTS[state.joint].label);
-  if (state.tissues) { const names = TISSUES.filter(([k]) => state.tissues.has(k)).map(([, n]) => n.split(',')[0].split(' and ')[0]); parts.push(names.join(', ')); }
+  if (state.tissues) { const names = CHIP_ORDER.filter((k) => state.tissues.has(k)).map((k) => CHIP_NAME[k]); parts.push(names.length ? names.join(', ') : 'Nothing chosen'); }
   chip.querySelector('.txt').textContent = parts.join(' · ');
 }
 function openShow() {
-  const present = PRESENT_TISSUES();
-  const on = (k) => !state.tissues || state.tissues.has(k);
-  openDialog('Show', `
+  openDialog('One joint', `
     <h3>Joint</h3>
     <div class="show-joints">
       <label><input type="radio" name="show-joint" value=""${!state.joint ? ' checked' : ''}> Whole ${esc(CFG.part)}</label>
       ${Object.entries(JOINTS).map(([k, j]) => `<label><input type="radio" name="show-joint" value="${k}"${state.joint === k ? ' checked' : ''}> ${esc(j.label)} only</label>`).join('')}
     </div>
-    <h3>Tissues</h3>
-    <div class="show-presets">${PRESETS.filter(([, l]) => l.some((k) => present.some(([p]) => p === k))).map(([n], i) => `<button data-preset="${i}">${n}</button>`).join('')}</div>
-    <div class="show-tissues">${present.map(([k, n]) => `<label><input type="checkbox" value="${k}"${on(k) ? ' checked' : ''}> ${n}</label>`).join('')}</div>
+    <p class="note">Pick which tissues show with the on/off buttons under Display.</p>
     <div class="row"><button id="show-all">Show everything</button><button id="show-done" class="primary">Done</button></div>`);
   const body = $('#dlg-body');
-  const readTissues = () => { const l = [...body.querySelectorAll('.show-tissues input:checked')].map((i) => i.value); return l.length === present.length ? null : l; };
   body.querySelectorAll('[name=show-joint]').forEach((r) => r.addEventListener('change', () => { if (r.checked) { setJoint(r.value || null); if (!r.value) resetView(); } }));
-  body.querySelectorAll('.show-tissues input').forEach((c) => c.addEventListener('change', () => setTissues(readTissues() || [])));
-  body.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
-    const l = PRESETS[Number(b.dataset.preset)][1];
-    body.querySelectorAll('.show-tissues input').forEach((c) => { c.checked = l.includes(c.value); });
-    setTissues(readTissues() || []);
-  }));
-  $('#show-all').addEventListener('click', () => { setTissues(null); setJoint(null, { fly: false }); closeDialog(); resetView(); });
+  $('#show-all').addEventListener('click', () => { state.peel = 0; state.vessels = true; setTissues(null); setJoint(null, { fly: false }); closeDialog(); resetView(); });
   $('#show-done').addEventListener('click', () => closeDialog());
 }
 
@@ -478,7 +523,9 @@ function setHighlight(id) {
 }
 function ensureVisible(id) {
   const info = STRUCTURES[id];
-  if (info.layer < state.peel) { state.peel = info.layer; $('#peel').value = String(state.peel); }
+  if (state.tissues && !state.tissues.has(tissueOf(id))) state.tissues.add(tissueOf(id));
+  if (info.layer < state.peel) state.peel = info.layer;
+  if (VESSEL_KINDS.has(info.kind)) state.vessels = true;
   applyVisibility();
 }
 function select(id, { glass = true } = {}) {
@@ -500,7 +547,8 @@ function select(id, { glass = true } = {}) {
   if (PATIENT && state.mode === 'injury' && innerWidth <= 760) setPatientCard(false);
   frameFreeArea();
   // make sure the structure is visible, and turn everything else to glass
-  if (info.layer < state.peel) { state.peel = info.layer; $('#peel').value = String(state.peel); }
+  if (state.tissues && !state.tissues.has(tissueOf(id))) state.tissues.add(tissueOf(id));
+  if (info.layer < state.peel) state.peel = info.layer;
   applyVisibility();
 }
 
@@ -1483,7 +1531,6 @@ function wireUI() {
   document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
   $('#xray').addEventListener('click', () => { state.xray = !state.xray; applyVisibility(); });
   for (const b of document.querySelectorAll('.radio-btn')) b.addEventListener('click', () => setRadio(!state.radio));
-  $('#peel').addEventListener('input', (e) => { state.peel = Number(e.target.value); state.tissues = null; applyVisibility(); if (state.selected && !meshes[state.selected].visible) select(null); });
   $('#zoom-in').addEventListener('click', () => zoomStructure(0.7));
   $('#zoom-out').addEventListener('click', () => zoomStructure(1.4));
   $('#zoom-reset').addEventListener('click', () => zoomStructure(0));
@@ -1492,7 +1539,6 @@ function wireUI() {
   $('#pt-toggle').addEventListener('click', () => setPatientCard($('#injury').classList.contains('collapsed')));
   $('#info-close').addEventListener('click', () => select(null));
   $('#isolate').addEventListener('click', () => toggleIsolate());
-  $('#vessels').addEventListener('click', () => { if (state.tissues) { state.tissues = null; setVessels(true); } else setVessels(!state.vessels); });
   $('#show').addEventListener('click', () => { closePopovers(); openShow(); });
   $('#labels').addEventListener('click', () => setLabels(!state.labels));
   $('#pt-labels').addEventListener('click', () => setLabels(!state.labels));
@@ -1565,7 +1611,7 @@ function applySnap(sn) {
   anim = null;
   setSide(sn.sd ? 'left' : 'right');
   setMode(sn.m === 1 ? 'injury' : 'explore');
-  state.peel = sn.p ?? 2; $('#peel').value = String(state.peel);
+  state.peel = sn.p ?? 2;
   state.xray = !!sn.x;
   state.radio = !!sn.xr;
   state.spread = sn.s || 0; $('#spread').value = String(state.spread); applySpread();
@@ -1930,7 +1976,7 @@ function loop(now) {
   if (qs.has('hide')) { for (const k of qs.get('hide').split(',')) for (const id of Object.keys(meshes)) if (id === k || STRUCTURES[id].kind === k) state.hidden.add(id); applyVisibility(); }
   if (qs.has('tissues')) setTissues(qs.get('tissues').split(','));
   if (qs.has('joint')) setJoint(qs.get('joint'), { fly: !qs.has('cam') });
-  if (qs.has('peel')) { state.peel = Number(qs.get('peel')); $('#peel').value = qs.get('peel'); applyVisibility(); }
+  if (qs.has('peel')) { state.peel = Number(qs.get('peel')); applyVisibility(); }
   if (qs.has('xray')) { state.xray = true; applyVisibility(); }
   if (qs.has('radio')) setRadio(true);
   if (qs.has('labels')) { state.labels = true; }
@@ -1957,7 +2003,7 @@ function loop(now) {
   mountChat({ extraContext: () => [
     LIMB === 'leg' || LIMB === 'hand' ? `Side shown: ${state.side === 'left' ? 'left' : 'right'}.` : '',
     `Mode: ${state.mode === 'injury' ? 'Injury (marking injuries)' : 'Explore'}.`,
-    `Layers: ${$('#peel-label').textContent}.${state.xray ? ' Bone is see-through.' : ''}${state.radio ? ' Shown as an X-ray-style picture.' : ''}`,
+    `Tissues shown: ${CHIP_ORDER.filter((k) => effectiveTissues().has(k)).map((k) => CHIP_NAME[k].toLowerCase()).join(', ') || 'none'}.${state.xray ? ' Bone is see-through.' : ''}${state.radio ? ' Shown as an X-ray-style picture.' : ''}`,
     bone.value() ? `Bone health meter: ${stageOf(bone.value()).name} (illustrative T-score about ${tScoreOf(bone.value()).toFixed(1)}).` : '',
     pose && pose.posed && movePanel ? `Position shown (Move panel): ${movePanel.describe()}.` : '',
   ] });

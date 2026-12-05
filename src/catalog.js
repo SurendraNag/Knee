@@ -6,7 +6,7 @@
 //   at    where on the structure the tag goes, as fractions of its bounding box [x, y, z] (default the middle);
 //         the tag lands on the first surface of the structure seen from `from`,
 //   xray  turn on "See through bone" for structures hidden inside a joint,
-//   joint cut everything away outside this joint (as "One joint or tissue…" does), for structures hidden by other bones,
+//   joint cut everything away outside this joint (as "One joint…" does), for structures hidden by other bones,
 //   hide  structures hidden while this pick is shown (they come back with the next pick or Reset),
 //   dist  camera distance (default: fitted to the structure).
 //   look  camera direction, when the view should come from elsewhere than `from` (a spur on top seen side-on)
