@@ -550,9 +550,11 @@ Lay your patient's X-ray over the 3D model, line the two up, and trace the break
 
 **For doctor review**: the wording in the X-ray box (privacy line and "Show it only with your patient's permission"; should this be a tick box?), whether the model should switch to the X-ray look by default, and how closely a traced break should follow the film. Not built: DICOM files, automatic fracture finding from the picture (that would be diagnostic software, with medical-device rules), side (lateral) and front views at the same time.
 
-## Tendons and ligaments in the X-ray view (v0.54.0-preview)
+## Tendons and ligaments in yellow, also in the X-ray view (v0.54.0-preview)
 
-A real X-ray shows bone and metal, not tendons or ligaments, so a patient often cannot see on the film what was torn. In the **X-ray view** (Display → X-ray view, or `?radio=1`) the tendons and ligaments are now drawn as coloured outlines over the bones: **ligaments blue** (ACL, PCL, MCL, LCL, ankle ligaments, finger and wrist ligaments, spinal ligaments; the joint capsule fainter), **tendons amber** (patellar, quadriceps, Achilles, rotator cuff, biceps, finger tendons; broad sheets like the IT band fainter), and **the injured part red** (a torn ligament or tendon with its frayed fibres, and also a torn meniscus or labrum, a herniated disc or a torn muscle). Bones keep the X-ray look, so breaks and implants still read as on a film.
+**In every view** tendons and ligaments are now a clear yellow so everyone can find them: ligaments (and the joint capsule, paler) lemon yellow, tendons (and fascia such as the IT band, paler) golden yellow. Injuries still draw on top in their usual colours. Nerves stay their paler cream-yellow. The whole-body page uses the same two yellows.
+
+A real X-ray shows bone and metal, not tendons or ligaments, so a patient often cannot see on the film what was torn. In the **X-ray view** (Display → X-ray view, or `?radio=1`) the tendons and ligaments are now drawn as coloured outlines over the bones, in the same yellows: **ligaments lemon yellow** (ACL, PCL, MCL, LCL, ankle ligaments, finger and wrist ligaments, spinal ligaments; the joint capsule fainter), **tendons golden yellow** (patellar, quadriceps, Achilles, rotator cuff, biceps, finger tendons; broad sheets like the IT band fainter), and **the injured part red** (a torn ligament or tendon with its frayed fibres, and also a torn meniscus or labrum, a herniated disc or a torn muscle). Bones keep the X-ray look, so breaks and implants still read as on a film.
 
 - It is on whenever the X-ray view is on. **Display → Tendons & ligaments** (shown only in the X-ray view), or **Hide** on the key, turns it off; `?soft=0` in a link opens with it off, and share links and cases keep the choice.
 - A key on the picture says what the colours mean and that a real X-ray does not show them (on phones: "Not on a real X-ray"), so patients are not misled.
@@ -716,7 +718,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
-- v0.54.0-preview: **tendons and ligaments in the X-ray view**: ligaments blue, tendons amber and the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.51 to v0.53 are other open changes.)
+- v0.54.0-preview: **tendons and ligaments in yellow everywhere** (ligaments lemon, tendons golden), and **in the X-ray view** as yellow outlines with the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.51 to v0.53 are other open changes.)
 
 - v0.50.0-preview: **patient X-ray overlay**: open a patient's X-ray (file or camera) see-through over the model, line it up (move, size, turn, mirror, invert, contrast), then trace the break on it; the break is built on the 3D bone with the fracture-line tool. The picture never leaves the browser tab and is never in links, QR codes, cases or saved images (see "Patient X-ray overlay" above). (v0.43.0 is the liver page.)
 

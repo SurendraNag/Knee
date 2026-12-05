@@ -94,11 +94,13 @@ export function makeMaterials() {
     cartilage: () => addSurfaceNoise(new THREE.MeshPhysicalMaterial({
       ...common, color: 0xa8c0d2, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.08, clearcoatRoughness: 0.25, sheen: 0.25, sheenColor: 0xdbe9ff,
     }), { scale: [3, 3, 3], bump: 0.006, colorVar: 0.05 }),
+    // v0.54: ligaments and tendons are a clear yellow on every page so patients can find them (ligaments lemon, tendons
+    // golden; injuries still draw red on top). Nerves stay a paler cream-yellow.
     ligament: () => new THREE.MeshPhysicalMaterial({
-      ...common, color: 0xffffff, map: ligTex, bumpMap: ligBump, bumpScale: 2.2, roughness: 0.48, sheen: 0.7, sheenRoughness: 0.4, sheenColor: 0xffffff,
+      ...common, color: 0xffd60a, map: ligTex, bumpMap: ligBump, bumpScale: 2.2, roughness: 0.48, sheen: 0.7, sheenRoughness: 0.4, sheenColor: 0xfff2a0,
     }),
     tendon: () => new THREE.MeshPhysicalMaterial({
-      ...common, color: 0xffffff, map: tenTex, bumpMap: tenBump, bumpScale: 1.6, roughness: 0.38, sheen: 0.9, sheenRoughness: 0.35, sheenColor: 0xf2f6ff,
+      ...common, color: 0xffb81c, map: tenTex, bumpMap: tenBump, bumpScale: 1.6, roughness: 0.38, sheen: 0.9, sheenRoughness: 0.35, sheenColor: 0xffe0a0,
     }),
     meniscus: () => addSurfaceNoise(new THREE.MeshPhysicalMaterial({
       ...common, color: 0xc3d3de, roughness: 0.25, clearcoat: 0.9, clearcoatRoughness: 0.12, sheen: 0.5, sheenColor: 0xfff8ec,
@@ -119,7 +121,7 @@ export function makeMaterials() {
       ...common, color: 0xffffff, map: musTex, bumpMap: musBump, bumpScale: 2.5, roughness: 0.42, sheen: 0.8, sheenRoughness: 0.4, sheenColor: 0xd9776a, clearcoat: 0.35, clearcoatRoughness: 0.35,
     }),
     fascia: () => new THREE.MeshPhysicalMaterial({
-      ...common, color: 0xffffff, map: tenTex, bumpMap: tenBump, bumpScale: 1.6, roughness: 0.38, sheen: 0.9, sheenRoughness: 0.35, sheenColor: 0xf2f6ff, transparent: false,
+      ...common, color: 0xffd27a, map: tenTex, bumpMap: tenBump, bumpScale: 1.6, roughness: 0.38, sheen: 0.9, sheenRoughness: 0.35, sheenColor: 0xf2f6ff, transparent: false,
     }),
     artery: () => addSurfaceNoise(new THREE.MeshPhysicalMaterial({
       ...common, color: 0xc4373a, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.2, sheen: 0.4, sheenColor: 0xff9a8a,
@@ -131,7 +133,7 @@ export function makeMaterials() {
       ...common, color: 0xf3dc8a, map: tenTex, bumpMap: tenBump, bumpScale: 1.2, roughness: 0.45, sheen: 0.6, sheenColor: 0xfff3c4,
     }),
     capsule: () => new THREE.MeshPhysicalMaterial({
-      ...common, color: 0xffffff, map: ligTex, bumpMap: ligBump, bumpScale: 1.4, roughness: 0.5, sheen: 0.6, sheenRoughness: 0.4, sheenColor: 0xffffff, side: THREE.DoubleSide,
+      ...common, color: 0xffe680, map: ligTex, bumpMap: ligBump, bumpScale: 1.4, roughness: 0.5, sheen: 0.6, sheenRoughness: 0.4, sheenColor: 0xffffff, side: THREE.DoubleSide,
     }),
     labrum: () => addSurfaceNoise(new THREE.MeshPhysicalMaterial({
       ...common, color: 0xc9d6de, roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.15, sheen: 0.5, sheenColor: 0xfff8ec,

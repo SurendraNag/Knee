@@ -7,10 +7,10 @@ import * as THREE from 'three';
 
 export const XRAY = { value: 0 };
 // v0.54: "Tendons & ligaments" in the X-ray view. A real film does not show them; when this is on they are drawn as coloured
-// outlines over the bones (ligaments blue, tendons amber, the injured ones red) so the patient can see what was hurt.
+// outlines over the bones (ligaments lemon yellow, tendons golden yellow, the injured ones red, as in the normal view) so the patient can see what was hurt.
 export const XSOFT = { value: 0 };
-// 1 ligament (blue), 2 tendon (amber); broad sheets are drawn dimmer so they do not hide the bones: 3 fascia such as the IT
-// band (amber), 4 joint capsule (blue)
+// 1 ligament (lemon yellow), 2 tendon (golden yellow); broad sheets are drawn dimmer so they do not hide the bones: 3 fascia such as the IT
+// band (golden), 4 joint capsule (lemon)
 export const SOFT_KINDS = { ligament: 1, tendon: 2, fascia: 3, capsule: 4 };
 
 // how much each tissue shows on a plain X-ray (relative, tuned by eye)
@@ -36,7 +36,7 @@ const XR_FRAG = /* glsl */ `
     if (uXSoft > 0.5 && (uXKind > 0.5 || uXHi > 0.5)) {
       // outline: bright at the grazing edge, a faint fill inside so the band's width still reads
       float o = (0.025 + 0.55 * pow(rim, 2.2)) * (uXKind > 2.5 && uXHi < 0.5 ? 0.4 : 1.0);
-      vec3 tint = uXHi > 0.5 ? vec3(1.0, 0.22, 0.16) : (uXKind > 1.5 && uXKind < 3.5) ? vec3(1.0, 0.62, 0.2) : vec3(0.3, 0.72, 1.0);
+      vec3 tint = uXHi > 0.5 ? vec3(1.0, 0.22, 0.16) : (uXKind > 1.5 && uXKind < 3.5) ? vec3(1.0, 0.62, 0.08) : vec3(1.0, 0.9, 0.12);
       xc = tint * o * (uXHi > 0.5 ? 1.5 : 1.0);
     }
     gl_FragColor = vec4(xc, 1.0);
