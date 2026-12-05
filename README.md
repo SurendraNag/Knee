@@ -299,23 +299,34 @@ coronary arteries and cardiac veins, aorta, pulmonary arteries and veins, venae 
 
 ## Vessel and valve check (`npm run check:vessels`, v0.52.0-preview)
 
-`scripts/check-vessels.mjs` checks the whole-body model (male and female) for arteries and veins that are broken,
-floating loose or not joined to the rest of the circulation, and that every heart valve cusp sits in its ring and
-touches its neighbours (and the papillary muscles touch the ventricle wall). It measures gaps between parts (vertex to
-vertex, after welding BodyParts3D's repeated vertices); over 0.8 cm fails, over 0.3 cm warns. It also lists every group
-of vessels that is not joined to the main tree. It checks that parts are whole and joined, not that they follow the right
-course or look right: a person still needs to look.
+`scripts/check-vessels.mjs` checks the whole-body model (male and female; `--dir` for another copy) for arteries and
+veins that are broken, floating loose or cut off from the rest of the circulation, and that the heart valves and coronary
+arteries sit where they should. It measures gaps between parts (vertex to vertex, after welding BodyParts3D's repeated
+vertices); over 0.8 cm fails, over 0.3 cm warns.
+- every vessel must touch another vessel (or the heart wall, for the pulmonary and cardiac veins);
+- both ends of each main named vessel (aorta, carotids, vertebrals, basilar, subclavians, axillary, brachial, iliacs,
+  femorals, popliteals, renal arteries, venae cavae, jugular, brachiocephalic, subclavian, iliac, femoral and popliteal
+  veins, portal vein, pulmonary trunk) must meet another vessel;
+- vessels that touch form groups; a group not joined to the heart's main tree fails if it has 5 or more vessels or holds
+  a main named vessel;
+- the left main and right coronary arteries must start at the ascending aorta; every aortic and pulmonary cusp must sit
+  in its own root (ascending aorta, pulmonary trunk) and touch its neighbours; the mitral and tricuspid leaflets must
+  touch the ventricle wall or atrium and each other; the papillary muscles must touch the ventricle wall.
 
-First run found that BodyParts3D leaves out the upper common carotid arteries, the carotid fork and the external carotid
-arteries (a 6 cm gap below the internal carotids) and the first part of both vertebral arteries (a 5 cm gap above the
-subclavian arteries): in the whole-body explorer the brain's arteries were not joined to the heart. `npm run
-bridges:vessels` (scripts/add-vessel-bridges.mjs) now draws these in on both sides, in `public/body` and
-`public/body-female`, named "(drawn in)": upper common carotid, carotid fork with the carotid bulb, the first part of the
-external carotid, and the first part of the vertebral artery. After that: 0 fail. Warnings left, for a person to judge:
-a renal artery branch (0.58 cm), the left inferior epigastric artery (0.39 cm) and the right suprarenal vein (0.33 cm);
-the dorsal arteries of the penis join nothing because the internal pudendal arteries are not in BodyParts3D. All 11
-valve cusps and leaflets and 5 papillary muscles pass (gaps 0.04 cm or less). The region pages (leg, hand, shoulder,
-spine, head) have their own vessel models and are not part of this check yet.
+It checks that parts are whole and joined, not that they follow the right course or look right: a person still needs to
+look. Run on the body as it was, it fails 7 times: BodyParts3D leaves out the upper common carotid arteries, the carotid
+fork and the external carotids (a 6 cm gap below the internal carotids) and the first part of both vertebral arteries (a
+5 cm gap above the subclavians), so the 151 arteries of the brain were cut off from the heart. `npm run bridges:vessels`
+(scripts/add-vessel-bridges.mjs) now draws these in on both sides, in `public/body` and `public/body-female`, named
+"(drawn in)": the upper common carotid, the carotid fork at about the upper edge of the thyroid cartilage with the
+carotid bulb, the first part of the external carotid, and the first part of the vertebral artery from the first part of
+the subclavian. After that: 0 fail. Warnings left, for a person to judge: the internal jugular veins end below the skull
+(BodyParts3D has no dural venous sinuses); the left main coronary artery stops 3 mm short of the aorta; a renal artery
+branch (0.58 cm), the left inferior epigastric artery (0.39 cm) and the right suprarenal vein (0.33 cm) do not quite
+touch; the dorsal arteries of the penis join nothing because the internal pudendal arteries are not in BodyParts3D.
+All 11 valve cusps and leaflets and 5 papillary muscles pass (gaps 0.04 cm or less). An independent review (AI
+cardiologist and code reviewer) checked the method, the drawn-in vessels and the heart texts; its fixes are in. The
+region pages (leg, hand, shoulder, spine, head) have their own vessel models and are not part of this check yet.
 
 ## Liver Fibrosis (`liver.html`, v0.43.0-preview)
 

@@ -6,7 +6,8 @@
 //     cartilage), the start of the internal carotid artery (with its slight widening, the carotid bulb) up to where
 //     BodyParts3D's internal carotid begins, and the first few centimetres of the external carotid artery;
 //   - the first part of the vertebral artery from the top of the subclavian artery up to where BodyParts3D's begins.
-// The tubes are drawn (smooth paths between the real ends, widths taken from the real vessels), so their names say
+// The fork sits at about the upper edge of the thyroid cartilage (C3-C4); the vertebral starts on the first part of the
+// subclavian, beyond the aortic arch. The tubes are drawn (smooth paths between the real ends, widths taken from the real vessels), so their names say
 // "drawn in". Runs on public/body and public/body-female (same neck); safe to run again (old drawn parts are replaced).
 //   node scripts/add-vessel-bridges.mjs
 import fs from 'node:fs';
@@ -92,7 +93,7 @@ function bridges(parts) {
   for (const [side, S, sx] of [['right', 'Right', -1], ['left', 'Left', 1]]) {
     // carotid: common carotid top -> fork -> internal carotid bottom; external carotid from the fork
     const cc = cap(get(`${S} common carotid artery`), 'top'), ic = cap(get(`${S} internal carotid artery`), 'bottom');
-    const fork = new THREE.Vector3(lerp(cc.c.x, ic.c.x, 0.45), lerp(cc.c.y, ic.c.y, 0.62), lerp(cc.c.z, ic.c.z, 0.5) + 0.002);
+    const fork = new THREE.Vector3(lerp(cc.c.x, ic.c.x, 0.55), lerp(cc.c.y, ic.c.y, 0.85), lerp(cc.c.z, ic.c.z, 0.5) + 0.002); // about the upper edge of the thyroid cartilage (C3-C4)
     const ccIn = cc.c.clone().addScaledVector(cc.dir, -0.004), icIn = ic.c.clone().addScaledVector(ic.dir, -0.004);
     const ccMid = cc.c.clone().lerp(fork, 0.5);
     out.push(tube([ccIn, cc.c, ccMid, fork], (t) => lerp(cc.r, cc.r * 1.05, t), `GEN-CCA-${side}`, `${S} common carotid artery, upper part`));
@@ -105,7 +106,10 @@ function bridges(parts) {
     out.push(tube([fork.clone().add(new THREE.Vector3(0, -0.003, 0)), fork.clone().add(new THREE.Vector3(-sx * 0.001, 0.002, 0.003)), e1, e2, e3], (t) => lerp(cc.r * 0.8, cc.r * 0.45, t) * (t > 0.96 ? 0.6 : 1), `GEN-ECA-${side}`, `${S} external carotid artery, first part`));
     // vertebral: from the top of the subclavian artery, up to the real vertebral artery
     const sub = get(`${S} subclavian artery`), va = cap(get(`${S} vertebral artery`), 'bottom');
-    const sv = []; for (let i = 0; i < sub.pos.length; i += 3) sv.push(new THREE.Vector3(sub.pos[i], sub.pos[i + 1], sub.pos[i + 2]));
+    // the vertebral comes off the first part of the subclavian, not the aortic arch: skip the subclavian's first 1.5 cm
+    const arch = get('Arch of aorta'), av = []; for (let i = 0; i < arch.pos.length; i += 3) av.push(new THREE.Vector3(arch.pos[i], arch.pos[i + 1], arch.pos[i + 2]));
+    const fromArch = (v) => Math.min(...av.map((a) => a.distanceTo(v)));
+    const sv = []; for (let i = 0; i < sub.pos.length; i += 3) { const v = new THREE.Vector3(sub.pos[i], sub.pos[i + 1], sub.pos[i + 2]); if (side === 'right' || fromArch(v) > 0.015) sv.push(v); }
     // the subclavian surface point nearest below the vertebral, then its centre: average the cross-section there
     const near = sv.reduce((b, v) => (Math.hypot(v.x - va.c.x, v.z - va.c.z) + Math.max(0, v.y - va.c.y) * 3 < Math.hypot(b.x - va.c.x, b.z - va.c.z) + Math.max(0, b.y - va.c.y) * 3 ? v : b));
     const ring = sv.filter((v) => v.distanceTo(near) < 0.012), sc = ring.reduce((a, v) => a.add(v), new THREE.Vector3()).multiplyScalar(1 / ring.length);

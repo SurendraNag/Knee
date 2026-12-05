@@ -250,7 +250,7 @@ function curveAlong(art, a0, a1) {
   return new THREE.CatmullRomCurve3(pts);
 }
 function buildExtras() {
-  for (const o of [...extras.children]) { o.geometry?.dispose(); extras.remove(o); }
+  for (const o of [...extras.children]) { o.traverse((m) => m.geometry?.dispose()); extras.remove(o); }
   plaque = clot = stent = graft = tav = null;
   if (state.cond === 'cad') {
     const art = state.art, along = siteAlong(art, state.site), p = pointAt(art, along), r = radiusAt(p);
@@ -268,21 +268,20 @@ function buildExtras() {
     stent.add(new THREE.Mesh(new THREE.TubeGeometry(sc, 24, r * 1.32, 12, false), stentMat));
     stent.add(new THREE.Mesh(new THREE.TubeGeometry(sc, 24, r * 1.12, 12, false), stentCore));
     extras.add(stent);
-    // bypass: LAD from the chest-wall artery (internal mammary) coming down from above; others a vein graft from the aorta
-    const target = pointAt(art, clamp(along + (art === 'lm' ? 4 : art === 'rca' ? 2.6 : 1.6), a, b)), out = target.clone().normalize();
-    let from, mid;
-    if (art === 'lad' || art === 'lm') {
-      from = new THREE.Vector3(3.2, 8.5, 4.2);
-      mid = target.clone().lerp(from, 0.5).addScaledVector(out, 2.2);
-    } else {
-      from = aortaFront();
-      from.addScaledVector(from.clone().setY(0).normalize(), 0.15); mid = from.clone().lerp(target, 0.5); mid.addScaledVector(mid.clone().normalize().add(new THREE.Vector3(0, 0, art === 'rca' ? 1.2 : 0)).normalize(), 2.6);
+    // bypass: the LAD gets the chest-wall artery (internal mammary, LIMA) coming down from above; the others a leg-vein
+    // graft from the aorta. A left main blockage gets both: LIMA to the LAD and a vein graft to the circumflex.
+    const jobs = art === 'lm' ? [['lad', 0.3], ['lcx', 0.3]] : [[art, null]];
+    graft = new THREE.Group(); extras.add(graft);
+    for (const [ga, f] of jobs) {
+      const [ga0, ga1] = rangeOf(ga), gAlong = f === null ? clamp(along + (ga === 'rca' ? 2.6 : 1.6), ga0, ga1) : lerp(ga0, ga1, f);
+      const target = pointAt(ga, gAlong), out = target.clone().normalize(), lima = ga === 'lad';
+      let from, mid;
+      if (lima) { from = new THREE.Vector3(3.2, 8.5, 4.2); mid = target.clone().lerp(from, 0.5).addScaledVector(out, 2.2); }
+      else { from = aortaFront(); from.addScaledVector(from.clone().setY(0).normalize(), 0.15); mid = from.clone().lerp(target, 0.5); mid.addScaledVector(mid.clone().normalize().add(new THREE.Vector3(0, 0, ga === 'rca' ? 1.2 : 0)).normalize(), 2.6); }
+      const gc = new THREE.CatmullRomCurve3([from, from.clone().lerp(mid, 0.6), mid, mid.clone().lerp(target, 0.6).addScaledVector(out, 0.4), target], false, 'centripetal');
+      graft.add(new THREE.Mesh(new THREE.TubeGeometry(gc, 60, lima ? 0.17 : 0.24, 12, false), graftMat));
+      if (!graft.userData.at) { graft.userData.at = gc.getPoint(0.45); graft.userData.label = art === 'lm' ? 'Grafts: chest-wall artery and leg vein' : lima ? 'Graft: chest-wall artery (LIMA)' : 'Graft: leg vein'; }
     }
-    const gc = new THREE.CatmullRomCurve3([from, from.clone().lerp(mid, 0.6), mid, mid.clone().lerp(target, 0.6).addScaledVector(out, 0.4), target], false, 'centripetal');
-    graft = new THREE.Mesh(new THREE.TubeGeometry(gc, 60, art === 'lad' || art === 'lm' ? 0.17 : 0.24, 12, false), graftMat);
-    extras.add(graft);
-    graft.userData.label = art === 'lad' || art === 'lm' ? 'Graft: chest-wall artery (LIMA)' : 'Graft: leg vein';
-    graft.userData.at = gc.getPoint(0.45);
   } else {
     // TAVI: a metal frame inside the aortic root, around the old cusps
     const c = centres.av, s = centres.avSize, axis = centres.avAxis;
@@ -310,10 +309,13 @@ function labelList() {
     }
     if (sel === 'lm') L.push({ p: pointAt('lm', siteAlong('lm')), text: 'Left main', cls: 'lb sel' });
     const s = stageOf(state.v), tr = state.treat;
-    if (s >= 1 && !(tr === 'stent')) L.push({ p: blockP.clone().add(new THREE.Vector3(0, 0.9, 0.5)), text: s === 4 ? 'Clot' : s === 1 ? 'Early plaque' : 'Plaque', cls: 'lb hit' });
-    if (tr === 'stent') L.push({ p: blockP.clone().add(new THREE.Vector3(0, 0.9, 0.5)), text: 'Stent', cls: 'lb hit' });
-    if (tr === 'bypass' && graft) L.push({ p: graft.userData.at, text: graft.userData.label, cls: 'lb hit' });
-    if (s >= 3) L.push({ p: infarctCentre(), text: s === 4 ? (tOf(state.v) > 0.85 || (tr !== 'none' && tr !== 'meds') ? 'Damaged muscle' : 'Muscle dying') : 'Short of blood with effort', cls: 'lb nerve' });
+    const stented = tr === 'stent' && s >= 2, bypassed = tr === 'bypass' && s >= 2, opened = stented || bypassed;
+    if (s >= 1 && !stented) L.push({ p: blockP.clone().add(new THREE.Vector3(0, 0.9, 0.5)), text: s === 4 ? 'Clot' : s === 1 ? 'Early plaque' : 'Plaque', cls: 'lb hit' });
+    if (stented) L.push({ p: blockP.clone().add(new THREE.Vector3(0, 0.9, 0.5)), text: 'Stent', cls: 'lb hit' });
+    if (bypassed && graft) L.push({ p: graft.userData.at, text: graft.userData.label, cls: 'lb hit' });
+    const tt = tOf(state.v);
+    if (s === 3 && !opened) L.push({ p: infarctCentre(), text: 'Short of blood with effort', cls: 'lb nerve' });
+    if (s === 4 && !(opened && tt < 0.25)) L.push({ p: infarctCentre(), text: tt > 0.85 || opened ? 'Damaged muscle' : 'Muscle dying', cls: 'lb nerve' });
   } else {
     if (centres.av) L.push({ p: centres.av, text: state.treat === 'tavi' ? 'New valve (TAVI)' : 'Aortic valve', cls: 'lb hit' });
   }
@@ -367,12 +369,13 @@ const cells = (() => { const r = rng(3); return Array.from({ length: 70 }, () =>
 function drawArtery(now) {
   const sz = sizeInset(); if (!sz) return; const [W, H] = sz, g = ig;
   g.fillStyle = '#2a1416'; g.fillRect(0, 0, W, H);
-  const s = stageOf(state.v), t = tOf(state.v), tr = state.treat, opened = tr === 'stent' || tr === 'bypass';
+  const s = stageOf(state.v), t = tOf(state.v), tr = state.treat;
   const n = narrowNow(), early = s === 1;
   const L = W * 0.66, cy = H * 0.5, R0 = H * 0.28, wall = H * 0.075, x0 = 8, x1 = L - 6, xm = (x0 + x1) / 2, span = (x1 - x0) * 0.22;
   const bump = (x) => Math.exp(-Math.pow((x - xm) / span, 2));
   // plaque height inward (narrowing) and outward (early remodelling)
-  const nIn = tr === 'stent' ? 0.12 : n, out = (early ? 0.35 * t : 0.25) * (s >= 1 ? 1 : 0);
+  const stented = tr === 'stent' && s >= 2, bypassed = tr === 'bypass' && s >= 2;
+  const nIn = stented ? 0.12 : n, out = (early ? 0.35 * t : 0.25) * (s >= 1 ? 1 : 0);
   const lumenTop = (x) => cy - R0 + 0; // the upper wall stays clear
   const lumenBot = (x) => cy + R0 - 2 * R0 * nIn * bump(x);
   // outer wall
@@ -402,30 +405,30 @@ function drawArtery(now) {
     }
   }
   // clot on the torn cap
-  if (s === 4 && tr !== 'stent') {
+  if (s === 4 && !stented) {
     const cl = tr === 'bypass' ? 1 : 1;
     g.fillStyle = '#4d0a0e'; g.beginPath();
     g.ellipse(xm + span * 0.2, cy - R0 * 0.05, span * 1.0 * cl, R0 * 1.0, 0, 0, 6.283); g.fill();
     g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(xm - span * 0.6 + k * span * 0.3, cy - R0 * 0.8); g.lineTo(xm - span * 0.4 + k * span * 0.25, cy + R0 * 0.6); g.stroke(); }
   }
   // stent struts
-  if (tr === 'stent' && s >= 2) {
+  if (stented) {
     g.strokeStyle = '#dfe5ee'; g.lineWidth = 1.6;
     for (const yy of [lumenTop(0) + 2, cy + R0 - 2 * R0 * 0.12 - 2]) { g.beginPath(); for (let x = xm - span * 1.7, k = 0; x <= xm + span * 1.7; x += 6, k++) g.lineTo(x, yy + (k % 2 ? 3 : -3)); g.stroke(); }
   }
   // bypass graft arching over
-  if (tr === 'bypass' && s >= 2) {
+  if (bypassed) {
     g.strokeStyle = '#b0475a'; g.lineWidth = R0 * 0.7; g.lineCap = 'round';
     g.beginPath(); g.moveTo(x0 + 6, cy - R0 - wall); g.bezierCurveTo(x0 + 10, 4, x1 - 30, 4, x1 - 24, cy - R0 - wall + 2); g.stroke();
     g.lineCap = 'butt';
   }
   // red cells flowing; past the blockage slower and fewer
-  const flowPast = opened ? 1 : s === 4 ? 0 : 1 - Math.pow(n, 3);
+  const flowPast = stented ? 1 : s === 4 ? 0 : 1 - Math.pow(n, 3); // with a bypass the blood goes round, through the graft
   for (const [u, v, k] of cells) {
     const speed = state.flow ? 0.12 : 0;
     let x = x0 + ((u + (now / 1000) * speed * k) % 1) * (x1 - x0);
     const before = x < xm - span * 0.6;
-    if (!before && Math.abs(x - xm) < span * 0.6 && n > 0.9 && !opened) continue;
+    if (!before && Math.abs(x - xm) < span * 0.6 && n > 0.9 && !stented) continue;
     if (!before && v > flowPast) continue;
     const top = lumenTop(x), bot = lumenBot(x); if (bot - top < 4) continue;
     const y = lerp(top + 3, bot - 3, v);
@@ -435,17 +438,17 @@ function drawArtery(now) {
   const cx = L + (W - L) / 2, cr = Math.min((W - L) / 2 - 6, H * 0.36);
   g.fillStyle = '#d98a8a'; g.beginPath(); g.arc(cx, cy, cr + (s >= 1 ? cr * 0.18 * (out + (s >= 2 ? 0.3 : 0)) : 0), 0, 6.283); g.fill();
   if (s >= 1) { g.fillStyle = '#e8c25a'; g.beginPath(); g.arc(cx, cy + cr * 0.12 * (s >= 2 ? 1 : out * 2), cr * (0.78 + 0.1 * out), 0, 6.283); g.fill(); }
-  const lr = cr * 0.72 * Math.sqrt(Math.max(0.0, 1 - (tr === 'stent' ? 0.12 : n))), ly = cy - cr * 0.72 * (1 - Math.sqrt(1 - Math.min(0.99, tr === 'stent' ? 0.12 : n))) * 0.9;
+  const nd = stented ? 0.12 : n, lr = cr * 0.72 * (1 - nd), ly = cy - cr * 0.72 * nd * 0.9; // narrowing by width (diameter), as in the lengthwise view
   g.fillStyle = '#8f1d22'; g.beginPath(); g.arc(cx, ly, Math.max(0, lr), 0, 6.283); g.fill();
-  if (s === 4 && tr !== 'stent') { g.fillStyle = '#4d0a0e'; g.beginPath(); g.arc(cx, cy - cr * 0.15, cr * 0.55, 0, 6.283); g.fill(); }
-  if (tr === 'stent' && s >= 2) { g.strokeStyle = '#dfe5ee'; g.lineWidth = 1.5; g.setLineDash([3, 3]); g.beginPath(); g.arc(cx, ly, lr, 0, 6.283); g.stroke(); g.setLineDash([]); }
+  if (s === 4 && !stented) { g.fillStyle = '#4d0a0e'; g.beginPath(); g.arc(cx, cy - cr * 0.15, cr * 0.55, 0, 6.283); g.fill(); }
+  if (stented) { g.strokeStyle = '#dfe5ee'; g.lineWidth = 1.5; g.setLineDash([3, 3]); g.beginPath(); g.arc(cx, ly, lr, 0, 6.283); g.stroke(); g.setLineDash([]); }
   // % narrowing
-  const pct = tr === 'stent' && s >= 2 ? 0 : Math.round(n * 100);
+  const pct = stented ? 0 : Math.round(n * 100);
   g.fillStyle = '#fff'; g.font = '600 12px system-ui, sans-serif'; g.textAlign = 'center';
-  g.fillText(s === 4 && tr !== 'stent' ? 'blocked' : s <= 1 ? 'open' : `${pct}% narrowed`, cx, H - 6);
+  g.fillText(s === 4 && !stented ? (bypassed ? 'bypassed' : 'blocked') : s <= 1 ? 'open' : `${pct}% narrowed`, cx, H - 6);
   g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.font = '11px system-ui, sans-serif';
   g.fillText('blood flow →', x0 + 2, H - 6);
-  $('#inset-k').innerHTML = `<i class="k-wall"></i>artery wall <i class="k-fat2"></i>plaque <i class="k-blood"></i>blood${s === 4 && tr !== 'stent' ? ' <i class="k-clot"></i>clot' : ''}${tr === 'stent' ? ' <i class="k-metal"></i>stent' : ''}${tr === 'bypass' ? ' <i class="k-graft"></i>graft' : ''}`;
+  $('#inset-k').innerHTML = `<i class="k-wall"></i>artery wall <i class="k-fat2"></i>plaque <i class="k-blood"></i>blood${s === 4 && !stented ? ' <i class="k-clot"></i>clot' : ''}${stented ? ' <i class="k-metal"></i>stent' : ''}${bypassed ? ' <i class="k-graft"></i>graft' : ''}`;
 }
 function beatPhase(now) { // 0..1 squeeze (systole) at about 70 beats a minute
   const p = ((now / 1000) * 70 / 60) % 1; return p < 0.38 ? Math.sin((p / 0.38) * Math.PI) : 0;
@@ -521,7 +524,8 @@ function treatText() {
   let note = '';
   if (state.cond === 'cad') {
     if ((state.treat === 'stent' || state.treat === 'bypass') && s < 2) note = 'Plaque that is not narrowing the artery is not stented or bypassed: medicines and lifestyle treat it.';
-    else if ((state.treat === 'stent' || state.treat === 'bypass') && s === 4) note = t < 0.25 ? 'Opened in time: the starved muscle recovers.' : t < 0.85 ? 'Opened now: the muscle that has not yet died is saved; the part already dead will scar.' : 'Opened late: the dead muscle has already turned to scar; treatment protects the rest of the heart.';
+    else if (state.treat === 'bypass' && s === 4) note = 'In a heart attack the artery is usually opened at once with a stent; bypass surgery is kept for when a stent is not possible or several arteries need it. The graft carries blood round the clot. ' + (t < 0.25 ? 'In time, the starved muscle recovers.' : t < 0.85 ? 'The muscle not yet dead is saved; the part already dead will scar.' : 'The dead muscle has already turned to scar.');
+    else if (state.treat === 'stent' && s === 4) note = t < 0.25 ? 'Opened in time: the starved muscle recovers.' : t < 0.85 ? 'Opened now: the muscle that has not yet died is saved; the part already dead will scar.' : 'Opened late: the dead muscle has already turned to scar; treatment protects the rest of the heart.';
     else if (state.treat === 'meds' && s === 4) note = 'In a heart attack, medicines (blood thinners) are given straight away, but the artery also needs opening, usually with a stent.';
   } else if (state.treat !== 'none' && s < 4) note = 'Valve replacement is for severe narrowing; milder narrowing is watched with regular echo scans.';
   const say = T[state.treat]?.say || (state.cond === 'cad' ? 'Pick a treatment to see what it does.' : 'Pick a treatment to see what it does.');
@@ -531,7 +535,7 @@ function aboutText() {
   const D = DETAILS[state.cond];
   $('#about').innerHTML = `<h3 class="hv-h">${esc(D.title)}</h3>${D.sections.map(([h, p]) => `<details ${h === 'Warning signs' ? 'open' : ''}><summary>${esc(h)}</summary><p>${esc(p)}</p></details>`).join('')}
     <details class="small"><summary>Sources</summary><ol>${SOURCES.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></details>
-    <p class="review">For cardiologist review: the stages, timings, artery areas, numbers and drawings. Education only, not for diagnosing a patient.</p>`;
+    <p class="review doc-only">For cardiologist review: the stages, timings, artery areas, numbers and drawings. Education only, not for diagnosing a patient.</p>`;
 }
 function organsText() {
   $('#organs').innerHTML = LINKS.map((l) => `<details data-organ="${l.id}" ${state.organ === l.id ? 'open' : ''}><summary><span class="ic">${l.icon}</span>${esc(l.organ)}</summary>
@@ -577,7 +581,7 @@ function apply(treatChanged) {
     U.uFlowCut.value = opened ? 0 : s === 4 ? 1 : s === 3 ? 0.55 * t + 0.25 : s === 2 ? 0.15 * t : 0;
     const n = narrowNow(), r = plaque?.userData.r || 0.15;
     if (plaque) { const k = s === 0 ? 0 : 1.08 + 0.3 * n + (s === 1 ? 0.08 * t : 0); plaque.visible = s >= 1 && !(tr === 'stent' && s >= 2); plaque.scale.set(r * k, r * (2.2 + 1.5 * n), r * k); }
-    if (clot) { clot.visible = s === 4 && !opened; clot.scale.set(r * 1.3, r * 2.0, r * 1.3); }
+    if (clot) { clot.visible = s === 4 && !(tr === 'stent'); clot.scale.set(r * 1.3, r * 2.0, r * 1.3); }
     if (stent) stent.visible = tr === 'stent' && s >= 2;
     if (graft) graft.visible = tr === 'bypass' && s >= 2;
     $('#end-a').textContent = 'healthy';
@@ -631,7 +635,7 @@ $('#play').addEventListener('click', () => {
 function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2200); }
 function link(patient) {
   const u = new URL(location.href); u.search = ''; u.hash = '';
-  u.searchParams.set('c', state.cond); u.searchParams.set('s', state.v.toFixed(0));
+  u.searchParams.set('c', state.cond); u.searchParams.set('s', state.v.toFixed(1));
   if (state.cond === 'cad') { u.searchParams.set('a', state.art); u.searchParams.set('w', state.site); }
   if (state.treat !== 'none') u.searchParams.set('t', state.treat);
   if (patient) u.searchParams.set('patient', '1');
