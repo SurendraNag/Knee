@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 export const XRAY = { value: 0 };
-// v0.54: "Tendons & ligaments" in the X-ray view. A real film does not show them; when this is on they are drawn as coloured
+// v0.56: "Tendons & ligaments" in the X-ray view. A real film does not show them; when this is on they are drawn as coloured
 // outlines over the bones (ligaments lemon yellow, tendons golden yellow, the injured ones red, as in the normal view) so the patient can see what was hurt.
 export const XSOFT = { value: 0 };
 // 1 ligament (lemon yellow), 2 tendon (golden yellow); broad sheets are drawn dimmer so they do not hide the bones: 3 fascia such as the IT

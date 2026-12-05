@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en" class="mv lv hv">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>Heart</title>
+<meta name="theme-color" content="#0b0f14" />
+<meta name="description" content="A 3D heart: see a coronary artery narrow and block (heart attack), how a stent or bypass helps, a narrowing aortic valve, and how other organs and the heart affect each other. Educational, not for diagnosis." />
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+
+  <header class="topbar">
+    <div class="brand"><a class="home" href="./" aria-label="Home" title="Home">⌂</a> Heart <span id="version" class="ver"></span></div>
+    <div class="disclaimer" role="note">Educational demo, not for diagnosis</div>
+  </header>
+
+  <nav class="mv-views" aria-label="Views">
+    <button data-view="front">Front</button>
+    <button data-view="left" title="The left side: the circumflex artery and the side of the left ventricle">Left side</button>
+    <button data-view="back" title="The back and underside: the right coronary artery's far end">Back</button>
+    <button data-view="top" title="From above: the aorta, the pulmonary artery and the valves">Top</button>
+    <button data-view="valve" title="Close up on the aortic valve, looking down the aorta">Aortic valve</button>
+  </nav>
+
+  <section id="panel" class="mv-panel" aria-label="Controls">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="stage" aria-selected="true">Condition</button>
+      <button role="tab" data-tab="treat" aria-selected="false">Treatment</button>
+      <button role="tab" data-tab="about" aria-selected="false">Details</button>
+      <button role="tab" data-tab="organs" aria-selected="false">Organs</button>
+      <button role="tab" data-tab="show" aria-selected="false">Show</button>
+      <button id="fold" class="fold" aria-expanded="true" aria-label="Fold the panel" title="Fold the panel">▾</button>
+    </div>
+
+    <div class="tab" data-pane="stage">
+      <div class="hv-cond seg" role="group" aria-label="Condition">
+        <button data-cond="cad">Blocked heart artery</button><button data-cond="as">Narrow aortic valve</button>
+      </div>
+      <div id="stage-o" class="lv-stage" aria-live="polite"></div>
+      <label class="sl lv-sl"><span class="sl-name">Stage</span><span id="end-a" class="end">healthy</span><input id="s" type="range" min="0" max="99.9" step="0.1" value="0" aria-label="Stage" /><span id="end-b" class="end">heart attack</span><output id="s-o"></output></label>
+      <div class="lv-ticks" id="ticks" role="group" aria-label="Go to a stage"></div>
+      <div id="cad-only">
+        <div class="hv-row" role="group" aria-label="Which artery">
+          <span class="q">Artery:</span>
+          <div class="seg" id="arteries"></div>
+        </div>
+        <div class="hv-row" role="group" aria-label="Where in the artery">
+          <span class="q">Where:</span>
+          <div class="seg" id="sites"></div>
+        </div>
+      </div>
+      <div class="row"><button id="play" aria-pressed="false" title="Move slowly through the stages">Play</button></div>
+      <div id="status" class="status"></div>
+    </div>
+
+    <div class="tab" data-pane="treat" hidden>
+      <div class="hv-row" role="group" aria-label="Treatment"><div class="seg wrap" id="treats"></div></div>
+      <div id="treat-o" class="status"></div>
+    </div>
+
+    <div class="tab" data-pane="about" hidden>
+      <div id="about"></div>
+    </div>
+
+    <div class="tab" data-pane="organs" hidden>
+      <p class="small first">How other organs and conditions affect the heart, and how the heart affects them. Tap one to see both ways.</p>
+      <div id="organs" class="hv-organs"></div>
+    </div>
+
+    <div class="tab" data-pane="show" hidden>
+      <div class="row toggles">
+        <button id="t-inside" class="toggle" title="Make the heart walls see-through to show the valves and the muscles that hold them">See inside</button>
+        <button id="t-beat" class="toggle">Heartbeat</button>
+        <button id="t-flow" class="toggle">Blood flow</button>
+        <button id="t-veins" class="toggle">Heart veins</button>
+        <button id="t-labels" class="toggle">Labels</button>
+        <button id="t-inset" class="toggle">Close-up picture</button>
+      </div>
+      <div class="row"><button id="share" title="Copy a link for a patient that opens this view">Copy patient link</button><button id="snap">Save image</button><a class="btn" href="./body.html">Whole body</a><a class="btn" href="./liver.html">Liver</a></div>
+      <p class="small">The heart is a muscle pump about the size of a fist. Its right side sends blood to the lungs, its left side (the strongest part, the left ventricle) to the whole body. The coronary arteries on its surface feed the heart muscle itself. Plaque, clots, stents and grafts are drawn larger than life so they can be seen.</p>
+      <p class="small credit-in">Heart, valves and vessels: <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (modified). Artery areas, the heart attack, the plaque and valve drawings, treatments and the numbers are simplified to explain, and wait for review by a cardiologist.</p>
+    </div>
+  </section>
+
+  <figure id="inset" class="lv-micro hv-inset" aria-label="Close-up">
+    <figcaption id="inset-t">Inside the artery</figcaption>
+    <canvas id="inset-c"></canvas>
+    <div id="inset-k" class="lv-key"></div>
+  </figure>
+  <div id="labels" class="mv-labels" aria-hidden="true"></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div class="hint">Drag to turn · pinch or scroll to zoom</div>
+  <div id="loading"><div class="spinner"></div>Loading the heart…</div>
+</div>
+<script type="module" src="/src/heart.js"></script>
+</body>
+</html>

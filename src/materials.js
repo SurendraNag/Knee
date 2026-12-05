@@ -94,7 +94,7 @@ export function makeMaterials() {
     cartilage: () => addSurfaceNoise(new THREE.MeshPhysicalMaterial({
       ...common, color: 0xa8c0d2, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.08, clearcoatRoughness: 0.25, sheen: 0.25, sheenColor: 0xdbe9ff,
     }), { scale: [3, 3, 3], bump: 0.006, colorVar: 0.05 }),
-    // v0.54: ligaments and tendons are a clear yellow on every page so patients can find them (ligaments lemon, tendons
+    // v0.56: ligaments and tendons are a clear yellow on every page so patients can find them (ligaments lemon, tendons
     // golden; injuries still draw red on top). Nerves stay a paler cream-yellow.
     ligament: () => new THREE.MeshPhysicalMaterial({
       ...common, color: 0xffd60a, map: ligTex, bumpMap: ligBump, bumpScale: 2.2, roughness: 0.48, sheen: 0.7, sheenRoughness: 0.4, sheenColor: 0xfff2a0,

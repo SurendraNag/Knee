@@ -123,7 +123,7 @@ function partColor(p) {
   else if (/lip/.test(n)) c.set(0xc0716a);
   else if (/iris/.test(n)) c.set(0x5a7d9a);
   else if (/lens|cornea|vitreous|chamber/.test(n)) c.set(0xcfe6f2);
-  else if (/tendon|aponeurosis/.test(n)) c.set(0xffb81c); // v0.54: tendons golden yellow, ligaments lemon yellow
+  else if (/tendon|aponeurosis/.test(n)) c.set(0xffb81c); // v0.56: tendons golden yellow, ligaments lemon yellow
   else if (/ligament/.test(n)) c.set(0xffd60a);
   return c;
 }

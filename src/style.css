@@ -663,7 +663,7 @@ body:has(#display-panel:not(.hidden)) .show-chip { display: none; }
   .qchip { min-height: 34px; }
 }
 
-/* v0.54: tendons & ligaments in the X-ray view */
+/* v0.56: tendons & ligaments in the X-ray view */
 html:not(.xray-view) #xsoft { display: none; }
 .xsoft-key { display: none; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tbh, 64px) + 34px + env(safe-area-inset-bottom)); z-index: 6; max-width: min(340px, calc(100vw - 24px));
   flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 10px; border-radius: 10px; background: rgba(10, 14, 20, 0.82);

@@ -262,6 +262,72 @@ flexors (psoas, iliacus) and the low back muscles. Opened from the home page and
   central stenosis. The left leg is the right leg mirrored. Data: `public/back-move/` (`node scripts/build-back-move.mjs`,
   6 MB), spine parts from `public/spine/` and leg parts from `public/anatomy/`, lined up by the hip bone they share.
 
+## Heart (`heart.html`, v0.55.0-preview)
+
+The first heart and blood vessel page. One 3D heart (BodyParts3D ventricles, atria, all four valves, papillary muscles,
+coronary arteries and cardiac veins, aorta, pulmonary arteries and veins, venae cavae) and two conditions:
+
+- **Blocked heart artery** (coronary artery disease to heart attack). One slider, five stages, each with an early, middle
+  and late part: healthy artery, early plaque (the wall bulges outward, no narrowing), narrowing (stable angina),
+  severe narrowing, and clot (heart attack). Pick the artery (LAD, circumflex, right coronary, left main) and where along
+  it (near its start, middle, far end). The heart muscle that artery feeds beyond the blockage turns dusky late in severe
+  narrowing (short of blood with effort), then through the heart-attack stage dies (pale, mottled) and finally scars;
+  the heart-attack stage shows the time course (first 20 to 30 minutes, 1 to 3 hours, 3 to 6 hours, weeks later).
+  Blood-flow pulses run along the arteries and slow or stop past the blockage. Plaque and clot are drawn on the artery.
+  A close-up shows the inside of the artery lengthwise and across (wall, plaque with fatty core and cap, calcium, clot,
+  flowing red cells, % narrowed).
+- **Treatment** tab: medicines, stent (metal mesh drawn at the blockage) or bypass (graft drawn from the chest-wall artery
+  for the LAD and left main, a leg-vein graft from the aorta for the others). Opening the artery in time takes the muscle
+  back to normal; opened later, the dead part stays as scar, as in life.
+- **Narrow aortic valve** (aortic stenosis): healthy, thickened (sclerosis), mild, moderate and severe; the cusps turn
+  white and stiff in 3D (great vessels see-through, "Aortic valve" close-up view), and a close-up from above shows the
+  opening shrink and calcium build up with every beat. Valve opening (cm²) for everyone; peak speed (m/s), mean pressure
+  drop (mmHg) and ACC/AHA stage for clinicians (hidden with `?patient=1`). Treatments: TAVI (frame drawn in 3D) and
+  surgical valve replacement.
+- **Details** tab: who gets it, warning signs (when to call an ambulance), tests and treatment, for each condition.
+- **Organs** tab: how blood pressure, diabetes, kidneys, lungs, liver, thyroid, brain (stroke), legs, cholesterol and
+  weight, inflammation and infection, cancer treatment and pregnancy affect the heart, and how the heart affects each of
+  them, both ways (links to the Liver page). Opening some lights up the related part of the heart.
+- Show tab: see inside (see-through walls), heartbeat, blood flow, heart veins, labels, close-up, patient link, image.
+- Links: `heart.html?c=cad|as&s=0..99&a=lad|lcx|rca|lm&w=prox|mid|dist&t=none|meds|stent|bypass|tavi|savr`; Copy patient
+  link adds `patient=1`.
+- **For cardiologist review**: the stages and their wording; the heart-attack timings; the areas fed by each artery (the
+  build gives each piece of heart muscle to its nearest coronary artery: a typical right-dominant heart, not a patient's);
+  the aortic stenosis numbers per stage (2020 ACC/AHA: severe = 4 m/s or more, 40 mmHg or more, 1.0 cm² or less; the
+  healthy, sclerosis and in-between example values are illustrative); the organ texts; the drawings; the graft routes.
+  Data built by `npm run build:heart` (scripts/build-heart.mjs, `public/heart/`, about 1 MB).
+
+## Vessel and valve check (`npm run check:vessels`, v0.55.0-preview)
+
+`scripts/check-vessels.mjs` checks the whole-body model (male and female; `--dir` for another copy) for arteries and
+veins that are broken, floating loose or cut off from the rest of the circulation, and that the heart valves and coronary
+arteries sit where they should. It measures gaps between parts (vertex to vertex, after welding BodyParts3D's repeated
+vertices); over 0.8 cm fails, over 0.3 cm warns.
+- every vessel must touch another vessel (or the heart wall, for the pulmonary and cardiac veins);
+- both ends of each main named vessel (aorta, carotids, vertebrals, basilar, subclavians, axillary, brachial, iliacs,
+  femorals, popliteals, renal arteries, venae cavae, jugular, brachiocephalic, subclavian, iliac, femoral and popliteal
+  veins, portal vein, pulmonary trunk) must meet another vessel;
+- vessels that touch form groups; a group not joined to the heart's main tree fails if it has 5 or more vessels or holds
+  a main named vessel;
+- the left main and right coronary arteries must start at the ascending aorta; every aortic and pulmonary cusp must sit
+  in its own root (ascending aorta, pulmonary trunk) and touch its neighbours; the mitral and tricuspid leaflets must
+  touch the ventricle wall or atrium and each other; the papillary muscles must touch the ventricle wall.
+
+It checks that parts are whole and joined, not that they follow the right course or look right: a person still needs to
+look. Run on the body as it was, it fails 7 times: BodyParts3D leaves out the upper common carotid arteries, the carotid
+fork and the external carotids (a 6 cm gap below the internal carotids) and the first part of both vertebral arteries (a
+5 cm gap above the subclavians), so the 151 arteries of the brain were cut off from the heart. `npm run bridges:vessels`
+(scripts/add-vessel-bridges.mjs) now draws these in on both sides, in `public/body` and `public/body-female`, named
+"(drawn in)": the upper common carotid, the carotid fork at about the upper edge of the thyroid cartilage with the
+carotid bulb, the first part of the external carotid, and the first part of the vertebral artery from the first part of
+the subclavian. After that: 0 fail. Warnings left, for a person to judge: the internal jugular veins end below the skull
+(BodyParts3D has no dural venous sinuses); the left main coronary artery stops 3 mm short of the aorta; a renal artery
+branch (0.58 cm), the left inferior epigastric artery (0.39 cm) and the right suprarenal vein (0.33 cm) do not quite
+touch; the dorsal arteries of the penis join nothing because the internal pudendal arteries are not in BodyParts3D.
+All 11 valve cusps and leaflets and 5 papillary muscles pass (gaps 0.04 cm or less). An independent review (AI
+cardiologist and code reviewer) checked the method, the drawn-in vessels and the heart texts; its fixes are in. The
+region pages (leg, hand, shoulder, spine, head) have their own vessel models and are not part of this check yet.
+
 ## Liver Fibrosis (`liver.html`, v0.43.0-preview)
 
 The first organ condition in the app. One slider moves the liver from healthy (**F0**) through mild (**F1**), significant (**F2**) and advanced fibrosis (**F3**) to cirrhosis (**F4**); each stage has its own range (early, middle, late), and F0 to F4 buttons jump to the middle of a stage. Play moves slowly towards cirrhosis.
@@ -538,6 +604,17 @@ For doctor review: the severity ranges (how far a severe break or dislocation mo
 direction of a severe drawn break (always the side to the right of the drawing direction, outward and away), and the wording of
 the three drawn-fracture stages.
 
+## More operations in After treatment (v0.51.0-preview, for doctor review)
+
+22 new quick picks show common operations and injections. Open one, then use **Before / After** to compare. Each one is also a chip on the injury card (Repair, Trim, Injection, Fusion, Cement, Wiring, Pins, Frame, Release, Discectomy). The models are simplified, for patient education only.
+
+- **Leg:** meniscus repair (stitches and all-inside anchors), partial meniscectomy (trimmed edge), knee joint injection, Achilles tendon repair, hip labral repair (anchors), kneecap tension-band wiring, shin external fixator, plantar fascia injection.
+- **Shoulder and elbow:** rotator cuff repair (double-row anchors), Bankart (labrum) repair, shoulder injection under the acromion, olecranon tension-band wiring.
+- **Hand and wrist:** wrist pins (K-wires), carpal tunnel release (cut ligament), trigger finger release (opened A1 pulley), skier's thumb (UCL) repair with an anchor.
+- **Spine:** lumbar fusion (pedicle screws, rods, cage and bone graft), kyphoplasty (cement in the collapsed vertebra), microdiscectomy (lamina window, disc fragment removed), epidural and facet injections, ACDF neck fusion (cage and front plate).
+
+For doctor review: needle angles and entry points, anchor numbers and positions in the cuff and Bankart repairs, screw trajectories in the fusion, wire placement in the tension-band wiring, cement volume in kyphoplasty, and the patient wording on each card.
+
 ## Patient X-ray overlay: trace a real break (v0.50.0-preview, clinicians only)
 
 Lay your patient's X-ray over the 3D model, line the two up, and trace the break you see. The same break is built on the 3D bone, so you can turn it, change how bad it looks, add the treatment and send the patient a link.
@@ -550,7 +627,7 @@ Lay your patient's X-ray over the 3D model, line the two up, and trace the break
 
 **For doctor review**: the wording in the X-ray box (privacy line and "Show it only with your patient's permission"; should this be a tick box?), whether the model should switch to the X-ray look by default, and how closely a traced break should follow the film. Not built: DICOM files, automatic fracture finding from the picture (that would be diagnostic software, with medical-device rules), side (lateral) and front views at the same time.
 
-## Tendons and ligaments in yellow, also in the X-ray view (v0.54.0-preview)
+## Tendons and ligaments in yellow, also in the X-ray view (v0.56.0-preview)
 
 **In every view** tendons and ligaments are now a clear yellow so everyone can find them: ligaments (and the joint capsule, paler) lemon yellow, tendons (and fascia such as the IT band, paler) golden yellow. Injuries still draw on top in their usual colours. Nerves stay their paler cream-yellow. The whole-body page uses the same two yellows.
 
@@ -718,9 +795,13 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
-- v0.54.0-preview: **tendons and ligaments in yellow everywhere** (ligaments lemon, tendons golden), and **in the X-ray view** as yellow outlines with the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.51 to v0.53 are other open changes.)
+- v0.56.0-preview: **tendons and ligaments in yellow everywhere** (ligaments lemon, tendons golden), and **in the X-ray view** as yellow outlines with the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.54 was skipped; v0.55 is the heart page.)
+
+- v0.55.0-preview: **heart** (`heart.html`): blocked heart artery to heart attack (pick the artery and where; the muscle it feeds turns short of blood, dies and scars), stent and bypass, narrow aortic valve with TAVI and valve surgery, details for each, and how other organs and the heart affect each other both ways; plus the **vessel and valve check** (`npm run check:vessels`) and the neck arteries drawn in where BodyParts3D leaves a gap (see "Heart" and "Vessel and valve check" above). **For cardiologist review**. (v0.51.0 is "more operations", PR #37; v0.56.0 is PR #39.)
 
 - v0.53.0-preview: **tissue filter instead of the Layers slider**: the Display panel's Layers slider and Vessels and nerves button are replaced by on/off buttons for each tissue (skin, muscles, tendons, ligaments, cartilage, bones, nerves, blood vessels and so on) plus quick picks, on the leg, hand, shoulder, spine and skull pages. Old links and saved cases with a Layers setting still open the same view.
+
+- v0.51.0-preview: **more operations in After treatment**: meniscus repair and trim, rotator cuff and Bankart anchors, Achilles and thumb UCL repair, hip labral repair, tension-band wiring (kneecap, elbow), wrist pins, shin external fixator, carpal tunnel and trigger finger release, lumbar fusion, ACDF, kyphoplasty, microdiscectomy, and knee, shoulder, plantar, epidural and facet injections (22 quick picks; see "More operations" above).
 
 - v0.50.0-preview: **patient X-ray overlay**: open a patient's X-ray (file or camera) see-through over the model, line it up (move, size, turn, mirror, invert, contrast), then trace the break on it; the break is built on the 3D bone with the fracture-line tool. The picture never leaves the browser tab and is never in links, QR codes, cases or saved images (see "Patient X-ray overlay" above). (v0.43.0 is the liver page.)
 
