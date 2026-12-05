@@ -49,14 +49,11 @@
       <button id="radio" aria-pressed="false" class="toggle radio-btn" title="Show the bones like an X-ray picture">X-ray view</button>
       <button id="xray" aria-pressed="false" class="toggle">See through bone</button>
       <button id="labels" aria-pressed="false" class="toggle">Labels</button>
-      <button id="vessels" aria-pressed="true" class="toggle" title="Show blood vessels and nerves">Vessels and nerves</button>
-      <button id="show" class="toggle" title="Show one joint only, or only some tissues (for example bones and ligaments)">One joint or tissue…</button>
+      <button id="show" class="toggle" title="Show one joint only (for example only the knee)">One joint…</button>
     </div>
-    <div class="pop-row peel">
-      <label for="peel">Layers</label>
-      <input id="peel" type="range" min="0" max="4" step="1" value="2" />
-      <span id="peel-label" class="peel-label"></span>
-    </div>
+    <div class="pop-sub"><b>Show</b><span>Tap a tissue to turn it on or off</span></div>
+    <div id="tissue-chips" class="tissue-chips" role="group" aria-label="Which tissues to show"></div>
+    <div id="tissue-quick" class="tissue-quick" role="group" aria-label="Quick picks"></div>
     <div class="pop-row spread">
       <label for="spread">Spread apart</label>
       <input id="spread" type="range" min="0" max="1" step="0.01" value="0" />

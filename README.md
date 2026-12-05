@@ -27,10 +27,12 @@ left leg opens on the left leg.
   **Display**, **Share** (blue) and **⋯** (Save image and Cases).
 - **Front / Back / Inside / Outside** jump to standard views (Inside = toward the other leg). **Reset** returns to the whole leg.
 - **Go to…** flies to the hip, thigh, knee, calf and shin, or ankle and foot.
-- **Display** opens one panel with See through bone, Labels, Vessels and nerves, One joint or tissue…, Layers and Spread apart.
-- **Vessels and nerves** shows or hides the arteries, veins and the four main nerves (on in Explore, off in Injury mode).
+- **Display** opens one panel with X-ray view, See through bone, Labels, One joint…, the **Show** filter and Spread apart.
+- **Show** (v0.53.0-preview) is a row of on/off buttons, one per tissue: Skin, Muscles, Fascia, Tendons, Ligaments, Cartilage, Discs,
+  Bones, Nerves, Blood vessels (and Brain and eyes on the skull page). A tick means it is drawn; tap to turn it on or off. Only the tissues
+  a page has are listed. **Quick** picks under it: Everything, Start view (no skin or muscle), Bones only, Bones and ligaments,
+  Bones and muscles, Bones, nerves and vessels. Picking a part from the list or a label turns its tissue back on.
 - **See through bone** fades the bones so the ACL and PCL inside the joint are visible.
-- **Layers** slider peels tissue away: skin → muscle → ligaments, tendons, vessels, nerves → cartilage → bone.
 - Tap any structure (or use **Find a structure**) to see its name, what it does and common injuries, with Zoom in / Zoom out / Reset view.
 
 **Injury mode**
@@ -67,13 +69,11 @@ left leg opens on the left leg.
    Use the **Undo** and **Redo** arrows at the top left, the **×** next to an injury, or the red **Clear all** button.
 
 **Show… (one joint, chosen tissues)**
-- **One joint or tissue…** (in the **Display** panel) picks what is drawn:
+- **One joint…** (in the **Display** panel) picks what is drawn:
   - **Joint**: the whole leg, or the hip, knee or ankle joint only. Everything outside a box around that joint is cut away,
     and the cut faces of bones show as flat cross-sections. Other pages offer their own joints (wrist, thumb, fingers;
     shoulder, AC joint, elbow; neck, low back, sacroiliac joints; right or left jaw joint, shown as a side slice through the joint).
-  - **Tissues**: tick bones, cartilage (with menisci and labrum), ligaments and joint capsule, tendons, fascia (IT band, plantar fascia), discs, muscles, nerves,
-    blood vessels, brain and eyes, or skin, or use a preset such as **Bones and ligaments**. While tissues are chosen here the
-    Layers slider and Vessels and nerves button are set aside; moving either one goes back to the normal layers.
+  - **Tissues** are chosen with the **Show** on/off buttons in the Display panel (see above).
 - A bar at the top says what is shown, with **Change** and **Show all**. The choice is kept in share links and saved cases.
 
 **Double-tap zoom** (double-click with a mouse)
@@ -94,7 +94,7 @@ left leg opens on the left leg.
 
 Pick **Hand** from the body-part menu (or `/hand.html`). It shows the forearm and hand, from just below the elbow to the fingertips,
 as a **Right hand / Left hand** switch (the left hand is the mirror image of the scanned right hand).
-It works like the leg app: Explore and Injury modes, layers, labels, see-through bone, spread apart, Share, Save image and Cases
+It works like the leg app: Explore and Injury modes, the Show tissue filter, labels, see-through bone, spread apart, Share, Save image and Cases
 (cases are kept separately from the leg's).
 
 - Views: **Palm**, **Back**, **Thumb side**, **Little side**. **Go to…**: forearm and hand, hand, wrist, fingers, thumb, back of the hand.
@@ -719,6 +719,8 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
 - v0.54.0-preview: **tendons and ligaments in yellow everywhere** (ligaments lemon, tendons golden), and **in the X-ray view** as yellow outlines with the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.51 to v0.53 are other open changes.)
+
+- v0.53.0-preview: **tissue filter instead of the Layers slider**: the Display panel's Layers slider and Vessels and nerves button are replaced by on/off buttons for each tissue (skin, muscles, tendons, ligaments, cartilage, bones, nerves, blood vessels and so on) plus quick picks, on the leg, hand, shoulder, spine and skull pages. Old links and saved cases with a Layers setting still open the same view.
 
 - v0.50.0-preview: **patient X-ray overlay**: open a patient's X-ray (file or camera) see-through over the model, line it up (move, size, turn, mirror, invert, contrast), then trace the break on it; the break is built on the 3D bone with the fracture-line tool. The picture never leaves the browser tab and is never in links, QR codes, cases or saved images (see "Patient X-ray overlay" above). (v0.43.0 is the liver page.)
 
