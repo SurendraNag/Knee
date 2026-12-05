@@ -627,6 +627,18 @@ Lay your patient's X-ray over the 3D model, line the two up, and trace the break
 
 **For doctor review**: the wording in the X-ray box (privacy line and "Show it only with your patient's permission"; should this be a tick box?), whether the model should switch to the X-ray look by default, and how closely a traced break should follow the film. Not built: DICOM files, automatic fracture finding from the picture (that would be diagnostic software, with medical-device rules), side (lateral) and front views at the same time.
 
+## Tendons and ligaments in yellow, also in the X-ray view (v0.56.0-preview)
+
+**In every view** tendons and ligaments are now a clear yellow so everyone can find them: ligaments (and the joint capsule, paler) lemon yellow, tendons (and fascia such as the IT band, paler) golden yellow. Injuries still draw on top in their usual colours. Nerves stay their paler cream-yellow. The whole-body page uses the same two yellows.
+
+A real X-ray shows bone and metal, not tendons or ligaments, so a patient often cannot see on the film what was torn. In the **X-ray view** (Display → X-ray view, or `?radio=1`) the tendons and ligaments are now drawn as coloured outlines over the bones, in the same yellows: **ligaments lemon yellow** (ACL, PCL, MCL, LCL, ankle ligaments, finger and wrist ligaments, spinal ligaments; the joint capsule fainter), **tendons golden yellow** (patellar, quadriceps, Achilles, rotator cuff, biceps, finger tendons; broad sheets like the IT band fainter), and **the injured part red** (a torn ligament or tendon with its frayed fibres, and also a torn meniscus or labrum, a herniated disc or a torn muscle). Bones keep the X-ray look, so breaks and implants still read as on a film.
+
+- It is on whenever the X-ray view is on. **Display → Tendons & ligaments** (shown only in the X-ray view), or **Hide** on the key, turns it off; `?soft=0` in a link opens with it off, and share links and cases keep the choice.
+- A key on the picture says what the colours mean and that a real X-ray does not show them (on phones: "Not on a real X-ray"), so patients are not misled.
+- Works on every page with the X-ray view: leg, hand, shoulder and elbow, spine and pelvis, skull and face (which has no modelled tendons or ligaments, so only an injured disc shows).
+- Muscles that BodyParts3D models with their tendon ends (for example the hamstrings) are not outlined, only the separately modelled tendons.
+- **For doctor review**: the colours, whether it should be on by default, and whether menisci, labrum and discs should get their own outline colour when not injured.
+
 ## Where does it hurt? (`pain.html`, for patients)
 
 A page for patients to show their doctor where they feel pain, on a plain 3D body (male or female).
@@ -783,7 +795,9 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
-- v0.55.0-preview: **heart** (`heart.html`): blocked heart artery to heart attack (pick the artery and where; the muscle it feeds turns short of blood, dies and scars), stent and bypass, narrow aortic valve with TAVI and valve surgery, details for each, and how other organs and the heart affect each other both ways; plus the **vessel and valve check** (`npm run check:vessels`) and the neck arteries drawn in where BodyParts3D leaves a gap (see "Heart" and "Vessel and valve check" above). **For cardiologist review**. (v0.51.0 is "more operations", PR #37; v0.54.0 is PR #39.)
+- v0.56.0-preview: **tendons and ligaments in yellow everywhere** (ligaments lemon, tendons golden), and **in the X-ray view** as yellow outlines with the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.54 was skipped; v0.55 is the heart page.)
+
+- v0.55.0-preview: **heart** (`heart.html`): blocked heart artery to heart attack (pick the artery and where; the muscle it feeds turns short of blood, dies and scars), stent and bypass, narrow aortic valve with TAVI and valve surgery, details for each, and how other organs and the heart affect each other both ways; plus the **vessel and valve check** (`npm run check:vessels`) and the neck arteries drawn in where BodyParts3D leaves a gap (see "Heart" and "Vessel and valve check" above). **For cardiologist review**. (v0.51.0 is "more operations", PR #37; v0.56.0 is PR #39.)
 
 - v0.53.0-preview: **tissue filter instead of the Layers slider**: the Display panel's Layers slider and Vessels and nerves button are replaced by on/off buttons for each tissue (skin, muscles, tendons, ligaments, cartilage, bones, nerves, blood vessels and so on) plus quick picks, on the leg, hand, shoulder, spine and skull pages. Old links and saved cases with a Layers setting still open the same view.
 

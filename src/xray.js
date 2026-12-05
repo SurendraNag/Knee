@@ -6,6 +6,12 @@
 import * as THREE from 'three';
 
 export const XRAY = { value: 0 };
+// v0.56: "Tendons & ligaments" in the X-ray view. A real film does not show them; when this is on they are drawn as coloured
+// outlines over the bones (ligaments lemon yellow, tendons golden yellow, the injured ones red, as in the normal view) so the patient can see what was hurt.
+export const XSOFT = { value: 0 };
+// 1 ligament (lemon yellow), 2 tendon (golden yellow); broad sheets are drawn dimmer so they do not hide the bones: 3 fascia such as the IT
+// band (golden), 4 joint capsule (lemon)
+export const SOFT_KINDS = { ligament: 1, tendon: 2, fascia: 3, capsule: 4 };
 
 // how much each tissue shows on a plain X-ray (relative, tuned by eye)
 export const XRAY_DENSITY = {
@@ -26,20 +32,28 @@ const XR_FRAG = /* glsl */ `
     #ifdef XR_MARK
     I *= 1.0 - xrMark; // fracture lines (hairline, stress) show dark
     #endif
-    gl_FragColor = vec4(vec3(I) * vec3(0.96, 0.99, 1.0), 1.0);
+    vec3 xc = vec3(I) * vec3(0.96, 0.99, 1.0);
+    if (uXSoft > 0.5 && (uXKind > 0.5 || uXHi > 0.5)) {
+      // outline: bright at the grazing edge, a faint fill inside so the band's width still reads
+      float o = (0.025 + 0.55 * pow(rim, 2.2)) * (uXKind > 2.5 && uXHi < 0.5 ? 0.4 : 1.0);
+      vec3 tint = uXHi > 0.5 ? vec3(1.0, 0.22, 0.16) : (uXKind > 1.5 && uXKind < 3.5) ? vec3(1.0, 0.62, 0.08) : vec3(1.0, 0.9, 0.12);
+      xc = tint * o * (uXHi > 0.5 ? 1.5 : 1.0);
+    }
+    gl_FragColor = vec4(xc, 1.0);
   }`;
 
 // Patch one material (once). `density`: from XRAY_DENSITY or a fixed number; `loss`: the bone health uniform for bones.
-export function patchXray(mat, density, loss = null) {
+// `soft`: 1 ligament, 2 tendon (SOFT_KINDS), 0 other; uXHi is set per injured structure.
+export function patchXray(mat, density, loss = null, soft = 0) {
   if (!mat || mat.userData.xray) return;
-  const uni = { uXray: XRAY, uXDens: { value: density }, uXLoss: loss || { value: 0 } };
+  const uni = { uXray: XRAY, uXDens: { value: density }, uXLoss: loss || { value: 0 }, uXSoft: XSOFT, uXKind: { value: soft }, uXHi: { value: 0 } };
   mat.userData.xray = uni;
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     if (prev) prev(sh, r);
     Object.assign(sh.uniforms, uni);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uXray; uniform float uXDens; uniform float uXLoss;')
+      .replace('#include <common>', '#include <common>\nuniform float uXray; uniform float uXDens; uniform float uXLoss; uniform float uXSoft; uniform float uXKind; uniform float uXHi;')
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n' + XR_FRAG);
   };
   const prevKey = mat.customProgramCacheKey?.() || '';
