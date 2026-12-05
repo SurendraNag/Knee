@@ -19,7 +19,8 @@ const EXTRA = [
 const PAGE_FILE = { leg: 'leg.html', shoulder: 'shoulder.html', hand: 'hand.html', spine: 'spine.html', head: 'head.html', body: 'body.html', pain: 'pain.html', 'knee-move': 'knee-move.html', 'spine-move': 'spine-move.html', 'back-move': 'back-move.html' };
 const INJURY_PAGES = ['leg', 'shoulder', 'hand', 'spine', 'head'];
 const SIDED = ['leg', 'shoulder', 'hand'];
-const TX_LABEL = { plate: 'Plate and screws', rod: 'Rod inside the bone (nail)', screws: 'Screws', cast: 'Cast', brace: 'Brace or splint', graft: 'Graft (reconstruction)', replacement: 'Joint replacement' };
+const TX_LABEL = { plate: 'Plate and screws', rod: 'Rod inside the bone (nail)', screws: 'Screws', cast: 'Cast', brace: 'Brace or splint', graft: 'Graft (reconstruction)', replacement: 'Joint replacement',
+  repair: 'Stitched repair', trim: 'Trimmed meniscus', injection: 'Injection', fusion: 'Spinal fusion', kyphoplasty: 'Cement (kyphoplasty)', wiring: 'Tension-band wiring', pins: 'Pins (K-wires)', fixator: 'External fixator', release: 'Release', discectomy: 'Discectomy' };
 
 $('#version').textContent = `v${APP_VERSION}`;
 const form = $('#opts');

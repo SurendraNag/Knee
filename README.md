@@ -538,6 +538,17 @@ For doctor review: the severity ranges (how far a severe break or dislocation mo
 direction of a severe drawn break (always the side to the right of the drawing direction, outward and away), and the wording of
 the three drawn-fracture stages.
 
+## More operations in After treatment (v0.51.0-preview, for doctor review)
+
+22 new quick picks show common operations and injections. Open one, then use **Before / After** to compare. Each one is also a chip on the injury card (Repair, Trim, Injection, Fusion, Cement, Wiring, Pins, Frame, Release, Discectomy). The models are simplified, for patient education only.
+
+- **Leg:** meniscus repair (stitches and all-inside anchors), partial meniscectomy (trimmed edge), knee joint injection, Achilles tendon repair, hip labral repair (anchors), kneecap tension-band wiring, shin external fixator, plantar fascia injection.
+- **Shoulder and elbow:** rotator cuff repair (double-row anchors), Bankart (labrum) repair, shoulder injection under the acromion, olecranon tension-band wiring.
+- **Hand and wrist:** wrist pins (K-wires), carpal tunnel release (cut ligament), trigger finger release (opened A1 pulley), skier's thumb (UCL) repair with an anchor.
+- **Spine:** lumbar fusion (pedicle screws, rods, cage and bone graft), kyphoplasty (cement in the collapsed vertebra), microdiscectomy (lamina window, disc fragment removed), epidural and facet injections, ACDF neck fusion (cage and front plate).
+
+For doctor review: needle angles and entry points, anchor numbers and positions in the cuff and Bankart repairs, screw trajectories in the fusion, wire placement in the tension-band wiring, cement volume in kyphoplasty, and the patient wording on each card.
+
 ## Patient X-ray overlay: trace a real break (v0.50.0-preview, clinicians only)
 
 Lay your patient's X-ray over the 3D model, line the two up, and trace the break you see. The same break is built on the 3D bone, so you can turn it, change how bad it looks, add the treatment and send the patient a link.
@@ -705,6 +716,8 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 ## Versions
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
+
+- v0.51.0-preview: **more operations in After treatment**: meniscus repair and trim, rotator cuff and Bankart anchors, Achilles and thumb UCL repair, hip labral repair, tension-band wiring (kneecap, elbow), wrist pins, shin external fixator, carpal tunnel and trigger finger release, lumbar fusion, ACDF, kyphoplasty, microdiscectomy, and knee, shoulder, plantar, epidural and facet injections (22 quick picks; see "More operations" above).
 
 - v0.50.0-preview: **patient X-ray overlay**: open a patient's X-ray (file or camera) see-through over the model, line it up (move, size, turn, mirror, invert, contrast), then trace the break on it; the break is built on the 3D bone with the fracture-line tool. The picture never leaves the browser tab and is never in links, QR codes, cases or saved images (see "Patient X-ray overlay" above). (v0.43.0 is the liver page.)
 
