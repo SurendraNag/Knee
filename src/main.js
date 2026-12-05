@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 import { STRUCTURES, LAYERS, CFG, LIMB, CARTILAGE_OF } from './limbs.js';
 import { makeMaterials } from './materials.js';
-import { InjuryManager, injuryTypesFor, injuryKind, typeInfo, T, sevOf, sevWord, hasSeverity, isTreatment } from './injuries.js';
+import { InjuryManager, injuryTypesFor, injuryKind, typeInfo, T, sevOf, sevWord, hasSeverity, isTreatment, FIXING, INSIDE_TX } from './injuries.js';
 import { planFor, healState, COMPLICATIONS, compsFor, STOPS, weekLabel, SOURCES } from './healing.js';
 import './style.css';
 
@@ -587,7 +587,7 @@ function injuryTap() {
     const anchor = injuries.anchorFor(state.injTarget, point);
     const before = injuries.list.slice();
     // metal implants sit inside the bone: show the bone see-through so they can be seen
-    if ([61, 62, 63, 67].includes(state.injType) && !state.xray) { state.xray = true; applyVisibility(); }
+    if (INSIDE_TX.includes(state.injType) && !state.xray) { state.xray = true; applyVisibility(); }
     if (injuries.hideTx) setBefore(false, { quiet: true });
     const added = injuries.add(state.injTarget, state.injType, anchor);
     if (!added) { $('#inj-tap-msg').textContent = 'This structure already has the maximum of 6 injuries.'; return; }
@@ -701,8 +701,8 @@ function injurySentence(inj) {
   // muscles, vessels and skin have no short name: use the full name, lower case unless it starts with an abbreviation
   const short = info.short || info.name.replace(/^([A-Z])(?![A-Z])/, (c) => c.toLowerCase());
   // a break on a bone that also has a plate, nail, screws, cast or replacement is shown lined up: say so
-  const fix = ([23, 24, 25, 29, 86, 91, 92, 93, 94].includes(inj.type)) && !injuries.hideTx && injuries.list.find((x) => x.id === inj.id && [61, 62, 63, 64, 67].includes(x.type));
-  if (fix) { const how = { 61: 'the plate and screws', 62: 'the rod', 63: 'the screws', 64: 'the cast', 67: 'the new joint' }[fix.type];
+  const fix = ([23, 24, 25, 29, 86, 91, 92, 93, 94].includes(inj.type)) && !injuries.hideTx && injuries.list.find((x) => x.id === inj.id && FIXING.includes(x.type));
+  if (fix) { const how = { 61: 'the plate and screws', 62: 'the rod', 63: 'the screws', 64: 'the cast', 67: 'the new joint', 105: 'bone cement', 106: 'pins and a figure-of-eight wire', 107: 'thin pins (K-wires)', 108: 'an external frame' }[fix.type];
     return { title: `${short.replace(/^./, (c) => c.toUpperCase())}: break, now held in line`, text: `A break in the ${short}, now held in line by ${how} while it heals.` }; }
   // a quick pick can carry its own wording for its main structure (a typical fracture pattern, for example)
   const pick = inj.k && COMMON.find((c) => c.key === inj.k && c.id === inj.id && c.type === inj.type && c.say);
@@ -893,10 +893,11 @@ function renderInjuryList() {
 // ---------- focus card (v0.40): the injury being explained, pinned at the top of the injury panel ----------
 // One card holds what a consult needs in a few taps: how bad (Mild, Moderate, Severe, with a fine slider), a treatment chip
 // that puts the plate, nail, screws, cast, brace, graft or replacement straight onto the injury, and Before / After.
-const TX_SHORT = { 61: 'Plate', 62: 'Rod (nail)', 63: 'Screws', 64: 'Cast', 65: 'Brace', 66: 'Graft', 67: 'Replacement' };
+const TX_SHORT = { 61: 'Plate', 62: 'Rod (nail)', 63: 'Screws', 64: 'Cast', 65: 'Brace', 66: 'Graft', 67: 'Replacement',
+  101: 'Repair', 102: 'Trim', 103: 'Injection', 104: 'Fusion', 105: 'Cement', 106: 'Wiring', 107: 'Pins', 108: 'Frame', 109: 'Release', 110: 'Discectomy' };
 const SEV3 = [['Mild', 15], ['Moderate', 50], ['Severe', 85]];
 const sev3Of = (v) => (v < 34 ? 0 : v <= 66 ? 1 : 2);
-const METAL = [T.PLATE, T.ROD, T.SCREWS, T.REPLACE];
+const METAL = INSIDE_TX;
 function setSev(i, v) { const old = injuries.list[i]; injuries.setSeverity(i, v); if (old && state.focusInj === old) state.focusInj = injuries.list[i]; embedChanged(embedState); }
 function focusIndex() {
   const list = injuries ? injuries.list : [];
@@ -1272,7 +1273,8 @@ function applyCommon(c, { quiet = false } = {}) {
   if (!injuries.add(c.id, type, injuries.anchorFor(c.id, p), Math.random(), c.key)) { toast('This structure already has the maximum of 6 injuries.'); return false; }
   const qi = injuries.list.length - 1;
   // a condition with more than one part (for example stenosis: a disc bulge plus bone spurs) adds the others too
-  for (const e of c.also || []) if (meshes[e.id] && injuries.targets[e.id] && (revealFor(e.id), true)) injuries.add(e.id, e.type, injuries.anchorFor(e.id, spotOn(e.id, e.at, e.from)), Math.random(), c.key);
+  // `dir` (v0.51): the direction a needle or wire comes from, kept as the anchor's normal (so share links keep it)
+  for (const e of c.also || []) if (meshes[e.id] && injuries.targets[e.id] && (revealFor(e.id), true)) { const same = e.id === c.id, a = injuries.anchorFor(e.id, spotOn(e.id, e.at ?? (same ? c.at : undefined), e.from ?? (same ? c.from : undefined))); if (e.dir) a.n = new THREE.Vector3(...e.dir).normalize().toArray().map((x) => Math.round(x * 1000) / 1000); injuries.add(e.id, e.type, a, Math.random(), c.key); }
   injUndo.push(before); injRedo.length = 0; updateInjHist();
   state.lastQuick = qi; state.focusInj = injuries.list[qi];
   renderInjuryList(); setStep(2);
@@ -1286,8 +1288,10 @@ function applyCommon(c, { quiet = false } = {}) {
 // injury=<common injury key> (same as pick=), severity=mild|moderate|severe|0..100, treatment=plate|rod|nail|screws|cast|
 // brace|graft|replacement, show=before|after, style=xray|see-through, side=left|right, view=front|back|inside|outside
 const DEEP_KEYS = ['pick', 'injury', 'severity', 'treatment', 'show', 'style'];
-const TX_NAME = { 61: 'plate', 62: 'rod', 63: 'screws', 64: 'cast', 65: 'brace', 66: 'graft', 67: 'replacement' };
-const TX_BY_NAME = { plate: 61, rod: 62, nail: 62, screws: 63, cast: 64, brace: 65, splint: 65, graft: 66, replacement: 67 };
+const TX_NAME = { 61: 'plate', 62: 'rod', 63: 'screws', 64: 'cast', 65: 'brace', 66: 'graft', 67: 'replacement',
+  101: 'repair', 102: 'trim', 103: 'injection', 104: 'fusion', 105: 'kyphoplasty', 106: 'wiring', 107: 'pins', 108: 'fixator', 109: 'release', 110: 'discectomy' };
+const TX_BY_NAME = { plate: 61, rod: 62, nail: 62, screws: 63, cast: 64, brace: 65, splint: 65, graft: 66, replacement: 67,
+  repair: 101, trim: 102, meniscectomy: 102, injection: 103, fusion: 104, kyphoplasty: 105, cement: 105, vertebroplasty: 105, wiring: 106, pins: 107, kwires: 107, fixator: 108, frame: 108, release: 109, discectomy: 110 };
 function linkOptions(qs) {
   const o = {}, low = (k) => (qs.get(k) || '').trim().toLowerCase();
   const inj = low('injury') || low('pick'); if (inj) o.injury = inj;
@@ -1911,7 +1915,7 @@ function loop(now) {
   applyVisibility();
   mountXray();
   // test hooks
-  window.__knee = { get xo() { return xo; }, ensurePose, get pose() { return pose; }, modesty, meshes, setJoint, setTissues, openShow, getSnap, applySnap, shareLink, saveImage, openCases, openShare, goRegion, REGIONS, setVessels, injuries, state, setMode, chooseInjTarget, renderInjuryList, THREE, camera, controls, flyTo, VIEWS, setView,
+  window.__knee = { get xo() { return xo; }, applyVisibility, ensurePose, get pose() { return pose; }, modesty, meshes, setJoint, setTissues, openShow, getSnap, applySnap, shareLink, saveImage, openCases, openShare, goRegion, REGIONS, setVessels, injuries, state, setMode, chooseInjTarget, renderInjuryList, THREE, camera, controls, flyTo, VIEWS, setView,
     look(i, dist = 9, dir) { const inj = injuries.list[i]; const p = injuries.tagPoint(inj); const n = dir ? new THREE.Vector3(...dir).normalize() : new THREE.Vector3().fromArray(inj.anchor.n);
       anim = null; controls.target.copy(p); camera.position.copy(p).addScaledVector(n, dist); controls.update(); },
     addAt(id, type, frac, side = 0) { // frac along a swept structure, or [x,y,z] near a bone
