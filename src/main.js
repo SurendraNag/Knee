@@ -30,7 +30,7 @@ import { mountChat } from './chat.js';
 import { createPose } from './pose.js';
 import { RIGS } from './pose-rigs.js';
 import { mountMovePanel } from './move-panel.js';
-import { XRAY, XRAY_DENSITY, patchXray, setXrayState, extraDensity } from './xray.js';
+import { XRAY, XRAY_DENSITY, XSOFT, SOFT_KINDS, patchXray, setXrayState, extraDensity } from './xray.js';
 import { mountXrayOverlay } from './xray-overlay.js';
 import { mountPainOverlay } from './pain-overlay.js';
 import { BONE_LOSS, patchBoneHealth, mountBoneHealth, WEDGES, makeCollapse, SPINE_ORDER, wedgeAmount, stageOf, tScoreOf } from './bone-health.js';
@@ -102,7 +102,7 @@ controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
 // ---------- state ----------
 const meshes = {}; // id -> mesh
-const state = { hidden: new Set(), vessels: true, peel: 2, xray: false, radio: false, selected: null, isolate: false, labels: false, spread: 0, mode: 'explore', step: 1, injTarget: null, injType: null, joint: null, tissues: null };
+const state = { hidden: new Set(), vessels: true, peel: 2, xray: false, radio: false, soft: true, selected: null, isolate: false, labels: false, spread: 0, mode: 'explore', step: 1, injTarget: null, injType: null, joint: null, tissues: null };
 let injuries = null;
 let painOverlay = null; // the patient's pain marks (pain-overlay.js)
 
@@ -278,9 +278,25 @@ function applyVisibility() {
   renderer.setClearColor(0x000000, state.radio ? 1 : 0);
   document.documentElement.classList.toggle('xray-view', state.radio);
   for (const b of document.querySelectorAll('.radio-btn')) b.setAttribute('aria-pressed', String(state.radio));
+  XSOFT.value = state.radio && state.soft ? 1 : 0;
+  document.documentElement.classList.toggle('xray-soft', !!XSOFT.value);
+  for (const b of document.querySelectorAll('.xsoft-btn')) b.setAttribute('aria-pressed', String(state.soft));
   injuries?.setSeeThrough(state.xray);
 }
 function setRadio(on) { state.radio = !!on; applyVisibility(); }
+function setSoft(on) { state.soft = !!on; applyVisibility(); }
+// X-ray view, "Tendons & ligaments" on: the injured soft parts (torn ligament, tendon, meniscus, labrum, disc, muscle) glow red.
+// Breaks in bone already show on the film, and treatments are not injuries, so neither is marked.
+const NO_MARK = new Set(['bone', 'skin', 'artery', 'vein', 'nerve']);
+let softKey = '';
+function markInjuredSoft() {
+  const hurt = new Set();
+  if (XSOFT.value && injuries) for (const inj of injuries.list) if (!isTreatment(inj.type) && meshes[inj.id] && !NO_MARK.has(meshes[inj.id].userData.info.kind)) hurt.add(inj.id);
+  const key = [...hurt].sort().join(',');
+  if (key === softKey) return;
+  softKey = key;
+  for (const [id, mesh] of Object.entries(meshes)) { const u = mesh.material?.userData?.xray; if (u) u.uXHi.value = hurt.has(id) ? 1 : 0; }
+}
 
 // ---------- "Show": one joint only, and only the chosen kinds of tissue ----------
 // A joint is a box around its cartilage, ligaments and discs (CFG.joints[k].core, padded). Everything is cut to that box with
@@ -1479,6 +1495,11 @@ function wireUI() {
   document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
   $('#xray').addEventListener('click', () => { state.xray = !state.xray; applyVisibility(); });
   for (const b of document.querySelectorAll('.radio-btn')) b.addEventListener('click', () => setRadio(!state.radio));
+  // X-ray view extras (v0.54): the "Tendons & ligaments" switch sits next to "X-ray view" and only shows while it is on;
+  // a key on the picture says what the colours are and that a real X-ray does not show them
+  $('#radio')?.insertAdjacentHTML('afterend', '<button id="xsoft" aria-pressed="true" class="toggle xsoft-btn" title="In the X-ray view, outline the tendons and ligaments over the bones (a real X-ray does not show them)">Tendons &amp; ligaments</button>');
+  document.body.insertAdjacentHTML('beforeend', `<div id="xsoft-key" class="xsoft-key" role="note"><span><i class="k-lig"></i>Ligaments</span><span><i class="k-ten"></i>Tendons</span><span><i class="k-hurt"></i>Injured</span><small><span class="long">Drawn in to explain: a</span><span class="short">Not on a</span> real X-ray<span class="long"> does not show these</span>.</small><button class="xsoft-btn xsoft-off" aria-pressed="true" title="Hide the tendon and ligament outlines">Hide</button></div>`);
+  for (const b of document.querySelectorAll('.xsoft-btn')) b.addEventListener('click', () => setSoft(!state.soft));
   $('#peel').addEventListener('input', (e) => { state.peel = Number(e.target.value); state.tissues = null; applyVisibility(); if (state.selected && !meshes[state.selected].visible) select(null); });
   $('#zoom-in').addEventListener('click', () => zoomStructure(0.7));
   $('#zoom-out').addEventListener('click', () => zoomStructure(1.4));
@@ -1545,7 +1566,7 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, ms); }
 function openDialog(title, html) { $('#dlg-title').textContent = title; $('#dlg-body').innerHTML = html; $('#dlg').classList.remove('hidden'); }
 function closeDialog() { $('#dlg').classList.add('hidden'); }
-const getSnap = () => ({ ...snapshot({ state, camera, controls, injuries }), pp: modesty.enabled && modesty.shown ? 1 : undefined, bh: bone && bone.value() ? bone.value() : undefined, xr: state.radio ? 1 : undefined, po: pose && pose.posed ? roundPose(pose.values) : undefined, rx: state.rxOp == null ? undefined : state.rxOp ? 1 : 0 });
+const getSnap = () => ({ ...snapshot({ state, camera, controls, injuries }), pp: modesty.enabled && modesty.shown ? 1 : undefined, bh: bone && bone.value() ? bone.value() : undefined, xr: state.radio ? 1 : undefined, sf: state.radio && !state.soft ? 0 : undefined, po: pose && pose.posed ? roundPose(pose.values) : undefined, rx: state.rxOp == null ? undefined : state.rxOp ? 1 : 0 });
 const roundPose = (v) => JSON.parse(JSON.stringify(v, (k, x) => (typeof x === 'number' ? Math.round(x * 100) / 100 : x)));
 // Links made before v0.22 name a whole finger ("thumb_bones"); each finger bone is its own structure now, so an injury
 // moves to the finger bone nearest its spot, and a hidden finger hides all of its bones.
@@ -1564,6 +1585,7 @@ function applySnap(sn) {
   state.peel = sn.p ?? 2; $('#peel').value = String(state.peel);
   state.xray = !!sn.x;
   state.radio = !!sn.xr;
+  state.soft = sn.sf !== 0;
   state.spread = sn.s || 0; $('#spread').value = String(state.spread); applySpread();
   setLabels(!!sn.l);
   setVessels(!!sn.ve);
@@ -1784,7 +1806,7 @@ function setupBoneHealth() {
   // X-ray view: every structure's material learns to draw itself as a radiograph (switched by one shared uniform)
   for (const mesh of Object.values(meshes)) {
     const k = mesh.userData.info.kind, m = mesh.material;
-    if (m && m.isMeshStandardMaterial) patchXray(m, mesh.userData.id === 'teeth' || /tooth|teeth/.test(mesh.userData.id) ? 0.2 : XRAY_DENSITY[k] ?? 0.012, k === 'bone' ? BONE_LOSS : null);
+    if (m && m.isMeshStandardMaterial) patchXray(m, mesh.userData.id === 'teeth' || /tooth|teeth/.test(mesh.userData.id) ? 0.2 : XRAY_DENSITY[k] ?? 0.012, k === 'bone' ? BONE_LOSS : null, SOFT_KINDS[k] || 0);
   }
   // spine page: T7, T11, T12 and L1 collapse at the front; their discs follow
   const ids = Object.keys(WEDGES).filter((id) => meshes[id]);
@@ -1885,9 +1907,10 @@ function loop(now) {
   if (painOverlay) painOverlay.update();
   if (injuries) injuries.syncExtras();
   if (injuries && (state.radio || injuries.extraGroup.userData.xr)) { // implants, casts, fragments drawn by the injury layer
-    for (const c of injuries.extraGroup.children) { const m = c.material; if (!m || !m.isMeshStandardMaterial) continue; patchXray(m, extraDensity(m, injuries)); setXrayState(m, state.radio); }
+    for (const c of injuries.extraGroup.children) { const m = c.material; if (!m || !m.isMeshStandardMaterial) continue; patchXray(m, extraDensity(m, injuries)); if (m === injuries.fiberMat) m.userData.xray.uXHi.value = 1; setXrayState(m, state.radio); }
     injuries.extraGroup.userData.xr = state.radio;
   }
+  markInjuredSoft();
   modesty.render(scene, camera);
   xo?.frame();
   frames++;
@@ -1929,6 +1952,7 @@ function loop(now) {
   if (qs.has('peel')) { state.peel = Number(qs.get('peel')); $('#peel').value = qs.get('peel'); applyVisibility(); }
   if (qs.has('xray')) { state.xray = true; applyVisibility(); }
   if (qs.has('radio')) setRadio(true);
+  if (qs.has('soft')) setSoft(qs.get('soft') !== '0');
   if (qs.has('labels')) { state.labels = true; }
   if (qs.has('spread')) { state.spread = Number(qs.get('spread')); $('#spread').value = qs.get('spread'); applySpread(); }
   if (qs.has('region')) { const r = REGIONS[qs.get('region')]; controls.target.set(...r.target); camera.position.copy(controls.target).add(new THREE.Vector3(...r.dir).normalize().multiplyScalar(r.dist)); $('#region').value = qs.get('region'); }
