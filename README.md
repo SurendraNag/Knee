@@ -262,6 +262,61 @@ flexors (psoas, iliacus) and the low back muscles. Opened from the home page and
   central stenosis. The left leg is the right leg mirrored. Data: `public/back-move/` (`node scripts/build-back-move.mjs`,
   6 MB), spine parts from `public/spine/` and leg parts from `public/anatomy/`, lined up by the hip bone they share.
 
+## Heart (`heart.html`, v0.52.0-preview)
+
+The first heart and blood vessel page. One 3D heart (BodyParts3D ventricles, atria, all four valves, papillary muscles,
+coronary arteries and cardiac veins, aorta, pulmonary arteries and veins, venae cavae) and two conditions:
+
+- **Blocked heart artery** (coronary artery disease to heart attack). One slider, five stages, each with an early, middle
+  and late part: healthy artery, early plaque (the wall bulges outward, no narrowing), narrowing (stable angina),
+  severe narrowing, and clot (heart attack). Pick the artery (LAD, circumflex, right coronary, left main) and where along
+  it (near its start, middle, far end). The heart muscle that artery feeds beyond the blockage turns dusky late in severe
+  narrowing (short of blood with effort), then through the heart-attack stage dies (pale, mottled) and finally scars;
+  the heart-attack stage shows the time course (first 20 to 30 minutes, 1 to 3 hours, 3 to 6 hours, weeks later).
+  Blood-flow pulses run along the arteries and slow or stop past the blockage. Plaque and clot are drawn on the artery.
+  A close-up shows the inside of the artery lengthwise and across (wall, plaque with fatty core and cap, calcium, clot,
+  flowing red cells, % narrowed).
+- **Treatment** tab: medicines, stent (metal mesh drawn at the blockage) or bypass (graft drawn from the chest-wall artery
+  for the LAD and left main, a leg-vein graft from the aorta for the others). Opening the artery in time takes the muscle
+  back to normal; opened later, the dead part stays as scar, as in life.
+- **Narrow aortic valve** (aortic stenosis): healthy, thickened (sclerosis), mild, moderate and severe; the cusps turn
+  white and stiff in 3D (great vessels see-through, "Aortic valve" close-up view), and a close-up from above shows the
+  opening shrink and calcium build up with every beat. Valve opening (cm²) for everyone; peak speed (m/s), mean pressure
+  drop (mmHg) and ACC/AHA stage for clinicians (hidden with `?patient=1`). Treatments: TAVI (frame drawn in 3D) and
+  surgical valve replacement.
+- **Details** tab: who gets it, warning signs (when to call an ambulance), tests and treatment, for each condition.
+- **Organs** tab: how blood pressure, diabetes, kidneys, lungs, liver, thyroid, brain (stroke), legs, cholesterol and
+  weight, inflammation and infection, cancer treatment and pregnancy affect the heart, and how the heart affects each of
+  them, both ways (links to the Liver page). Opening some lights up the related part of the heart.
+- Show tab: see inside (see-through walls), heartbeat, blood flow, heart veins, labels, close-up, patient link, image.
+- Links: `heart.html?c=cad|as&s=0..99&a=lad|lcx|rca|lm&w=prox|mid|dist&t=none|meds|stent|bypass|tavi|savr`; Copy patient
+  link adds `patient=1`.
+- **For cardiologist review**: the stages and their wording; the heart-attack timings; the areas fed by each artery (the
+  build gives each piece of heart muscle to its nearest coronary artery: a typical right-dominant heart, not a patient's);
+  the aortic stenosis numbers per stage (2020 ACC/AHA: severe = 4 m/s or more, 40 mmHg or more, 1.0 cm² or less; the
+  healthy, sclerosis and in-between example values are illustrative); the organ texts; the drawings; the graft routes.
+  Data built by `npm run build:heart` (scripts/build-heart.mjs, `public/heart/`, about 1 MB).
+
+## Vessel and valve check (`npm run check:vessels`, v0.52.0-preview)
+
+`scripts/check-vessels.mjs` checks the whole-body model (male and female) for arteries and veins that are broken,
+floating loose or not joined to the rest of the circulation, and that every heart valve cusp sits in its ring and
+touches its neighbours (and the papillary muscles touch the ventricle wall). It measures gaps between parts (vertex to
+vertex, after welding BodyParts3D's repeated vertices); over 0.8 cm fails, over 0.3 cm warns. It also lists every group
+of vessels that is not joined to the main tree. It checks that parts are whole and joined, not that they follow the right
+course or look right: a person still needs to look.
+
+First run found that BodyParts3D leaves out the upper common carotid arteries, the carotid fork and the external carotid
+arteries (a 6 cm gap below the internal carotids) and the first part of both vertebral arteries (a 5 cm gap above the
+subclavian arteries): in the whole-body explorer the brain's arteries were not joined to the heart. `npm run
+bridges:vessels` (scripts/add-vessel-bridges.mjs) now draws these in on both sides, in `public/body` and
+`public/body-female`, named "(drawn in)": upper common carotid, carotid fork with the carotid bulb, the first part of the
+external carotid, and the first part of the vertebral artery. After that: 0 fail. Warnings left, for a person to judge:
+a renal artery branch (0.58 cm), the left inferior epigastric artery (0.39 cm) and the right suprarenal vein (0.33 cm);
+the dorsal arteries of the penis join nothing because the internal pudendal arteries are not in BodyParts3D. All 11
+valve cusps and leaflets and 5 papillary muscles pass (gaps 0.04 cm or less). The region pages (leg, hand, shoulder,
+spine, head) have their own vessel models and are not part of this check yet.
+
 ## Liver Fibrosis (`liver.html`, v0.43.0-preview)
 
 The first organ condition in the app. One slider moves the liver from healthy (**F0**) through mild (**F1**), significant (**F2**) and advanced fibrosis (**F3**) to cirrhosis (**F4**); each stage has its own range (early, middle, late), and F0 to F4 buttons jump to the middle of a stage. Play moves slowly towards cirrhosis.
@@ -705,6 +760,8 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 ## Versions
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
+
+- v0.52.0-preview: **heart** (`heart.html`): blocked heart artery to heart attack (pick the artery and where; the muscle it feeds turns short of blood, dies and scars), stent and bypass, narrow aortic valve with TAVI and valve surgery, details for each, and how other organs and the heart affect each other both ways; plus the **vessel and valve check** (`npm run check:vessels`) and the neck arteries drawn in where BodyParts3D leaves a gap (see "Heart" and "Vessel and valve check" above). **For cardiologist review**. (v0.51.0 is "more operations", PR #37.)
 
 - v0.50.0-preview: **patient X-ray overlay**: open a patient's X-ray (file or camera) see-through over the model, line it up (move, size, turn, mirror, invert, contrast), then trace the break on it; the break is built on the 3D bone with the fracture-line tool. The picture never leaves the browser tab and is never in links, QR codes, cases or saved images (see "Patient X-ray overlay" above). (v0.43.0 is the liver page.)
 

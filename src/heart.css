@@ -1,0 +1,37 @@
+/* Heart page (heart.html); builds on spine-move.css and liver.css */
+.hv-cond { display: flex; gap: 5px; margin-bottom: 8px; }
+.hv-cond button { flex: 1; min-height: 36px; padding: 5px 8px; font-size: 13.5px; font-weight: 600; }
+.hv-cond button.on, .hv .seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.hv-row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 9px; }
+.hv-row .q { font-size: 13.5px; font-weight: 600; min-width: 48px; }
+.hv .seg { display: flex; gap: 5px; flex-wrap: wrap; }
+.hv .seg button { min-height: 34px; padding: 5px 10px; font-size: 13.5px; }
+.hv .seg button[disabled] { opacity: 0.4; }
+.hv .seg.wrap button { flex: 1 1 auto; }
+.hv #ticks button { font-size: 12.5px; font-weight: 600; }
+.hv .status .mi { background: rgba(192,86,47,0.18); border-left: 3px solid #c0562f; padding: 4px 8px; border-radius: 6px; }
+.hv .status .gross { font-size: 13px; color: #cfd8e3; }
+.hv .hv-num th { width: 46%; }
+.hv-h { font-size: 15px; margin: 2px 0 6px; }
+#about details, .hv-organs details { border-top: 1px solid var(--line); padding: 7px 0; font-size: 13.5px; line-height: 1.45; }
+#about summary, .hv-organs summary { cursor: pointer; font-weight: 650; }
+#about details p, .hv-organs details p { margin: 6px 0 0; color: #dbe3ec; }
+#about .review { font-size: 11.5px; color: #f5c46b; margin-top: 8px; }
+#about ol { padding-left: 18px; margin: 6px 0 0; font-size: 11.5px; color: var(--muted); }
+.hv-organs .ic { display: inline-block; width: 24px; }
+.hv-organs a { color: #9cc3ff; }
+.hv .small.first { margin-top: 2px; }
+.hv-inset { width: 300px; }
+.hv-inset canvas { height: 170px; }
+.lv-key .k-wall { background: #d98a8a; } .lv-key .k-fat2 { background: #e8c25a; } .lv-key .k-blood { background: #8f1d22; }
+.lv-key .k-clot { background: #4d0a0e; } .lv-key .k-metal { background: #dfe5ee; } .lv-key .k-graft { background: #b0475a; }
+.lv-key .k-cusp { background: #efe3d2; } .lv-key .k-ca { background: #fff; border-radius: 50%; }
+@media (max-width: 760px) {
+  .hv-inset { width: 190px; }
+  .hv-inset canvas { height: 104px; }
+  .hv-row .q { display: none; }
+  .hv .seg button { min-height: 32px; padding: 4px 8px; font-size: 12.5px; }
+  .hv-cond button { min-height: 34px; font-size: 13px; }
+  .hv .mv-panel .tabs [role="tab"] { padding: 5px 4px; font-size: 12.5px; }
+  .hv .status .gross { display: none; }
+}

@@ -15,6 +15,9 @@
     "build:knee-move": "node scripts/build-knee-move.mjs",
     "build:back-move": "node scripts/build-back-move.mjs",
     "build:liver": "node scripts/build-liver.mjs",
+    "build:heart": "node scripts/build-heart.mjs",
+    "bridges:vessels": "node scripts/add-vessel-bridges.mjs",
+    "check:vessels": "node scripts/check-vessels.mjs && node scripts/check-vessels.mjs --female",
     "check:attachments": "node scripts/check-attachments.mjs"
   },
   "license": "UNLICENSED",
