@@ -627,6 +627,25 @@ Lay your patient's X-ray over the 3D model, line the two up, and trace the break
 
 **For doctor review**: the wording in the X-ray box (privacy line and "Show it only with your patient's permission"; should this be a tick box?), whether the model should switch to the X-ray look by default, and how closely a traced break should follow the film. Not built: DICOM files, automatic fracture finding from the picture (that would be diagnostic software, with medical-device rules), side (lateral) and front views at the same time.
 
+## Sports injuries (`sports.html`, v0.60.0-preview)
+
+**Sports injuries** (home page, or search a sport such as "tennis", "bowler" or "runner") lists 13 sports: football; rugby and other contact sports; basketball, volleyball and netball; running; racquet sports; golf; throwing sports and cricket; swimming; cycling; skiing and snowboarding; gymnastics and dance; gym and weights; combat sports. For each sport:
+
+- its common injuries, grouped by body part, each with one line on **how it happens in that sport**, the usual **time back to sport** and **what is needed before returning**, and **Show in 3D** (opens the quick pick); children's injuries are marked;
+- concussion (no 3D view) for the contact, cycling, snow and combat sports, with the step-by-step return;
+- **lowering the risk** (for example FIFA 11+, Nordic hamstring curls, pitch counts, bike fit, wrist guards);
+- the general back-to-sport steps at the bottom. `?sport=<id>` opens one sport (`football`, `rugby`, `jumping`, `running`, `racquet`, `golf`, `throwing`, `swimming`, `cycling`, `snow`, `gym-dance`, `weights`, `combat`).
+
+**20 new quick picks** (`sport: true` in `src/catalog.js`): groin strain, front thigh (kicker's) strain, shin splints, shin and hip (femoral neck) stress fractures, IT band syndrome, turf toe, Osgood-Schlatter and Sever's (children), SLAP tear, thrower's shoulder, pectoralis major tear, Little League shoulder and elbow (children), hook of hamate fracture, jersey finger, side strain, rib stress fracture (rowing), stinger, and eye socket floor (blowout) fracture. The IT band can now take injuries. New recovery plans: stress fracture or shin splints, IT band, growing-bone overuse, turf toe, jersey finger, stinger, chest or side muscle tear, young athlete's OCD, AC joint.
+
+In **Injury mode** the common injuries can be narrowed to one sport (the select next to "Common injuries"), and the recovery plan lists the sports where the injury is common, linking to the sports page.
+
+Files: `src/sports.js` (sports, injuries and how they happen, back-to-sport times `BACK`, concussion), `src/sports-page.js`, `src/sports.css`, `sports.html`.
+
+**Simplified illustrations**: turf toe marks the area under the big-toe joint (the plantar plate is not modelled); jersey finger is shown as a crack at the base of the fingertip bone (the tendon end is not modelled separately); Osgood-Schlatter, Sever's and Little League elbow are drawn as tendinopathy at the growing attachment; shin splints as a bone bruise along the inner shin. Climber's pulley (A2) injuries are not modelled.
+
+**For sports doctor and physiotherapist review**: every back-to-sport time and criterion, the "how it happens" lines, the prevention tips, the concussion text (based on the 2023 Amsterdam consensus steps), and whether more sports are needed (climbing, hockey, horse riding, motor sports).
+
 ## Tendons and ligaments in yellow, also in the X-ray view (v0.56.0-preview)
 
 **In every view** tendons and ligaments are now a clear yellow so everyone can find them: ligaments (and the joint capsule, paler) lemon yellow, tendons (and fascia such as the IT band, paler) golden yellow. Injuries still draw on top in their usual colours. Nerves stay their paler cream-yellow. The whole-body page uses the same two yellows.
@@ -795,6 +814,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
+- v0.60.0-preview: **sports injuries** (`sports.html`): 13 sports, each with its common injuries by body part, how they happen in that sport, time back to sport, tests before returning, Show in 3D and prevention tips; 20 new sport-specific quick picks (groin strain, shin splints, stress fractures, IT band, turf toe, Osgood-Schlatter, Sever's, SLAP, thrower's shoulder, pec tear, Little League shoulder and elbow, hook of hamate, jersey finger, side strain, rowing rib, stinger, blowout fracture), sport filter in Injury mode, sports in search (see "Sports injuries" above). **For sports doctor review**. (v0.57 to v0.59 left for other open work.)
 - v0.56.0-preview: **tendons and ligaments in yellow everywhere** (ligaments lemon, tendons golden), and **in the X-ray view** as yellow outlines with the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.54 was skipped; v0.55 is the heart page.)
 
 - v0.55.0-preview: **heart** (`heart.html`): blocked heart artery to heart attack (pick the artery and where; the muscle it feeds turns short of blood, dies and scars), stent and bypass, narrow aortic valve with TAVI and valve surgery, details for each, and how other organs and the heart affect each other both ways; plus the **vessel and valve check** (`npm run check:vessels`) and the neck arteries drawn in where BodyParts3D leaves a gap (see "Heart" and "Vessel and valve check" above). **For cardiologist review**. (v0.51.0 is "more operations", PR #37; v0.56.0 is PR #39.)

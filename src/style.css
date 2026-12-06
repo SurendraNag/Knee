@@ -240,6 +240,7 @@ button.primary:hover:not(:disabled), #share:hover { background: #5a9dff; }
 .results li.on { background: rgba(61,139,255,0.22); }
 .results li.k-injury::before { content: 'Injury'; align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #fff; background: var(--red); border-radius: 4px; padding: 0 5px; margin-bottom: 2px; }
 .results li.k-page::before { content: 'Body part'; align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #fff; background: #3a7d5c; border-radius: 4px; padding: 0 5px; margin-bottom: 2px; }
+.results li.k-sport::before { content: 'Sport'; align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #fff; background: #3d6bd6; border-radius: 4px; padding: 0 5px; margin-bottom: 2px; }
 .results li.none { color: var(--muted); cursor: default; }
 
 .popover { position: absolute; left: 16px; bottom: calc(var(--tbh, 64px) + 26px + env(safe-area-inset-bottom)); z-index: 5; background: rgba(21,27,35,0.97); border: 1px solid var(--line);
@@ -273,6 +274,9 @@ button.primary:hover:not(:disabled), #share:hover { background: #5a9dff; }
 /* ---------- injury mode: common injuries ---------- */
 .common h3 { margin: 0 0 8px; }
 .common h3.or { margin: 14px 0 6px; }
+.common h3.common-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.common h3 select { font-size: 13px; min-height: 32px; padding: 4px 26px 4px 10px; font-weight: 400; }
+.common .chips button[hidden] { display: none; }
 .common .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .common .chips button { min-height: 34px; padding: 5px 10px; font-size: 13.5px; border-radius: 999px; background: rgba(229,72,77,0.12); border-color: rgba(229,72,77,0.45); }
 .common .chips button:hover { background: rgba(229,72,77,0.28); }
@@ -602,6 +606,7 @@ body.xo-trace-next #inj-step1 .lead { color: #ffd23f; font-weight: 600; }
 .rx-ex ol { margin: 4px 0; padding-left: 18px; }
 .rx-dose { display: block; color: var(--muted); font-size: 12.5px; }
 .rx-flags { font-size: 13px; line-height: 1.45; padding: 8px 10px; border-left: 3px solid var(--red); background: rgba(229,72,77,0.08); border-radius: 4px; }
+.rx-sports { font-size: 13.5px; } .rx-sports a { color: #8fb8ff; text-decoration: none; white-space: nowrap; }
 .rx-actions { margin-top: 8px; }
 #handout { display: none; }
 @media print {

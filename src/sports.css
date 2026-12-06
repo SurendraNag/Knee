@@ -1,0 +1,28 @@
+/* Sports injuries page (sports.html) */
+.sp-home { color: inherit; text-decoration: none; }
+.sp-hero { padding-bottom: 14px; }
+.sp-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 980px; margin: 0 auto; }
+.sp-chips button { border-radius: 999px; min-height: 40px; font-size: 14.5px; }
+.sp-head { margin: 22px 0 6px; }
+.sp-head h2 { margin: 0 0 4px; font-size: 24px; }
+.sp-head p { margin: 0; color: var(--muted); }
+.sp-area { margin: 22px 0 10px; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
+.sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.sp-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.sp-card h4 { margin: 0; font-size: 16.5px; line-height: 1.3; }
+.sp-card h4 a { color: var(--text); text-decoration: none; }
+.sp-card h4 a:hover { color: #8fbaff; }
+.sp-kid { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: rgba(255,200,80,0.16); color: #ffd27a; vertical-align: 2px; }
+.sp-how { margin: 0; font-size: 14.5px; line-height: 1.45; }
+.sp-back { font-size: 14px; color: #bfe3c6; line-height: 1.4; }
+.sp-card details { font-size: 13.5px; color: var(--muted); }
+.sp-card summary { cursor: pointer; color: var(--text); }
+.sp-card ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.45; }
+.sp-open { margin-top: auto; align-self: flex-start; color: #8fb8ff; font-weight: 600; font-size: 14px; text-decoration: none; padding-top: 4px; }
+.sp-info { border-style: dashed; }
+.sp-prevent { margin: 22px 0 0; background: rgba(61,139,255,0.08); border: 1px solid rgba(61,139,255,0.3); border-radius: 14px; padding: 12px 16px; }
+.sp-prevent h3 { margin: 0 0 6px; font-size: 15px; }
+.sp-prevent ul { margin: 0; padding-left: 20px; line-height: 1.55; font-size: 14.5px; }
+.sp-steps ol { margin: 0; padding-left: 22px; line-height: 1.6; font-size: 15px; }
+.sp-note { font-size: 12.5px; color: var(--muted); }
+@media (max-width: 600px) { .sp-grid { grid-template-columns: 1fr; } .sp-chips button { font-size: 13.5px; } }

@@ -14,7 +14,8 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 import { APP_VERSION } from './version.js';
 import { snapshot, injuryList, encode, decode, listCases, saveCase, deleteCase, renameCase } from './cases.js';
-import { COMMON } from './catalog.js';
+import { COMMON, keepParams } from './catalog.js';
+import { SPORTS, sportsFor } from './sports.js';
 import { initEmbed, changed as embedChanged, post as embedPost, FRAMED } from './embed.js';
 import { otaCode, OTA_CREDIT } from './ota.js';
 import { jointCode, GRADE_NOTE } from './joint-codes.js';
@@ -1184,6 +1185,7 @@ function openRecovery(inj) {
     + (plan.both ? `<div class="seg rx-route" role="group" aria-label="Treatment route">${PATIENT ? '' : ''}<button data-rxop="0" aria-pressed="${!op}">Without an operation</button><button data-rxop="1" aria-pressed="${op}">With an operation</button></div>` : '')
     + journeyHTML(plan, op)
     + `<p class="rx-flags"><b>When to get help.</b> ${esc(redFlags(plan))}</p>`
+    + (inj.k && sportsFor(inj.k).length ? `<p class="rx-sports"><b>Common in:</b> ${sportsFor(inj.k).map((sp) => `<a href="./sports.html${keepParams({ sport: sp.id })}">${sp.icon} ${esc(sp.short)}</a>`).join(' · ')}</p>` : '')
     + `<div class="row rx-actions"><button id="rx-print" class="primary">Print handout</button></div>`
     + '<p class="note">Preview content, for doctor and physiotherapist review.</p>');
   const body = $('#dlg-body');
@@ -1419,7 +1421,14 @@ function wireInjuryUI() {
   sel.addEventListener('change', () => { if (sel.value) { const id = sel.value; chooseInjTarget(id); if (!bestView(id)) { state.selected = id; zoomStructure(0); state.selected = null; } } });
   // common injuries: one tap picks the structure, the injury and a view that shows it
   const mine = COMMON.filter((c) => c.limb === LIMB);
-  $('#inj-common').innerHTML = mine.length ? `<h3>Common injuries</h3><div class="chips">${mine.map((c) => `<button data-common="${c.key}">${esc(c.label)}</button>`).join('')}</div><h3 class="or">Or choose the structure yourself</h3>` : '';
+  // sports (v0.60): show only the injuries common in one sport
+  const sports = SPORTS.filter((sp) => sp.injuries.some(([k]) => mine.some((c) => c.key === k)));
+  const sportSel = sports.length ? `<select id="inj-sport" aria-label="Show the injuries of one sport"><option value="">All sports</option>${sports.map((sp) => `<option value="${sp.id}">${sp.icon} ${esc(sp.short)}</option>`).join('')}</select>` : '';
+  $('#inj-common').innerHTML = mine.length ? `<h3 class="common-h">Common injuries ${sportSel}</h3><div class="chips">${mine.map((c) => `<button data-common="${c.key}">${esc(c.label)}</button>`).join('')}</div><h3 class="or">Or choose the structure yourself</h3>` : '';
+  $('#inj-sport')?.addEventListener('change', (e) => {
+    const sp = SPORTS.find((x) => x.id === e.target.value), keys = sp && new Set(sp.injuries.map(([k]) => k));
+    $('#inj-common').querySelectorAll('[data-common]').forEach((b) => { b.hidden = !!keys && !keys.has(b.dataset.common); });
+  });
   $('#inj-common').querySelectorAll('[data-common]').forEach((b) => b.addEventListener('click', () => applyCommon(COMMON.find((c) => c.key === b.dataset.common))));
   $('#inj-move').addEventListener('click', () => {
     const i = state.lastQuick; if (i == null || !injuries.list[i]) return;

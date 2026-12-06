@@ -161,7 +161,7 @@ export const STRUCTURES = {
     injuries: ['Strains', 'The nerve beside it (common fibular nerve) can be hurt with outer-knee injuries'],
   },
   it_band: {
-    name: 'Iliotibial (IT) band', group: 'Fascia', layer: 1, kind: 'fascia',
+    injury: 'tendon', injuryTypes: [4, 2, 3], short: 'IT band', name: 'Iliotibial (IT) band', group: 'Fascia', layer: 1, kind: 'fascia',
     what: 'A thick band of tissue down the outside of the thigh, from the hip (where TFL and the buttock muscle pull on it) to just below the knee on the outer shin bone. It steadies the outer hip and knee.',
     injuries: ['IT band syndrome: pain on the outer knee in runners and cyclists'],
   },
