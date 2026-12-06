@@ -639,6 +639,30 @@ A real X-ray shows bone and metal, not tendons or ligaments, so a patient often 
 - Muscles that BodyParts3D models with their tendon ends (for example the hamstrings) are not outlined, only the separately modelled tendons.
 - **For doctor review**: the colours, whether it should be on by default, and whether menisci, labrum and discs should get their own outline colour when not injured.
 
+## Prevention: how the body gets stronger (`prevent.html`, v0.60.0-preview, for review)
+
+A scrolling page (no 3D) on preventive physiology, linked from the home page, the part menu on every page, the search box
+("prevent acl", "hamstring", "warm up") and from each Recovery plan ("How to lower the risk of it happening again").
+
+- **Load and capacity, week by week.** Pick a tissue (muscle, tendon, bone, joint cartilage) and a pattern (steady build,
+  sudden jump, back too fast after a break, little activity then one big day). Bars are the weekly load, coloured safe /
+  caution / high risk / too little by load ÷ capacity; the blue line is what the tissue can take. Muscle adapts in weeks,
+  tendon and bone over months, cartilage slowest; bone shows a remodelling dip after a sharp rise (stress-fracture window).
+  "Poor sleep and recovery" slows gains, "Compare with muscle" draws the faster muscle line, Play steps week by week, tap a
+  week for its numbers. `?tissue=bone&plan=comeback` opens a preset. The model is illustrative, not measured
+  (`simulate()` in `src/prevent-topics.js`).
+- **Five rules for every tissue** (build gradually, strength, movement warm-up, recovery, warning signs).
+- **14 prevention cards**, filterable by Sport / Work and desk / Older age / Bones / Children and teens: ACL, hamstring,
+  groin, ankle sprain, tendon pain, stress fractures, osteoporosis, falls, knee arthritis, low back, thrower's shoulder,
+  kneecap pain, desk work, young athletes. Each: who is at risk, what happens in the body, what lowers the risk, a headline
+  number with its source (e.g. Nordic lowers about 50% fewer hamstring injuries, van Dyk 2019; exercise 23% fewer falls,
+  Cochrane 2019; 1 kg lost = about 4 kg less knee load per step, Messier 2005), myths, home exercises with steps (from the
+  recovery library, 9 new ones added: Nordic lowers, Copenhagen plank, soft landing, single-leg squat, heel-to-toe walk,
+  side stepping, bone jumps, band rotation with the arm up, desk break), links to the 3D quick picks, and a printable
+  one-page handout with a QR code. `prevent.html#acl` opens a card; `?patient=1` hides the clinician buttons.
+- Content in `src/prevent-topics.js`; page `src/prevent.js`, `src/prevent.css`. **All numbers and advice wait for review by
+  a sports physician and a physiotherapist.**
+
 ## Where does it hurt? (`pain.html`, for patients)
 
 A page for patients to show their doctor where they feel pain, on a plain 3D body (male or female).
@@ -794,6 +818,8 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 ## Versions
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
+
+- v0.60.0-preview: **Prevention page** (`prevent.html`): load-and-capacity chart for muscle, tendon, bone and cartilage, five rules for every tissue, and 14 prevention cards (ACL, hamstring, groin, ankle, tendon, stress fracture, osteoporosis, falls, knee arthritis, back, thrower's shoulder, kneecap, desk, young athletes) with the physiology, what lowers the risk with a sourced number, exercises, 3D links and a printable handout; 9 new exercises; Recovery plans link to it. **For sports physician and physiotherapist review.** (v0.57 is PR #41; v0.58 and v0.59 left for the threads started at the same time.)
 
 - v0.56.0-preview: **tendons and ligaments in yellow everywhere** (ligaments lemon, tendons golden), and **in the X-ray view** as yellow outlines with the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.54 was skipped; v0.55 is the heart page.)
 

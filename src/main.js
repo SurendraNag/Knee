@@ -24,6 +24,7 @@ const EX_NAME = (id) => EXERCISES[id]?.name || id;
 // every structure gets a short name for sentences ("the biceps femoris is …"); muscles, vessels and skin only have a full name
 for (const s of Object.values(STRUCTURES)) if (!s.short && s.name) s.short = s.name.replace(/^([A-Z])(?![A-Z])/, (c) => c.toLowerCase());
 import { mountSearch, mountNav } from './search.js';
+import { preventFor } from './prevent-topics.js';
 import { createModesty, modestyButton, REGIONS as PRIVATE } from './modesty.js';
 import { tapStart, isTap, fingerPick, lockPageZoom } from './touch.js';
 import { mountChat } from './chat.js';
@@ -1184,6 +1185,7 @@ function openRecovery(inj) {
     + (plan.both ? `<div class="seg rx-route" role="group" aria-label="Treatment route">${PATIENT ? '' : ''}<button data-rxop="0" aria-pressed="${!op}">Without an operation</button><button data-rxop="1" aria-pressed="${op}">With an operation</button></div>` : '')
     + journeyHTML(plan, op)
     + `<p class="rx-flags"><b>When to get help.</b> ${esc(redFlags(plan))}</p>`
+    + (preventFor(inj.k) ? `<p class="rx-prevent"><a href="./prevent.html${PATIENT ? '?patient=1' : ''}#${preventFor(inj.k).key}">How to lower the risk of it happening again ›</a></p>` : '')
     + `<div class="row rx-actions"><button id="rx-print" class="primary">Print handout</button></div>`
     + '<p class="note">Preview content, for doctor and physiotherapist review.</p>');
   const body = $('#dlg-body');
