@@ -324,7 +324,7 @@ const BY_KEY = {
   'spinal-stenosis': 'stenosis', 'spondylolisthesis': 'stenosis', 'neck-disc-herniation': 'neck', 'whiplash': 'neck', 'neck-arthritis': 'neck',
   'compression-fracture': 'spineFracture', 'rib-fracture': 'spineFracture', 'pelvic-fracture': 'spineFracture', 'acetabulum-fracture': 'hipFracture',
 };
-// sports medicine (v0.60, for doctor and physiotherapist review)
+// sports medicine (v0.61, for doctor and physiotherapist review)
 Object.assign(PLANS, {
   boneStress: P({ title: 'Stress fracture or shin splints', limb: 'leg', stages: [
     { name: 'What it is', when: 'Weeks', text: 'The bone was loaded faster than it could repair itself, usually after a jump in running, jumping or marching. Shin splints are the early, milder stage; a stress fracture is a small crack.' },

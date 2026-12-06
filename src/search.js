@@ -24,7 +24,7 @@ function buildIndex(here) {
     const ota = !PATIENT && COMMON_CODES[c.key] ? ` ${COMMON_CODES[c.key].code} ${COMMON_CODES[c.key].code.replace(/\./g, '')} ao ota` : '';
     out.push({ kind: 'injury', limb: c.limb, key: c.key, label: c.label, sub: `Common injury · ${p.name}${ota ? ` · AO/OTA ${COMMON_CODES[c.key].code}` : ''}`, text: norm(`${c.label} ${(c.aka || []).join(' ')}${ota}`), url: commonUrl(c) });
   }
-  // sports (v0.60): "tennis", "runner", "bowler" open that sport on the sports page
+  // sports (v0.61): "tennis", "runner", "bowler" open that sport on the sports page
   out.push({ kind: 'sport', limb: 'sports', label: 'Sports injuries', sub: 'Injuries by sport, back-to-sport times', text: norm('sports injuries sport medicine athlete return to play back to sport'), url: `./sports.html${keepParams()}` });
   for (const s of SPORTS) out.push({ kind: 'sport', limb: 'sports', label: `${s.short}: common injuries`, sub: `Sports injuries · ${s.injuries.length} injuries`, text: norm(`${s.name} ${s.short} ${s.also || ''} sport sports`), url: `./sports.html${keepParams({ sport: s.id })}` });
   for (const [limb, set] of Object.entries(SETS)) {

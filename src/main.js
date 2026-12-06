@@ -1421,7 +1421,7 @@ function wireInjuryUI() {
   sel.addEventListener('change', () => { if (sel.value) { const id = sel.value; chooseInjTarget(id); if (!bestView(id)) { state.selected = id; zoomStructure(0); state.selected = null; } } });
   // common injuries: one tap picks the structure, the injury and a view that shows it
   const mine = COMMON.filter((c) => c.limb === LIMB);
-  // sports (v0.60): show only the injuries common in one sport
+  // sports (v0.61): show only the injuries common in one sport
   const sports = SPORTS.filter((sp) => sp.injuries.some(([k]) => mine.some((c) => c.key === k)));
   const sportSel = sports.length ? `<select id="inj-sport" aria-label="Show the injuries of one sport"><option value="">All sports</option>${sports.map((sp) => `<option value="${sp.id}">${sp.icon} ${esc(sp.short)}</option>`).join('')}</select>` : '';
   $('#inj-common').innerHTML = mine.length ? `<h3 class="common-h">Common injuries ${sportSel}</h3><div class="chips">${mine.map((c) => `<button data-common="${c.key}">${esc(c.label)}</button>`).join('')}</div><h3 class="or">Or choose the structure yourself</h3>` : '';

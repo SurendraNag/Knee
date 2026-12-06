@@ -627,7 +627,7 @@ Lay your patient's X-ray over the 3D model, line the two up, and trace the break
 
 **For doctor review**: the wording in the X-ray box (privacy line and "Show it only with your patient's permission"; should this be a tick box?), whether the model should switch to the X-ray look by default, and how closely a traced break should follow the film. Not built: DICOM files, automatic fracture finding from the picture (that would be diagnostic software, with medical-device rules), side (lateral) and front views at the same time.
 
-## Sports injuries (`sports.html`, v0.60.0-preview)
+## Sports injuries (`sports.html`, v0.61.0-preview)
 
 **Sports injuries** (home page, or search a sport such as "tennis", "bowler" or "runner") lists 13 sports: football; rugby and other contact sports; basketball, volleyball and netball; running; racquet sports; golf; throwing sports and cricket; swimming; cycling; skiing and snowboarding; gymnastics and dance; gym and weights; combat sports. For each sport:
 
@@ -814,7 +814,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
-- v0.60.0-preview: **sports injuries** (`sports.html`): 13 sports, each with its common injuries by body part, how they happen in that sport, time back to sport, tests before returning, Show in 3D and prevention tips; 20 new sport-specific quick picks (groin strain, shin splints, stress fractures, IT band, turf toe, Osgood-Schlatter, Sever's, SLAP, thrower's shoulder, pec tear, Little League shoulder and elbow, hook of hamate, jersey finger, side strain, rowing rib, stinger, blowout fracture), sport filter in Injury mode, sports in search (see "Sports injuries" above). **For sports doctor review**. (v0.57 to v0.59 left for other open work.)
+- v0.61.0-preview: **sports injuries** (`sports.html`): 13 sports, each with its common injuries by body part, how they happen in that sport, time back to sport, tests before returning, Show in 3D and prevention tips; 20 new sport-specific quick picks (groin strain, shin splints, stress fractures, IT band, turf toe, Osgood-Schlatter, Sever's, SLAP, thrower's shoulder, pec tear, Little League shoulder and elbow, hook of hamate, jersey finger, side strain, rowing rib, stinger, blowout fracture), sport filter in Injury mode, sports in search (see "Sports injuries" above). **For sports doctor review**. (v0.57 to v0.60 belong to other open PRs.)
 - v0.56.0-preview: **tendons and ligaments in yellow everywhere** (ligaments lemon, tendons golden), and **in the X-ray view** as yellow outlines with the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.54 was skipped; v0.55 is the heart page.)
 
 - v0.55.0-preview: **heart** (`heart.html`): blocked heart artery to heart attack (pick the artery and where; the muscle it feeds turns short of blood, dies and scars), stent and bypass, narrow aortic valve with TAVI and valve surgery, details for each, and how other organs and the heart affect each other both ways; plus the **vessel and valve check** (`npm run check:vessels`) and the neck arteries drawn in where BodyParts3D leaves a gap (see "Heart" and "Vessel and valve check" above). **For cardiologist review**. (v0.51.0 is "more operations", PR #37; v0.56.0 is PR #39.)

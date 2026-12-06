@@ -1,4 +1,4 @@
-// Sports injuries page (sports.html, v0.60.0-preview): choose a sport, see its common injuries grouped by body part,
+// Sports injuries page (sports.html, v0.61.0-preview): choose a sport, see its common injuries grouped by body part,
 // each with how it happens in that sport, the usual time back and the tests before returning (from the recovery plan),
 // a link that opens it in 3D, and the sport's prevention tips. ?sport=<id> opens one sport.
 import './style.css';

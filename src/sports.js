@@ -1,4 +1,4 @@
-// Sports medicine (v0.60.0-preview; ALL CONTENT FOR DOCTOR AND PHYSIOTHERAPIST REVIEW): the common injuries of each sport,
+// Sports medicine (v0.61.0-preview; ALL CONTENT FOR DOCTOR AND PHYSIOTHERAPIST REVIEW): the common injuries of each sport,
 // grouped by sport, each pointing at a quick pick in catalog.js (COMMON key) with one line on how it happens in that sport.
 // The back-to-sport time and tests come from the injury's recovery plan (recovery.js), so they are written once.
 // `info` entries have no 3D view (for example concussion). No three.js here: the sports page and the search stay small.
