@@ -15,8 +15,9 @@ const EXTRA = [
   { limb: 'knee-move', name: 'Kneecap movement' },
   { limb: 'spine-move', name: 'Spine movement and discs' },
   { limb: 'back-move', name: 'Low back pain and sciatica' },
+  { limb: 'jaw', name: 'Jaw joint (TMJ) and its problems' },
 ];
-const PAGE_FILE = { leg: 'leg.html', shoulder: 'shoulder.html', hand: 'hand.html', spine: 'spine.html', head: 'head.html', body: 'body.html', pain: 'pain.html', 'knee-move': 'knee-move.html', 'spine-move': 'spine-move.html', 'back-move': 'back-move.html' };
+const PAGE_FILE = { leg: 'leg.html', shoulder: 'shoulder.html', hand: 'hand.html', spine: 'spine.html', head: 'head.html', body: 'body.html', pain: 'pain.html', 'knee-move': 'knee-move.html', 'spine-move': 'spine-move.html', 'back-move': 'back-move.html', jaw: 'jaw.html' };
 const INJURY_PAGES = ['leg', 'shoulder', 'hand', 'spine', 'head'];
 const SIDED = ['leg', 'shoulder', 'hand'];
 const TX_LABEL = { plate: 'Plate and screws', rod: 'Rod inside the bone (nail)', screws: 'Screws', cast: 'Cast', brace: 'Brace or splint', graft: 'Graft (reconstruction)', replacement: 'Joint replacement',

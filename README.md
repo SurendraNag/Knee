@@ -214,6 +214,62 @@ page, and from the "See how a weak thigh muscle makes the kneecap rub" link unde
   and hip muscles is often part of treatment. Other causes (weak hip muscles letting the knee turn in, a tight outer
   thigh, kneecap shape, flat feet) are not shown yet. Right knee only.
 
+## Jaw Joint (`jaw.html`, v0.59.0-preview, for review by a dentist / oral surgeon / orofacial pain specialist)
+
+Shows how the jaw joint (temporomandibular joint, TMJ) moves and what goes wrong in the common jaw joint problems
+(temporomandibular disorders, TMD). Opened from the home page, from search ("TMJ", "jaw clicking", "lockjaw",
+"bruxism"…), and from "See the jaw joint move" under a TMJ disc or TMJ arthritis injury on the skull page.
+
+- **Open** the jaw (slider, **Play**, **Close**). The skull, jaw and teeth are scanned (BodyParts3D, `public/jaw/` built by
+  `npm run build:jaw` from the head data). The jaw turns about a line through both condyles; from about 8 mm it also
+  slides each condyle forward and down along the socket and the bump in front (articular eminence), following the shape
+  read from the scanned temporal bone, to under the crest at full opening. Healthy widest opening is set to 46 mm between
+  the front teeth, measured as clinicians do (including the overlap of the front teeth); the typical range 40 to 55 mm is
+  shown. If one condyle slides less, the chin swings toward that side, and the page reports how far.
+- **Modelled, moving with the jaw**: the disc (thick back band, thin middle, thicker front band) on each condyle, the
+  tissue behind it (retrodiscal tissue, pink; red when the condyle presses on it), the joint lining (shown only when
+  irritated) and the chewing muscles: masseter, temporalis (passing inside the cheekbone arch to the coronoid process)
+  and the two heads of the lateral pterygoid (lower head to the condyle neck, upper head to the front of the disc).
+- **Side cut** (top right): the classic textbook view through the chosen joint: skull with socket and bump, ear canal,
+  condyle, disc, tissue behind it and the lateral pterygoid, drawn live from the same pose. The socket in the side cut
+  (and the slipped disc in 3D) is 1.3 mm higher than the scan, because the scanned condyle sits tight in its socket.
+- **Conditions** (Move tab; **About** tab has what happens, what you may feel, why, what helps, when to see a doctor
+  soon, and for clinicians the DC/TMD diagnosis and ICD-10-CM code, hidden in the patient view):
+  - Healthy jaw joint.
+  - Muscle pain (myofascial pain): joint normal, masseter and temporalis glow red, referred-pain spots at the temple, in
+    front of the ear and at the back teeth. Red flag: new pain over 50 with headache or jaw claudication (giant cell arteritis).
+  - Sore joint (arthralgia): red glow round the joint.
+  - Clicking jaw (disc displacement with reduction): closed, the disc lies in front of the condyle under the bump; on
+    opening the condyle lags and the chin swings a little to that side, then at about 19 mm it jumps under the disc with a
+    **click**; closing, the disc slips forward again just before the teeth meet (a softer reciprocal click).
+  - Locked jaw (disc displacement without reduction, closed lock): the disc is bunched in front of the condyle; that side
+    can only turn, so opening stops at about 32 mm (both sides: about 26 mm) and the chin swings about 5 mm to the locked side.
+  - Worn joint (degenerative joint disease / osteoarthritis): flattened condyle top with a front spur, red-brown worn
+    surfaces on the condyle and the back of the bump, thinned disc with a hole, grating sparks in the side cut while moving,
+    opening a little limited.
+  - Jaw stuck open (subluxation / dislocation, both sides): opening past the widest normal slides the condyles over the
+    crest; the jaw then cannot close (muscles glow) until **Put it back (clinician)** shows the reduction: press down to
+    free the condyles below the bump, then guide back.
+  - Teeth grinding and clenching (bruxism): **Play** grinds side to side (the balancing condyle slides forward), **Clench**
+    squeezes; worn biting edges (yellow), bulkier masseter and temporalis; **Night guard** toggle shows a splint over the
+    upper teeth. Wording says the guard protects the teeth but is not a strong treatment for long-lasting jaw pain.
+- **What helps** follows the BMJ 2023 guideline for chronic TMD pain (strong for: education and usual self-care, jaw and
+  posture exercises, therapist mobilisation, manual trigger point therapy, CBT; conditional against reversible splints,
+  arthrocentesis, injections, botulinum toxin; strong against irreversible splints and discectomy) and the DC/TMD
+  criteria (Schiffman 2014). Each text ends "Your clinician will say what applies to you".
+- Views: Joint close-up (skull see-through around the joint, cheek and temple muscles hidden), Side, Front (to see the
+  chin swing), Teeth. Side: Right / Left / Both (both sides for clicking, locking, worn and sore joint). Show tab: side
+  cut, chewing muscles, see-through skull, labels, night guard, Copy link (`#c=` condition: healthy, muscle, arthralgia,
+  click, lock, worn, stuck, grind; `s=` right/left/both; `o=` opening 0 to 1, up to 1.2 for stuck; `v=` joint/side/front/teeth;
+  `play=1`, `tab=about`), Save image. Ask AI knows the condition and opening.
+- **For review** (illustrative, not measured): the opening path (turning only for the first ~8 mm, slide 8.5 mm along the
+  scanned eminence, about 41 degrees of jaw turn at 46 mm, which is more than the textbook ~30 to 35 degrees because the
+  scanned eminence is shallow); the click point (~19 mm) and closing click; the size of the chin swing; the locked opening
+  (32 mm); the disc shape and how it tilts back on the condyle as it slides; the dislocation path; the muscle shapes (fibre
+  bundles, not scanned); ICD-10-CM codes marked '?' (M26.64- for DJD, recurrent dislocation M26.69, bruxism G47.63 /
+  F45.8). Not shown yet: side-to-side and forward jaw movements other than grinding, inflammatory arthritis patterns,
+  children's jaw growth problems, ankylosis, condyle fractures (those stay on the skull page).
+
 ## Back Pain and Sciatica (`back-move.html`, v0.31.0-preview)
 
 Cause and effect for low back pain and sciatica, built on Spine Movement: the same spine (rigid vertebrae, blended discs,
@@ -794,6 +850,8 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 ## Versions
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
+
+- v0.59.0-preview: **jaw joint (TMJ)** (`jaw.html`): open and close the jaw and see the condyle turn and slide with its disc, in 3D and in a live side cut; muscle pain, sore joint, clicking jaw, locked jaw, worn joint, jaw stuck open (with how a clinician puts it back) and teeth grinding, each with what helps and the DC/TMD diagnosis for clinicians (see "Jaw Joint" above). **For review by a dentist or oral surgeon.** (v0.57.0 is the pain-mode PR #41, v0.58.0 the diseases page PR #44, v0.60.0 and v0.61.0 prevention and sports.)
 
 - v0.56.0-preview: **tendons and ligaments in yellow everywhere** (ligaments lemon, tendons golden), and **in the X-ray view** as yellow outlines with the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.54 was skipped; v0.55 is the heart page.)
 

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" class="mv jw">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>Jaw Joint (TMJ)</title>
+<meta name="theme-color" content="#0b0f14" />
+<meta name="description" content="Open and close the jaw and see how the jaw joint (TMJ) and its disc move, and what happens in jaw muscle pain, a clicking or locked jaw, a worn joint, a jaw stuck open and teeth grinding. Educational, not for diagnosis." />
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+
+  <header class="topbar">
+    <div class="brand"><a class="home" href="./" aria-label="Home" title="Home">⌂</a> Jaw Joint (TMJ) <span id="version" class="ver"></span></div>
+    <div class="disclaimer" role="note">Educational demo, not for diagnosis</div>
+  </header>
+
+  <nav class="mv-views" aria-label="Views">
+    <button data-view="joint" title="Close-up of the jaw joint, with the skull see-through around it">Joint close-up</button>
+    <button data-view="side">Side</button>
+    <button data-view="front">Front</button>
+    <button data-view="teeth" title="The teeth from the front and a little below">Teeth</button>
+  </nav>
+
+  <section id="panel" class="mv-panel" aria-label="Controls">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="move" aria-selected="true">Move</button>
+      <button role="tab" data-tab="about" aria-selected="false">About</button>
+      <button role="tab" data-tab="show" aria-selected="false">Show</button>
+      <button id="fold" class="fold" aria-expanded="true" aria-label="Fold the panel" title="Fold the panel">▾</button>
+    </div>
+
+    <div class="tab" data-pane="move">
+      <label class="jw-pick"><span class="jw-q">Condition</span>
+        <select id="cond" aria-label="Condition"></select>
+      </label>
+      <div class="jw-side" role="group" aria-label="Which side">
+        <span class="jw-q">Side:</span>
+        <div class="seg">
+          <button data-side="right" class="on">Right</button>
+          <button data-side="left">Left</button>
+          <button data-side="both">Both</button>
+        </div>
+      </div>
+      <label class="sl jw-sl"><span class="sl-name">Open</span><span class="end">closed</span><input id="open" type="range" min="0" max="1" step="0.005" value="0" /><span class="end">wide</span><output id="open-o"></output></label>
+      <div class="row">
+        <button id="play" aria-pressed="false">Play: open and close</button>
+        <button id="close-btn">Close</button>
+        <button id="clench" hidden>Clench</button>
+        <button id="reduce" hidden title="See how a clinician puts a dislocated jaw back">Put it back (clinician)</button>
+      </div>
+      <div id="status" class="status" aria-live="polite"></div>
+    </div>
+
+    <div class="tab" data-pane="about" hidden>
+      <div id="about"></div>
+    </div>
+
+    <div class="tab" data-pane="show" hidden>
+      <div class="row toggles">
+        <button id="t-cut" aria-pressed="true" class="toggle">Side cut of the joint</button>
+        <button id="t-muscles" aria-pressed="true" class="toggle">Chewing muscles</button>
+        <button id="t-glass" aria-pressed="true" class="toggle">See through the skull at the joint</button>
+        <button id="t-labels" aria-pressed="true" class="toggle">Labels</button>
+        <button id="t-guard" aria-pressed="false" class="toggle" title="A hard plastic night guard (splint) over the upper teeth">Night guard</button>
+      </div>
+      <div class="row"><button id="share" title="Copy a link that reopens this condition and opening">Copy link</button><button id="snap">Save image</button><a class="btn" href="./head.html">Skull and face page</a></div>
+      <p class="small">The disc, the tissue behind it, the joint lining and the chewing muscles (masseter, temporalis, lateral pterygoid) are modelled, not scanned. How far the jaw turns and slides, the opening in millimetres and the click are simplified to explain, not measured.</p>
+      <p class="small credit-in">Skull, jaw and teeth: <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (cropped and smoothed).</p>
+    </div>
+  </section>
+
+  <div id="cut" class="jw-cut" aria-label="Side cut through the jaw joint">
+    <canvas id="cut-c"></canvas>
+    <div class="jw-cut-t">Inside the <span id="cut-side">right</span> jaw joint</div>
+  </div>
+  <div id="labels" class="mv-labels" aria-hidden="true"></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div class="hint">Drag to turn · pinch or scroll to zoom</div>
+  <div id="loading"><div class="spinner"></div>Loading the jaw…</div>
+</div>
+<script type="module" src="/src/jaw.js"></script>
+</body>
+</html>
