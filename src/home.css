@@ -41,3 +41,9 @@ html.home body { background: radial-gradient(ellipse 120% 700px at 50% -10%, #1d
 
 /* "Where does it hurt?" link (patients) */
 .how p a { color: #8fb8ff; font-weight: 600; }
+
+/* sports injuries (v0.61) */
+.sport-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.sport-chips a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 5px 12px; border-radius: 999px; font-size: 14px; color: var(--text);
+  text-decoration: none; background: rgba(61,139,255,0.12); border: 1px solid rgba(61,139,255,0.45); }
+.sport-chips a:hover { background: rgba(61,139,255,0.26); }

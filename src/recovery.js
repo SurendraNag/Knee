@@ -324,12 +324,78 @@ const BY_KEY = {
   'spinal-stenosis': 'stenosis', 'spondylolisthesis': 'stenosis', 'neck-disc-herniation': 'neck', 'whiplash': 'neck', 'neck-arthritis': 'neck',
   'compression-fracture': 'spineFracture', 'rib-fracture': 'spineFracture', 'pelvic-fracture': 'spineFracture', 'acetabulum-fracture': 'hipFracture',
 };
+// sports medicine (v0.61, for doctor and physiotherapist review)
+Object.assign(PLANS, {
+  boneStress: P({ title: 'Stress fracture or shin splints', limb: 'leg', stages: [
+    { name: 'What it is', when: 'Weeks', text: 'The bone was loaded faster than it could repair itself, usually after a jump in running, jumping or marching. Shin splints are the early, milder stage; a stress fracture is a small crack.' },
+    { name: 'Offload', when: 'Weeks 0 to 6 to 8', text: 'Stop running and jumping. Walk as pain allows (a boot or crutches if walking hurts). Keep fit with cycling, swimming or pool running. Check food, vitamin D and, in women, periods: low energy intake weakens bone.', ex: ['bike', 'calf-raise', 'bridge', 'balance'] },
+    { name: 'Build back', when: 'Weeks 6 to 12', text: 'When pressing the bone and hopping no longer hurt, start walk-jog intervals on soft, flat ground, every other day.', ex: ['calf-raise', 'step-up', 'hop', 'walk'] },
+    { name: 'Return to sport', when: 'Shin splints 2 to 6 weeks; most stress fractures 6 to 12 weeks; high-risk sites (hip, front of the shin, navicular) longer', criteria: ['No pain pressing on the bone', '10 to 20 single-leg hops without pain', 'Running built up by about 10% a week', 'Cause fixed: training load, shoes, food and bone health'] },
+  ] }),
+  itBand: P({ title: 'IT band syndrome', limb: 'leg', stages: [
+    { name: 'What it is', when: 'Weeks', text: 'The band down the outside of the thigh is irritated where it crosses the outer knee, in runners and cyclists.' },
+    { name: 'Calm it down', when: 'Weeks 0 to 2', text: 'Cut distance and downhill running; check bike saddle height. Cycling or swimming to keep fit.', ex: ['clam', 'bridge', 'walk'] },
+    { name: 'Strengthen the hip', when: 'Weeks 2 to 8', text: 'Weak hip muscles let the knee drift in and the band tighten. Hip strength is the main treatment.', ex: ['clam', 'hip-abd-stand', 'side-plank', 'bridge', 'balance', 'step-up'] },
+    { name: 'Return to running', when: 'Usually 3 to 8 weeks', criteria: ['Pain-free single-leg squat and hopping', 'Start with short, flat runs on alternate days', 'Add distance before speed or hills'] },
+  ] }),
+  apophysitis: P({ title: 'Growing-bone overuse (Osgood-Schlatter, Sever\'s, Little League)', limb: 'leg', stages: [
+    { name: 'What it is', when: 'Months, in growth spurts', text: 'In a growing child the tendon pulls hard on a soft growth area of bone. It is common in active children and nearly always settles when growth finishes.' },
+    { name: 'Ease the load', when: 'Weeks 0 to 6', text: 'Keep playing at a level that hurts no more than 3 out of 10 and settles by the next day. Ice after sport. Throwing injuries (Little League shoulder or elbow) need complete rest from throwing first, often 4 to 12 weeks.', ex: ['calf-stretch', 'quad-set', 'bridge'] },
+    { name: 'Strength and flexibility', when: 'Weeks 2 to 12', text: 'Stretches for tight muscles and strength for the hips, thighs and calves (or shoulder and shoulder blade for throwers).', ex: ['wall-sit', 'calf-raise', 'band-er', 'band-row', 'scap-squeeze'] },
+    { name: 'Back to full sport', when: 'Usually weeks to a few months', criteria: ['Pain-free running, jumping or throwing', 'For throwers: a step-by-step throwing programme, pitch counts and rest days', 'See the doctor if pain is at night, the child limps, or a joint locks'] },
+  ] }),
+  turfToe: P({ title: 'Turf toe', limb: 'leg', stages: [
+    { name: 'Injury', when: 'Day 0', text: 'The big toe was forced up and the pad and ligaments under its joint were sprained or torn.' },
+    { name: 'Protect', when: 'Weeks 0 to 2 to 6', text: 'A stiff-soled shoe, boot or taping keeps the toe from bending up. A complete tear of the pad, or a toe that is out of line, may need repair.', ex: ['ankle-alphabet', 'towel-curl', 'bike'] },
+    { name: 'Movement and strength', when: 'Weeks 2 to 8', text: 'Gentle toe bending, then calf and foot strength.', ex: ['towel-curl', 'calf-raise', 'balance', 'heel-raise-slow'] },
+    { name: 'Return to sport', when: 'Mild 1 to 2 weeks; moderate 2 to 6 weeks; after repair 3 to 4 months', criteria: ['Big toe bends up about 50 to 60 degrees without pain', 'Running, cutting and push-off without pain', 'A stiffer shoe or insole for sport'] },
+  ] }),
+  fingerTendon: P({ title: 'Jersey finger (fingertip tendon pulled off)', limb: 'arm', opDefault: true, stages: [
+    { name: 'Injury', when: 'Day 0', text: 'The tendon that bends the fingertip pulled off the bone. The fingertip cannot bend on its own.' },
+    { name: 'Operation: tendon reattached', op: true, when: 'Ideally within 7 to 10 days', text: 'The tendon is fixed back onto the bone, often with an anchor or a pull-out stitch. Waiting longer makes repair harder.' },
+    { name: 'Splint and hand therapy', when: 'Weeks 0 to 6', text: 'A splint keeps the wrist and fingers bent a little. A hand therapist guides protected movement.', ex: ['finger-block', 'tendon-glide'] },
+    { name: 'Strength', when: 'Weeks 6 to 12', text: 'Gentle gripping, then stronger.', ex: ['grip', 'tendon-glide'] },
+    { name: 'Return to sport', when: 'Usually 10 to 12 weeks; contact sport with buddy taping', criteria: ['Full fist and grip close to the other hand', 'Cleared by your surgeon or hand therapist'] },
+  ] }),
+  stinger: P({ title: 'Stinger (burner)', limb: 'neck', stages: [
+    { name: 'Injury', when: 'Minutes', text: 'A nerve in the neck or shoulder was stretched or pinched in a tackle. Burning or tingling down one arm, sometimes weakness.' },
+    { name: 'Check before playing again', when: 'Same day', text: 'Leave the field. Pain in both arms, in the legs, neck pain or weakness that lasts needs urgent assessment and often a scan.' },
+    { name: 'Settle and strengthen', when: 'Days to weeks', text: 'Neck and shoulder strength and tackling technique lower the chance of another stinger.', ex: ['chin-tuck', 'neck-rom', 'scap-squeeze', 'band-row'] },
+    { name: 'Return to play', when: 'Same game to a few weeks', criteria: ['Full, pain-free neck movement', 'Full strength and feeling in the arm, both sides compared', 'Repeated stingers need a doctor review and scan'] },
+  ] }),
+});
+PLANS.armMuscleStrain = { ...PLANS.muscleStrain, title: 'Muscle tear (chest, side or arm)', limb: 'arm', stages: [
+  { name: 'Injury', when: 'Day 0', text: 'A pop or sudden pain while lifting, throwing or twisting, often with bruising.' },
+  { name: 'Protect', when: 'Weeks 0 to 2', text: 'Rest from the movement that hurts. A complete chest muscle (pectoralis major) tear off the bone is usually repaired within a few weeks.', ex: ['pendulum', 'scap-squeeze', 'breathing'] },
+  { name: 'Load', when: 'Weeks 2 to 8', text: 'Gentle stretching and strengthening, building up step by step.', ex: ['iso-shoulder', 'band-row', 'wall-pushup', 'side-plank'] },
+  { name: 'Return to sport', when: 'Side strain 3 to 6 weeks; partial chest tear 6 to 8 weeks; after repair about 5 to 6 months', criteria: ['Full strength and movement without pain', 'Sport-specific throwing, bowling or lifting built up gradually'] },
+] };
+PLANS.jointOCD = { title: 'Loose cartilage piece (OCD) in a young athlete', limb: 'arm', both: true, opDefault: false, stages: [
+  { name: 'What it is', when: 'Weeks to months', text: 'A patch of cartilage and the bone under it is softening or coming loose, from repeated load on a growing joint (elbow in gymnasts and throwers, knee or ankle in running and jumping sports).' },
+  { name: 'Rest from loading', nonop: true, when: 'Weeks 0 to 12', text: 'A stable piece often heals in a growing child with rest from the sport that loads the joint, keeping fit in other ways.', ex: ['elbow-bend', 'grip', 'scap-squeeze'] },
+  { name: 'Operation: keyhole surgery', op: true, when: 'If the piece is loose or does not heal', text: 'The loose piece is fixed back or removed, and the bone under it is drilled to help new tissue grow.' },
+  { name: 'Return to sport', when: 'Usually 3 to 6 months', criteria: ['Healing seen on an X-ray or MRI', 'Full, pain-free movement and strength', 'Loading built up gradually under guidance'] },
+] };
+PLANS.acJoint = { title: 'AC joint arthritis or overload', limb: 'arm', stages: [
+  { name: 'What it is', when: 'Months', text: 'The small joint on top of the shoulder, where the collarbone meets the shoulder blade, is worn with age or overloaded, in lifters often by bench pressing, dips and push-ups.' },
+  { name: 'Modify training', when: 'Weeks 0 to 8', text: 'Narrower grip, no lowering the bar all the way to the chest, no dips for a while. An injection can help.', ex: ['scap-squeeze', 'band-row', 'band-er', 'cross-stretch'] },
+  { name: 'Back to activities', when: 'Usually 6 to 12 weeks; surgery to trim the collarbone end if it does not settle', criteria: ['Pressing and reaching across the body without pain', 'Load added back in small steps'] },
+] };
+Object.assign(BY_KEY, {
+  'groin-strain': 'muscleStrain', 'kickers-thigh': 'muscleStrain', 'shin-splints': 'boneStress', 'tibia-stress-fracture': 'boneStress',
+  'femoral-neck-stress-fracture': 'boneStress', 'metatarsal-stress-fracture': 'boneStress', 'jones-fracture': 'boneStress',
+  'it-band-syndrome': 'itBand', 'turf-toe': 'turfToe', 'osgood-schlatter': 'apophysitis', 'severs-disease': 'apophysitis',
+  'little-league-shoulder': 'apophysitis', 'little-league-elbow': 'apophysitis',
+  'slap-tear': 'shoulderInstability', 'throwers-shoulder': 'cuffTendinopathy', 'pec-major-rupture': 'armMuscleStrain', 'side-strain': 'armMuscleStrain',
+  'rib-stress-fracture': 'spineFracture', 'collarbone-fracture': 'armFracture', 'distal-radius-fracture': 'armFracture', 'scaphoid-fracture': 'armFracture',
+  'boxers-fracture': 'armFracture', 'thumb-base-fracture': 'armFracture', 'tibial-plateau-fracture': 'legFracture', 'talus-fracture': 'legFracture', 'elbow-ocd': 'jointOCD', 'ac-joint-arthritis': 'acJoint', 'hamate-hook-fracture': 'armFracture', 'jersey-finger': 'fingerTendon', 'stinger': 'stinger', 'orbital-blowout': 'facial',
+});
 const ARM_LIMBS = new Set(['shoulder', 'hand']);
 // the plan for one injury: a quick pick's own, else by kind of tissue and page; null when none fits (nerves, vessels, skin, ...)
 export function planFor({ key, kind, type, limb, kids }) {
+  if (key && BY_KEY[key]) return withRoute(PLANS[BY_KEY[key]], limb); // first: some children's overuse picks have their own plan
   if (kids || type === 85 || type === 86 || (type >= 91 && type <= 95)) return withRoute(PLANS.child, limb);
   if (key === 'toddlers-fracture' || key === 'scfe') return withRoute(PLANS.child, limb);
-  if (key && BY_KEY[key]) return withRoute(PLANS[BY_KEY[key]], limb);
   if (limb === 'head') return PLANS.facial;
   const arm = ARM_LIMBS.has(limb);
   if (kind === 'bone') {
