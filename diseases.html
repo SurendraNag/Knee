@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" class="mv lv dz">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>Bone and Joint Diseases</title>
+<meta name="theme-color" content="#0b0f14" />
+<meta name="description" content="Pick a disease (rheumatoid arthritis, gout, ankylosing spondylitis, osteoporosis, bone infection, myeloma, diabetes and more) and move it through its stages on a 3D skeleton: see which joints and bones it affects. Educational, not for diagnosis." />
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+
+  <header class="topbar">
+    <div class="brand"><a class="home" href="./" aria-label="Home" title="Home">⌂</a> Bone and Joint Diseases <span id="version" class="ver"></span></div>
+    <div class="disclaimer" role="note">Educational demo, not for diagnosis</div>
+  </header>
+
+  <nav class="mv-views" aria-label="Views">
+    <button data-view="front">Front</button>
+    <button data-view="back">Back</button>
+    <button data-view="right" title="The body's right side">Right side</button>
+    <button data-view="left" title="The body's left side">Left side</button>
+    <select id="region" aria-label="Go to a body area">
+      <option value="">Go to…</option>
+      <option value="whole">Whole body</option>
+      <option value="head">Head and neck</option>
+      <option value="spine">Spine and pelvis</option>
+      <option value="hands">Hands and wrists</option>
+      <option value="hipsknees">Hips and knees</option>
+      <option value="feet">Feet and ankles</option>
+    </select>
+    <button id="reset" title="Back to the whole body">Reset</button>
+  </nav>
+
+  <section id="panel" class="mv-panel" aria-label="Controls">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="stage" aria-selected="true">Disease</button>
+      <button role="tab" data-tab="details" aria-selected="false">Details</button>
+      <button role="tab" data-tab="doc" aria-selected="false" class="doc-only">For doctors</button>
+      <button id="fold" class="fold" aria-expanded="true" aria-label="Fold the panel" title="Fold the panel">▾</button>
+    </div>
+
+    <div class="tab" data-pane="stage">
+      <label class="dz-pick"><span class="q">Disease</span><select id="disease" aria-label="Pick a disease"></select></label>
+      <p id="d-short" class="lead"></p>
+      <div id="stages" class="dz-stages" role="group" aria-label="Stages"></div>
+      <label class="sl dz-sl"><span class="sl-name">Stage</span><span class="end">early</span><input id="s" type="range" min="0" max="2.99" step="0.01" value="0" aria-label="Disease stage, from early to late" /><span class="end">late</span><output id="s-o"></output></label>
+      <div class="row"><button id="play" aria-pressed="false" title="Move slowly through the stages">Play</button><button id="share" title="Copy a link for a patient that opens this disease and stage">Copy patient link</button><button id="snap">Save image</button></div>
+      <div id="status" class="status" aria-live="polite"></div>
+      <h4 class="dz-h">Where it strikes <small>(tap to look)</small></h4>
+      <ul id="where" class="dz-where"></ul>
+      <p class="small credit-in">Skeleton: <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Glows, swelling, holes and fusion are simplified drawings to explain each disease, and wait for review by a rheumatologist and an orthopaedic surgeon.</p>
+    </div>
+
+    <div class="tab" data-pane="details" hidden><div id="details"></div></div>
+    <div class="tab doc-only" data-pane="doc" hidden><div id="doc"></div></div>
+  </section>
+
+  <aside id="tap" class="dz-tap" hidden aria-live="polite">
+    <button id="tap-x" class="close" aria-label="Close">×</button>
+    <h3 id="tap-h"></h3>
+    <p id="tap-p"></p>
+  </aside>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div class="hint">Drag to turn · pinch or scroll to zoom · tap a bone or joint</div>
+  <div id="loading"><div class="spinner"></div>Loading the skeleton…</div>
+</div>
+<script type="module" src="/src/diseases.js"></script>
+</body>
+</html>
