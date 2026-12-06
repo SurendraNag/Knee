@@ -214,7 +214,7 @@ page, and from the "See how a weak thigh muscle makes the kneecap rub" link unde
   and hip muscles is often part of treatment. Other causes (weak hip muscles letting the knee turn in, a tight outer
   thigh, kneecap shape, flat feet) are not shown yet. Right knee only.
 
-## Jaw Joint (`jaw.html`, v0.58.0-preview, for review by a dentist / oral surgeon / orofacial pain specialist)
+## Jaw Joint (`jaw.html`, v0.59.0-preview, for review by a dentist / oral surgeon / orofacial pain specialist)
 
 Shows how the jaw joint (temporomandibular joint, TMJ) moves and what goes wrong in the common jaw joint problems
 (temporomandibular disorders, TMD). Opened from the home page, from search ("TMJ", "jaw clicking", "lockjaw",
@@ -851,7 +851,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
-- v0.58.0-preview: **jaw joint (TMJ)** (`jaw.html`): open and close the jaw and see the condyle turn and slide with its disc, in 3D and in a live side cut; muscle pain, sore joint, clicking jaw, locked jaw, worn joint, jaw stuck open (with how a clinician puts it back) and teeth grinding, each with what helps and the DC/TMD diagnosis for clinicians (see "Jaw Joint" above). **For review by a dentist or oral surgeon.** (v0.57.0 is the pain-mode PR #41.)
+- v0.59.0-preview: **jaw joint (TMJ)** (`jaw.html`): open and close the jaw and see the condyle turn and slide with its disc, in 3D and in a live side cut; muscle pain, sore joint, clicking jaw, locked jaw, worn joint, jaw stuck open (with how a clinician puts it back) and teeth grinding, each with what helps and the DC/TMD diagnosis for clinicians (see "Jaw Joint" above). **For review by a dentist or oral surgeon.** (v0.57.0 is the pain-mode PR #41, v0.58.0 the diseases page PR #44, v0.60.0 and v0.61.0 prevention and sports.)
 
 - v0.56.0-preview: **tendons and ligaments in yellow everywhere** (ligaments lemon, tendons golden), and **in the X-ray view** as yellow outlines with the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.54 was skipped; v0.55 is the heart page.)
 
