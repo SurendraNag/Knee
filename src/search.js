@@ -2,6 +2,7 @@
 // and the pages themselves. Matches names, abbreviations and lay words (see SYNONYMS in catalog.js).
 import { PAGES, COMMON, SYNONYMS, pageOf, keepParams, commonUrl } from './catalog.js';
 import { COMMON_CODES } from './ota.js';
+import { TOPICS as PREVENT } from './prevent-topics.js';
 import * as LEG from './structures.js';
 import * as HAND from './hand-structures.js';
 import * as SHOULDER from './shoulder-structures.js';
@@ -23,6 +24,8 @@ function buildIndex(here) {
     const ota = !PATIENT && COMMON_CODES[c.key] ? ` ${COMMON_CODES[c.key].code} ${COMMON_CODES[c.key].code.replace(/\./g, '')} ao ota` : '';
     out.push({ kind: 'injury', limb: c.limb, key: c.key, label: c.label, sub: `Common injury · ${p.name}${ota ? ` · AO/OTA ${COMMON_CODES[c.key].code}` : ''}`, text: norm(`${c.label} ${(c.aka || []).join(' ')}${ota}`), url: commonUrl(c) });
   }
+  out.push({ kind: 'guide', limb: 'prevent', label: 'Prevention: how the body gets stronger', sub: 'Load, capacity and injury prevention', text: norm('prevention prevent injury prevention warm up load capacity physiology tissue adaptation strength training exercise'), url: `./prevent.html${keepParams()}` });
+  for (const t of PREVENT) out.push({ kind: 'guide', limb: 'prevent', label: `Preventing ${t.title.replace(/^(?!ACL)./, (c) => c.toLowerCase())}`, sub: 'Prevention', text: norm(`prevent prevention avoid lower risk ${t.title} ${t.short}`), url: `./prevent.html${keepParams()}#${t.key}` });
   for (const [limb, set] of Object.entries(SETS)) {
     const p = pageOf(limb);
     for (const [id, s] of Object.entries(set)) {
@@ -43,6 +46,7 @@ function score(e, words, q, here) {
   if (e.limb === here) s += 2.5;
   if (e.kind === 'injury') s += INJURY_WORDS.test(q) ? 4 : 0.5;
   if (e.kind === 'page') s += 1;
+  if (e.kind === 'guide') s += /\b(prevent|avoid|risk|warm)/.test(q) ? 5 : 0;
   return s;
 }
 
@@ -94,7 +98,8 @@ export function mountNav(container, here) {
   sel.id = 'part-nav'; sel.setAttribute('aria-label', 'Body part');
   const embed = new URLSearchParams(location.search).get('embed') === '1' || window.self !== window.top;
   sel.innerHTML = PAGES.filter((p) => !(embed && p.limb === 'body')).map((p) => `<option value="${p.page}"${p.limb === here ? ' selected' : ''}>${esc(innerWidth <= 430 ? p.short : p.name)}</option>`).join('')
-    + `<option value="pain.html"${here === 'pain' ? ' selected' : ''}>${innerWidth <= 430 ? 'Where it hurts' : 'Where it hurts (for patients)'}</option>`;
+    + `<option value="pain.html"${here === 'pain' ? ' selected' : ''}>${innerWidth <= 430 ? 'Where it hurts' : 'Where it hurts (for patients)'}</option>`
+    + `<option value="prevent.html">Prevention</option>`;
   sel.addEventListener('change', () => { location.href = `./${sel.value}${keepParams()}`; });
   container.prepend(home, sel);
   return sel;

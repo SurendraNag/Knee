@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" class="home pv">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Prevention: how the body gets stronger</title>
+<meta name="theme-color" content="#0b0f14" />
+<meta name="description" content="How muscles, tendons, bones and cartilage adapt to load, why injuries happen when load runs ahead of the body, and what lowers the risk of common injuries. Educational, not medical advice." />
+</head>
+<body>
+<div class="home-wrap">
+  <header class="home-top">
+    <div class="brand"><a class="home" href="./" aria-label="Home" title="Home">⌂</a> Prevention <span id="version" class="ver"></span></div>
+    <div class="disclaimer" role="note">Educational demo, not medical advice</div>
+  </header>
+
+  <main>
+    <section class="hero pv-hero">
+      <h1>How the body gets stronger, and how injuries start</h1>
+      <p class="sub">Muscles, tendons, bones and cartilage all adapt to the load you give them, each at its own speed. Most overuse injuries start when the load runs ahead of what the tissue is ready for. Try it below, then open an injury to see what lowers the risk.</p>
+    </section>
+
+    <section id="sim" class="pv-sim" aria-labelledby="sim-h">
+      <h2 id="sim-h">Load and capacity, week by week</h2>
+      <div class="pv-ctl">
+        <div class="pv-row" role="group" aria-label="Tissue"><span class="q">Tissue</span><div class="seg" id="tissues"></div></div>
+        <div class="pv-row" role="group" aria-label="Training pattern"><span class="q">Pattern</span><div class="seg" id="plans"></div></div>
+        <div class="pv-row"><span class="q">Also</span><button id="sleep" class="toggle" aria-pressed="false" title="Short sleep, too little food, stress">Poor sleep and recovery</button><button id="cmp" class="toggle" aria-pressed="true" title="Show how fast muscle adapts beside this tissue">Compare with muscle</button><button id="play">Play</button></div>
+      </div>
+      <figure class="pv-chart">
+        <svg id="chart" viewBox="0 0 720 300" role="img" aria-labelledby="chart-t"><title id="chart-t">Weekly load and tissue capacity</title></svg>
+        <figcaption class="pv-key">
+          <span><i class="k-cap"></i>What the tissue can take (capacity)</span>
+          <span id="k-mus"><i class="k-mus"></i>Muscle capacity</span>
+          <span><i class="k-ok"></i>Load: safe</span><span><i class="k-warn"></i>caution</span><span><i class="k-high"></i>high risk</span><span><i class="k-low"></i>too little</span>
+        </figcaption>
+      </figure>
+      <div id="sim-say" class="pv-say" aria-live="polite"></div>
+      <p class="pv-small">Illustrative model to explain the idea, not a measurement or a training plan. Real tissues vary with age, health, sex and training history.</p>
+    </section>
+
+    <section class="pv-rules" aria-labelledby="rules-h">
+      <h2 id="rules-h">Five rules for every tissue</h2>
+      <ol id="rules"></ol>
+    </section>
+
+    <section aria-labelledby="topics-h">
+      <h2 id="topics-h" class="pv-h2">Prevent common injuries</h2>
+      <div id="groups" class="pv-groups" role="group" aria-label="Show topics for"></div>
+      <div id="topics" class="pv-topics"></div>
+    </section>
+  </main>
+
+  <footer class="home-foot">
+    <p id="src-note"></p>
+    <p>This page explains how the body responds to load and what research shows lowers injury risk. It is not a personal plan: people with pain, a recent injury, heart or lung disease, pregnancy or thin bones should ask their clinician or physiotherapist first.</p>
+  </footer>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<div id="print" aria-hidden="true"></div>
+<script type="module" src="/src/prevent.js"></script>
+</body>
+</html>
