@@ -2,6 +2,7 @@
 // and the pages themselves. Matches names, abbreviations and lay words (see SYNONYMS in catalog.js).
 import { PAGES, COMMON, SYNONYMS, pageOf, keepParams, commonUrl } from './catalog.js';
 import { COMMON_CODES } from './ota.js';
+import { CONDITIONS as JAW_CONDITIONS } from './jaw-conditions.js';
 import * as LEG from './structures.js';
 import * as HAND from './hand-structures.js';
 import * as SHOULDER from './shoulder-structures.js';
@@ -17,6 +18,11 @@ const INJURY_WORDS = /\b(tear|torn|fracture|break|broken|sprain|rupture|herniat|
 function buildIndex(here) {
   const out = [];
   for (const p of PAGES) if (p.limb !== here) out.push({ kind: 'page', limb: p.limb, label: p.name, sub: 'Open this body part', text: norm(`${p.name} ${p.short} ${p.blurb}`), url: `./${p.page}${keepParams()}` });
+  // the Jaw Joint (TMJ) page and each of its conditions
+  if (here !== 'jaw') {
+    const aka = { healthy: 'tmj temporomandibular joint jaw joint', muscle: 'jaw muscle pain tmd masseter temporalis trigger point myalgia', arthralgia: 'tmj pain jaw joint pain capsulitis synovitis', click: 'jaw clicking popping tmj click disc displacement with reduction', lock: 'lockjaw closed lock jaw locked cannot open mouth disc displacement without reduction trismus', worn: 'tmj arthritis osteoarthritis degenerative crepitus grating', stuck: 'jaw dislocation dislocated jaw open lock subluxation stuck open', grind: 'bruxism teeth grinding clenching night guard splint' };
+    for (const c of JAW_CONDITIONS) out.push({ kind: 'page', limb: 'jaw', label: c.id === 'healthy' ? 'Jaw joint (TMJ) movement' : c.label, sub: 'Jaw Joint (TMJ) page', text: norm(`${c.label} ${aka[c.id] || ''} jaw tmj`), url: `./jaw.html${keepParams()}${c.id === 'healthy' ? '' : `#c=${c.id}`}` });
+  }
   for (const c of COMMON) {
     const p = pageOf(c.limb);
     // clinicians can type an AO/OTA code (for example 31B or 2R3); not offered in the patient view

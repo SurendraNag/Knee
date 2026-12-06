@@ -779,6 +779,9 @@ function injurySentence(inj) {
 function moreLink(inj) {
   // chondromalacia patella links to Kneecap Movement, with a weak inner thigh muscle (VMO), to show how the kneecap rubs
   if (LIMB === 'leg' && inj.id === 'patella' && inj.type >= 71 && inj.type <= 74) return ` <a class="inj-more" href="knee-move.html#a=45&w=0.6&play=1" target="_blank" rel="noopener">See how a weak thigh muscle makes the kneecap rub ›</a>`;
+  // jaw joint problems on the skull page link to the Jaw Joint page, opened on the matching condition and side
+  if (LIMB === 'head' && /_tmj_disc$/.test(inj.id)) { const side = inj.id.startsWith('left') ? '&s=left' : ''; const c = inj.type === 11 ? 'worn' : 'click'; return ` <a class="inj-more" href="jaw.html#c=${c}${side}&o=0.3&play=1" target="_blank" rel="noopener">See the jaw joint move ›</a>`; }
+  if (LIMB === 'head' && inj.id === 'mandible' && [26, 81, 82, 83].includes(inj.type)) { const side = inj.anchor && inj.anchor.p && inj.anchor.p[0] > 0 ? '&s=left' : ''; return ` <a class="inj-more" href="jaw.html#c=worn${side}&o=0.3&play=1" target="_blank" rel="noopener">See the worn jaw joint move ›</a>`; }
   if (LIMB !== 'spine' || injuryKind(inj.id) !== 'spinaldisc' || inj.type !== 13 || !/^disc_/.test(inj.id)) return '';
   const d = inj.id.replace('disc_', '');
   return ` <a class="inj-more" href="spine-move.html#h=${d}:3.58:0.55&d=${d}" target="_blank" rel="noopener">See which nerve it presses on ›</a>`;

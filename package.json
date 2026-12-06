@@ -13,6 +13,7 @@
     "build:spine": "node scripts/build-spine.mjs",
     "build:head": "node scripts/build-head.mjs",
     "build:knee-move": "node scripts/build-knee-move.mjs",
+    "build:jaw": "node scripts/build-jaw.mjs",
     "build:back-move": "node scripts/build-back-move.mjs",
     "build:liver": "node scripts/build-liver.mjs",
     "build:heart": "node scripts/build-heart.mjs",
