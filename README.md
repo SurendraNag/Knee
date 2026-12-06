@@ -262,6 +262,27 @@ flexors (psoas, iliacus) and the low back muscles. Opened from the home page and
   central stenosis. The left leg is the right leg mirrored. Data: `public/back-move/` (`node scripts/build-back-move.mjs`,
   6 MB), spine parts from `public/spine/` and leg parts from `public/anatomy/`, lined up by the hip bone they share.
 
+## Bone and Joint Diseases (`diseases.html`, v0.58.0-preview)
+
+Pick a disease and move it through its stages on the whole skeleton (BodyParts3D). 16 diseases: rheumatoid arthritis,
+psoriatic arthritis, ankylosing spondylitis (axial SpA), gout, pseudogout (CPPD), lupus, osteoarthritis (where it happens),
+osteoporosis (the fractures it causes), Paget's disease, avascular necrosis, bone infection (osteomyelitis), joint infection
+(septic arthritis), cancer spread to bone, multiple myeloma, diabetes (hands, shoulders, feet, Charcot foot, DISH) and
+haemophilia (joint bleeds).
+- Joints the disease affects glow (and swell); bones it changes are tinted, thickened (Paget's), flattened (collapse) or get
+  holes (erosions, punched-out lesions); in ankylosing spondylitis and DISH the spine turns ochre from the bottom up as it fuses;
+  osteoporosis, lupus, myeloma and haemophilia also use the bone health shader (paler, thinner bone).
+- **Disease** tab: stage buttons and slider, Play, the story of each stage in plain words, and **Where it strikes** (tap a row
+  to fly there). Tap a bone or joint to hear what the disease does there. Copy patient link, Save image.
+- **Details**: who gets it, how it feels, tests, treatment, **see a doctor urgently if**, and close-up links into the region
+  pages (rheumatoid hand, sacroiliitis, gout big toe, frozen shoulder, hip fracture, kyphoplasty...).
+- **For doctors** (hidden in patient links): ICD-10-CM codes, classification criteria (2010 ACR/EULAR RA, CASPAR, ASAS,
+  2015 gout, 2019 SLE, IMWG, ARCO, Mirels/SINS, Eichenholtz, ISTH target joint...), staging and sources. '?' = not yet checked.
+- Links: `diseases.html?d=<id>&s=<stage, 0 = first>` (ids: ra, psa, as, gout, cppd, sle, oa, op, paget, avn, osteomyelitis,
+  septic, mets, myeloma, diabetes, haemophilia), `&patient=1`, `&region=hands|feet|spine|hipsknees|head`.
+- Search on every page finds the diseases (also by lay words: "lupus", "bamboo spine", "Charcot foot").
+- Text and patterns: `src/diseases-data.js`; page: `src/diseases.js`. **For rheumatologist and orthopaedic review.**
+
 ## Heart (`heart.html`, v0.55.0-preview)
 
 The first heart and blood vessel page. One 3D heart (BodyParts3D ventricles, atria, all four valves, papillary muscles,
@@ -795,6 +816,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
+- v0.58.0-preview: **Bone and Joint Diseases** (`diseases.html`): 16 diseases (inflammatory and crystal arthritis, lupus, osteoarthritis pattern, osteoporosis, Paget's, avascular necrosis, bone and joint infection, bone metastases, myeloma, diabetes, haemophilia) moved through their stages on the whole skeleton, with details for patients and codes and criteria for doctors (see above). **For doctor review**. (v0.57 is pain mode on every page, PR #41.)
 - v0.56.0-preview: **tendons and ligaments in yellow everywhere** (ligaments lemon, tendons golden), and **in the X-ray view** as yellow outlines with the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.54 was skipped; v0.55 is the heart page.)
 
 - v0.55.0-preview: **heart** (`heart.html`): blocked heart artery to heart attack (pick the artery and where; the muscle it feeds turns short of blood, dies and scars), stent and bypass, narrow aortic valve with TAVI and valve surgery, details for each, and how other organs and the heart affect each other both ways; plus the **vessel and valve check** (`npm run check:vessels`) and the neck arteries drawn in where BodyParts3D leaves a gap (see "Heart" and "Vessel and valve check" above). **For cardiologist review**. (v0.51.0 is "more operations", PR #37; v0.56.0 is PR #39.)

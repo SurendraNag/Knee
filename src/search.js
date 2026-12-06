@@ -2,6 +2,7 @@
 // and the pages themselves. Matches names, abbreviations and lay words (see SYNONYMS in catalog.js).
 import { PAGES, COMMON, SYNONYMS, pageOf, keepParams, commonUrl } from './catalog.js';
 import { COMMON_CODES } from './ota.js';
+import { DISEASE_NAMES, diseaseUrl } from './disease-names.js';
 import * as LEG from './structures.js';
 import * as HAND from './hand-structures.js';
 import * as SHOULDER from './shoulder-structures.js';
@@ -17,6 +18,8 @@ const INJURY_WORDS = /\b(tear|torn|fracture|break|broken|sprain|rupture|herniat|
 function buildIndex(here) {
   const out = [];
   for (const p of PAGES) if (p.limb !== here) out.push({ kind: 'page', limb: p.limb, label: p.name, sub: 'Open this body part', text: norm(`${p.name} ${p.short} ${p.blurb}`), url: `./${p.page}${keepParams()}` });
+  // diseases on the Bone and Joint Diseases page (v0.58)
+  if (here !== 'diseases') for (const d of DISEASE_NAMES) out.push({ kind: 'page', limb: 'diseases', label: d.name, sub: 'Disease · Bone and Joint Diseases', text: norm(`${d.name} ${d.aka.join(' ')} disease`), url: diseaseUrl(d.id) + (PATIENT ? '&patient=1' : '') });
   for (const c of COMMON) {
     const p = pageOf(c.limb);
     // clinicians can type an AO/OTA code (for example 31B or 2R3); not offered in the patient view
