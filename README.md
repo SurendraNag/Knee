@@ -560,6 +560,31 @@ for their kind of tissue and body part (src/recovery.js).
 For doctor and physiotherapist review: all of it, in particular the times, return-to-sport criteria, which exercises go with
 which stage, the doses, and the red flags.
 
+## Animated home exercises on the 3D hand (v0.62.0-preview, for therapist review)
+
+Home exercises now play on the app's own 3D hand, position by position. Open a recovery plan (for example **Carpal tunnel
+syndrome** → **Recovery plan and exercises**), open a stage's exercises and press **▶ Show me on the 3D hand**; on the hand
+page the **Move** panel lists the same exercises, and `hand.html?ex=<id>` opens one straight away (a recovery plan on another
+page opens the hand page this way).
+
+- **Player** (right side; under the model on a phone): the cue for each position ("2 of 6"), a hold countdown, the
+  repetition count, ◀ / Play / ▶, **Quick look** (holds shortened, for explaining in clinic) or **Follow along** (real hold
+  times, for doing it with the model), and **See inside** (bones, tendons and nerves instead of see-through skin).
+- **Worked area in colour** (Suri, Dec 7): yellow = the nerve or tendons that glide; red = the muscle that is stretched or
+  working, and the tight spot (the roof of the carpal tunnel). They glow more as the stretch increases and pulse while held.
+- **Carpal tunnel programme**: median nerve gliding (6 positions), tendon gliding (5 fists), front and back of the forearm
+  stretches, fist and spread, shake-out, thumb to each fingertip, grip, wrist bend, forearm turning. The carpal tunnel plan
+  now has: take the pressure off (night splint, habits, cycling/climbing tips), stretches and gliding, injection, release,
+  the first two weeks, getting strength back (scar massage, grip), back to sport and work.
+- **New hand movements** in the rig (pose-rigs.js): each finger joint on its own (hook, tabletop and straight fists, fingers
+  bent back), thumb pulled out, and forearm turning (`fr`). In this model the whole forearm turns about its axis; the radius
+  does not roll over the ulna.
+- Files: `src/exercise-anims.js` (positions, holds, worked structures), `src/exercise-player.js`, recovery.js (exercises,
+  plan), main.js (wiring, see-through skin, camera).
+- **For review**: every position and cue, hold times and repetitions, the colour meaning, and whether stretches that bend
+  the wrist far back belong in a carpal tunnel programme. Thumb to each fingertip is approximate (the thumb comes close but
+  does not always touch). Tested in Chromium only.
+
 ## Children's fractures (v0.46.0-preview)
 
 Children's bones are softer and bend, and they grow from **growth plates** (layers of cartilage near the ends of the bones), so
@@ -795,6 +820,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
+- v0.62.0-preview: **animated home exercises on the 3D hand**: a player with cues, hold timer, repetitions, Quick look / Follow along and See inside; the worked nerve, tendons or muscles glow yellow or red; full carpal tunnel programme (nerve and tendon gliding, stretches, after-release stages); new finger, thumb and forearm movements in the hand rig. (v0.57 to v0.61 are other open pull requests.)
 - v0.56.0-preview: **tendons and ligaments in yellow everywhere** (ligaments lemon, tendons golden), and **in the X-ray view** as yellow outlines with the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.54 was skipped; v0.55 is the heart page.)
 
 - v0.55.0-preview: **heart** (`heart.html`): blocked heart artery to heart attack (pick the artery and where; the muscle it feeds turns short of blood, dies and scars), stent and bypass, narrow aortic valve with TAVI and valve surgery, details for each, and how other organs and the heart affect each other both ways; plus the **vessel and valve check** (`npm run check:vessels`) and the neck arteries drawn in where BodyParts3D leaves a gap (see "Heart" and "Vessel and valve check" above). **For cardiologist review**. (v0.51.0 is "more operations", PR #37; v0.56.0 is PR #39.)

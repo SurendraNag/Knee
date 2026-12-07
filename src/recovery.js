@@ -3,6 +3,8 @@
 // shown in a dialog and printed as a one-to-two page patient handout. Typical times only: every person is different and the
 // treating clinician's plan comes first. No three.js here; main.js decides which plan fits the injury being explained.
 
+import { ANIMS } from './exercise-anims.js';
+
 // ---------- exercise library ----------
 // steps: what to do, in plain words; dose: how much; easy-to-hard order inside each plan stage
 export const EXERCISES = {
@@ -54,10 +56,15 @@ export const EXERCISES = {
   // wrist and hand
   'wrist-rom': { name: 'Wrist bend and straighten', steps: ['Forearm on a table, hand over the edge.', 'Bend the wrist up and down as far as is comfortable.'], dose: '10 times, 3 to 4 times a day' },
   'forearm-turn': { name: 'Forearm turning', steps: ['Elbow at your side, bent to 90 degrees.', 'Turn the palm up, then down.'], dose: '10 times, 3 to 4 times a day' },
-  'tendon-glide': { name: 'Tendon gliding', steps: ['Start with the fingers straight.', 'Make a hook fist, a full fist, a flat fist (straight fingertips) and back to straight.'], dose: '10 times, 3 times a day' },
+  'tendon-glide': { name: 'Tendon gliding', steps: ['Keep the wrist straight. Start with the fingers straight.', 'Hook fist: bend the two finger joints, keep the knuckles straight.', 'Full fist.', 'Tabletop: fingers straight, bent only at the knuckles.', 'Straight fist: fingertips to the base of the palm, end joints straight. Then straighten again.'], dose: 'Hold each position 3 seconds; 10 rounds, 3 to 5 times a day' },
   'grip': { name: 'Grip squeeze', steps: ['Squeeze a soft ball or putty.', 'Hold 3 seconds, relax.'], dose: '10 to 15 times, 3 sets' },
   'thumb-opp': { name: 'Thumb to each fingertip', steps: ['Touch the tip of the thumb to the tip of each finger in turn, making an O.'], dose: '10 rounds, 3 times a day' },
-  'median-glide': { name: 'Nerve gliding (median nerve)', steps: ['Make a fist, then straighten the fingers and thumb.', 'Bend the wrist back, turn the palm up, and gently pull the thumb back.', 'Hold 3 to 5 seconds; it should not cause tingling that lasts.'], dose: '5 times, 2 to 3 times a day' },
+  'median-glide': { name: 'Nerve gliding (median nerve)', steps: ['Fist with the thumb outside the fingers, wrist straight.', 'Straighten the fingers and thumb.', 'Bend the wrist back, fingers straight.', 'Stretch the thumb out to the side.', 'Turn the palm up.', 'With the other hand, gently pull the thumb a little further back.', 'Move slowly; it should not cause tingling that lasts after you stop.'], dose: 'Hold each position 3 to 5 seconds; 5 rounds, 2 to 3 times a day' },
+  'wrist-flex-stretch': { name: 'Wrist and finger stretch (front of the forearm)', steps: ['Hold the arm straight in front of you, palm up.', 'With the other hand, gently bend the wrist and fingers back until you feel a stretch in the front of the forearm.', 'Stop if the fingers tingle.'], dose: 'Hold 15 to 30 seconds, 3 times, 2 to 3 times a day' },
+  'wrist-ext-stretch': { name: 'Wrist stretch (back of the forearm)', steps: ['Hold the arm straight in front of you, palm down.', 'With the other hand, gently bend the wrist down until you feel a stretch on the back of the forearm.'], dose: 'Hold 15 to 30 seconds, 3 times, 2 to 3 times a day' },
+  'fist-spread': { name: 'Fist and spread', steps: ['Make a gentle fist.', 'Open the hand and spread the fingers and thumb as wide as you can.'], dose: '10 times, 3 times a day' },
+  'hand-shake': { name: 'Shake out the hand', steps: ['Let the hand hang loose by your side.', 'Shake it gently, as if shaking off water.'], dose: 'About 30 seconds, whenever the fingers tingle (for example at night)' },
+  'scar-massage': { name: 'Scar massage (after the stitches are out)', steps: ['Once the wound has fully healed, rub a little unscented cream into the scar with firm circles of the thumb.', 'It softens the scar and eases tenderness in the palm (pillar pain).'], dose: '2 to 3 minutes, 2 to 3 times a day, for about 6 weeks' },
   'finger-block': { name: 'Finger joint bending, one joint at a time', steps: ['Hold the finger just below the joint you are working on.', 'Bend only that joint, then straighten.'], dose: '10 times each joint, 3 times a day' },
   'thumb-iso': { name: 'Thumb base strengthening', steps: ['Press the thumb tip into the side of the index finger, making a C shape with the web space.', 'Hold 5 seconds.'], dose: '10 times, twice a day' },
   'shoulder-elbow-move': { name: 'Keep the shoulder and elbow moving', steps: ['While the wrist is in a cast or splint, lift the arm overhead and bend and straighten the elbow.'], dose: '10 times, 3 times a day' },
@@ -207,11 +214,14 @@ export const PLANS = {
     { name: 'Outlook', when: 'Most settle within 6 to 12 months', criteria: ['Gripping and lifting without pain', 'Work and sport built up gradually'] },
   ] }),
   carpalTunnel: P({ title: 'Carpal tunnel syndrome', limb: 'arm', both: true, opDefault: false, stages: [
-    { name: 'What it is', when: 'Weeks to years', text: 'The median nerve is squeezed at the wrist: tingling in the thumb and first fingers, often at night.' },
-    { name: 'First steps', nonop: true, when: 'Weeks 0 to 12', text: 'A wrist splint at night keeps the wrist straight. A steroid injection can help for months.', ex: ['median-glide', 'tendon-glide'] },
-    { name: 'Operation: carpal tunnel release', op: true, when: 'If symptoms are constant, there is weakness or numbness, or the above did not help', text: 'The roof of the tunnel is cut under local anaesthetic to give the nerve room. Day case.' },
-    { name: 'After the release', op: true, when: 'Weeks 0 to 6', text: 'Move the fingers from day one. Light use at 1 to 2 weeks; grip strength returns over about 3 months.', ex: ['tendon-glide', 'thumb-opp', 'grip'] },
-    { name: 'Outlook', when: 'Weeks to months', criteria: ['Night tingling usually goes within days of a release', 'Long-standing numbness may recover only partly'] },
+    { name: 'What it is', when: 'Weeks to years', text: 'The median nerve is squeezed in the carpal tunnel at the wrist: tingling and numbness in the thumb, index and middle fingers, often at night or when gripping, and later a weak, clumsy thumb. In sport it is seen in cyclists (leaning on the handlebars), climbers, rowers, weightlifters and wheelchair athletes.' },
+    { name: 'Take the pressure off', nonop: true, when: 'Weeks 0 to 6', text: 'A wrist splint at night that keeps the wrist straight is the first treatment. By day: take breaks from gripping and vibrating tools, keep the wrist straight on the keyboard and the handlebars (padded gloves, change hand position often), and shake the hand out when it tingles. Gentle nerve and tendon gliding keep things moving.', ex: ['hand-shake', 'tendon-glide', 'median-glide', 'fist-spread'] },
+    { name: 'Stretches and gliding', nonop: true, when: 'Weeks 2 to 12', text: 'Daily gentle stretches of the forearm and the gliding exercises. Stretch to a mild pull only: a stretch that brings on tingling that lasts is too far. Gliding exercises are safe and widely used, but on their own they help less than a splint or an injection.', ex: ['median-glide', 'tendon-glide', 'wrist-flex-stretch', 'wrist-ext-stretch', 'thumb-opp'] },
+    { name: 'Steroid injection', nonop: true, when: 'If the splint is not enough', text: 'An injection into the carpal tunnel often eases symptoms for weeks to months, and shows whether a release is likely to help.' },
+    { name: 'Operation: carpal tunnel release', op: true, when: 'If symptoms are constant, there is weakness or numbness, or the above did not help', text: 'The roof of the tunnel (flexor retinaculum) is cut under local anaesthetic to give the nerve room, through a small cut in the palm or by keyhole. Day case.' },
+    { name: 'First two weeks after the release', op: true, when: 'Weeks 0 to 2', text: 'Keep the hand raised for the first days and move the fingers from day one so the tendons glide. Light use (eating, dressing, typing) is fine; no heavy gripping until the wound has healed.', ex: ['tendon-glide', 'fist-spread', 'thumb-opp'] },
+    { name: 'Getting strength back', op: true, when: 'Weeks 2 to 12', text: 'Once the stitches are out: scar massage, wrist movement and gentle stretches, then grip work. The palm can be tender to lean on (pillar pain) for a few months.', ex: ['scar-massage', 'wrist-flex-stretch', 'wrist-ext-stretch', 'grip', 'median-glide'] },
+    { name: 'Back to sport and work', when: 'Desk work 1 to 2 weeks after a release; heavy work, push-ups, weights, climbing and cycling usually 4 to 6 weeks', criteria: ['Night tingling usually goes within days of a release', 'Long-standing numbness or a thin thumb muscle may recover only partly, over months', 'Grip strength close to the other hand before heavy lifting or climbing', 'Leaning on the palm (push-ups, handlebars) comfortable'] },
   ] }),
   handOA: P({ title: 'Hand or wrist arthritis', limb: 'arm', stages: [
     { name: 'What it is', when: 'Years', text: 'Wear (or inflammation) of the joints of the hand, thumb base or wrist. Pain, stiffness and knobbly joints.' },
@@ -358,16 +368,17 @@ export const stagesFor = (plan, op) => plan.stages.filter((s) => (op ? !s.nonop 
 
 // ---------- HTML ----------
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-export function exerciseHTML(id, n) {
+export function exerciseHTML(id, n, { show = false } = {}) {
   const e = EXERCISES[id]; if (!e) return '';
-  return `<li class="rx-ex"><b>${n ? `${n}. ` : ''}${esc(e.name)}</b><ol>${e.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><span class="rx-dose">${esc(e.dose)}</span></li>`;
+  const a = show && ANIMS[id];
+  return `<li class="rx-ex"><b>${n ? `${n}. ` : ''}${esc(e.name)}</b>${a ? ` <button class="mini rx-show" data-ex="${id}">▶ Show me on the 3D ${a.page}</button>` : ''}<ol>${e.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><span class="rx-dose">${esc(e.dose)}</span></li>`;
 }
 // the journey: one row per stage (time, what happens, the exercises for that stage)
 export function journeyHTML(plan, op, { exercises = true } = {}) {
   const st = stagesFor(plan, op);
   return `<ol class="rx-journey">${st.map((s, i) => `<li class="rx-stage${s.op ? ' is-op' : ''}"><span class="rx-dot">${i + 1}</span><div><div class="rx-when">${esc(s.when)}</div><b>${esc(s.name)}</b><p>${esc(s.text || '')}</p>`
     + (s.criteria ? `<ul class="rx-crit">${s.criteria.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : '')
-    + (exercises && s.ex?.length ? `<details class="rx-exs"><summary>Exercises for this stage (${s.ex.length})</summary><ul>${s.ex.map((x) => exerciseHTML(x)).join('')}</ul></details>` : '')
+    + (exercises && s.ex?.length ? `<details class="rx-exs"><summary>Exercises for this stage (${s.ex.length})</summary><ul>${s.ex.map((x) => exerciseHTML(x, 0, { show: true })).join('')}</ul></details>` : '')
     + '</div></li>').join('')}</ol>`;
 }
 // all exercises of a route, each once, in stage order

@@ -65,6 +65,10 @@ export const HAND_RANGES = {
   sp: [0, 20], // spread the fingers (degrees at the little finger)
   to: [0, 1], // thumb across the palm (opposition)
   tb: [0, 1], // bend the thumb: MCP 55, IP 80
+  // v0.62 (exercise player): finger joints one at a time, thumb out, forearm turning
+  xm: [-0.35, 1], xp: [0, 1], xd: [0, 1], // extra bend added to every finger at the knuckle / middle / end joint (share of a full curl; negative = bent back)
+  te: [0, 1], // thumb pulled out and back, away from the palm (extension and abduction, about 40 degrees)
+  fr: [0, 170], // forearm turned palm down (pronation, degrees from palm forward, as in the model)
 };
 const THUMB = { mcp: 55, ip: 80 };
 
@@ -152,7 +156,9 @@ const handRig = {
       const f = smooth(along(s, x, y, z), -(isFingerJoint(s) ? w[1] : w[0]), isFingerJoint(s) ? w[1] : w[0]);
       return f >= 1 ? [s, s, 1] : [segs[s].parent, s, f];
     }
-    const defaults = { wf: 0, wd: 0, c: [0, 0, 0, 0], sp: 0, to: 0, tb: 0 };
+    const defaults = { wf: 0, wd: 0, c: [0, 0, 0, 0], sp: 0, to: 0, tb: 0, xm: 0, xp: 0, xd: 0, te: 0, fr: 0 };
+    // the forearm's long axis (the whole forearm turns about it: in this model the radius does not cross the ulna)
+    const rad = longBone(meshes.radius, up), uln = longBone(meshes.ulna, up), foreP = rad.a.clone().add(rad.b).add(uln.a).add(uln.b).multiplyScalar(0.25);
     const dist = new Float64Array(segs.length);
     return {
       segs, defaults,
@@ -183,18 +189,21 @@ const handRig = {
       },
       locals(v) {
         for (const s of segs) s.local.identity();
+        if (v.fr) turnAbout(foreP, qAx(up, -D(v.fr)), segs[FORE].local);
         // wrist: half at each row
         const qw = qAx(V(1, 0, 0), D(v.wf)).multiply(qAx(V(0, 0, 1), -D(v.wd)));
         const half = new THREE.Quaternion().slerpQuaternions(new THREE.Quaternion(), qw, 0.5);
         turnAbout(segs[PROX].pivot, half, segs[PROX].local); turnAbout(segs[HAND].pivot, half, segs[HAND].local);
         FINGERS.forEach((f, k) => {
           const q = F[f], c = v.c[k];
-          const q1 = qAx(q.n1, D(v.sp) * SPREAD[f] * (1 - 0.7 * c)).multiply(qAx(q.a1, D(CURL.mcp * c)));
+          const cl = (x, lo = 0) => Math.max(lo, Math.min(1, x));
+          const cm = cl(c + (v.xm || 0), -0.35), cp = cl(c + (v.xp || 0)), cd = cl(Math.max(0, c * 1.1 - 0.1) + (v.xd || 0));
+          const q1 = qAx(q.n1, D(v.sp) * SPREAD[f] * (1 - 0.7 * Math.max(0, cm))).multiply(qAx(q.a1, D(CURL.mcp * cm)));
           turnAbout(segs[S(`${f}1`)].pivot, q1, segs[S(`${f}1`)].local);
-          turnAbout(segs[S(`${f}2`)].pivot, qAx(q.a2, D(CURL.pip * c)), segs[S(`${f}2`)].local);
-          turnAbout(segs[S(`${f}3`)].pivot, qAx(q.a3, D(CURL.dip * Math.max(0, c * 1.1 - 0.1))), segs[S(`${f}3`)].local);
+          turnAbout(segs[S(`${f}2`)].pivot, qAx(q.a2, D(CURL.pip * cp)), segs[S(`${f}2`)].local);
+          turnAbout(segs[S(`${f}3`)].pivot, qAx(q.a3, D(CURL.dip * cd)), segs[S(`${f}3`)].local);
         });
-        const qo = qAx(oppAxis, oppAngle * v.to).multiply(qAx(m1.ax, D(-50) * v.to));
+        const qo = qAx(oppAxis, oppAngle * v.to - D(40) * (v.te || 0)).multiply(qAx(m1.ax, D(-50) * v.to));
         turnAbout(segs[S('thumb1')].pivot, qo, segs[S('thumb1')].local);
         turnAbout(segs[S('thumb2')].pivot, qAx(ta2, D(THUMB.mcp * v.tb)), segs[S('thumb2')].local);
         turnAbout(segs[S('thumb3')].pivot, qAx(ta3, D(THUMB.ip * v.tb)), segs[S('thumb3')].local);

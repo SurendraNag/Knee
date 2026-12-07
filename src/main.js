@@ -30,6 +30,8 @@ import { mountChat } from './chat.js';
 import { createPose } from './pose.js';
 import { RIGS } from './pose-rigs.js';
 import { mountMovePanel } from './move-panel.js';
+import { mountExercisePlayer } from './exercise-player.js';
+import { ANIMS } from './exercise-anims.js';
 import { XRAY, XRAY_DENSITY, XSOFT, SOFT_KINDS, patchXray, setXrayState, extraDensity } from './xray.js';
 import { mountXrayOverlay } from './xray-overlay.js';
 import { mountPainOverlay } from './pain-overlay.js';
@@ -248,10 +250,14 @@ function applyVisibility() {
     // X-ray view: everything a film shows (not vessels or nerves); the Layers slider is set aside
     const shownR = state.tissues ? shown : !VESSEL_KINDS.has(mesh.userData.info.kind);
     mesh.visible = (state.radio ? shownR : shown) && !spreadHide && !state.hidden.has(id) && inJointBox(mesh) && !(state.isolate && focus && id !== focus);
+    // exercise player: the worked structures are always shown (under see-through skin, or with the inside)
+    if (state.exView?.targets.has(id)) mesh.visible = !state.hidden.has(id);
     let faded = state.xray && (layer === 4 || layer === 3 || layer <= 1 || mesh.userData.info.kind === 'tendon');
     // glass focus: everything except the selected structure turns to glass
     if (focus && id !== focus && !state.isolate) faded = true;
     if (focus && id === focus) faded = false;
+    // exercise player, "See inside": what is not worked on (and is not bone) turns to glass
+    if (state.exView?.inside) faded = !state.exView.targets.has(id) && mesh.userData.info.kind !== 'bone';
     const m = mesh.material;
     if (faded) {
       m.alphaHash = false; m.transparent = true; m.depthWrite = false;
@@ -261,6 +267,7 @@ function applyVisibility() {
       if (op < 1) { m.alphaHash = false; m.transparent = true; m.depthWrite = false; m.opacity = op; }
       else { m.alphaHash = true; m.transparent = false; m.depthWrite = true; m.opacity = 1; }
     }
+    if (state.exView && !state.exView.inside && id === 'skin') { m.alphaHash = false; m.transparent = true; m.depthWrite = false; m.opacity = 0.22; }
     if (mesh.userData.side0 === undefined) mesh.userData.side0 = m.side;
     if (state.radio) { m.alphaHash = false; m.transparent = true; m.depthWrite = false; m.opacity = 1; faded = false; }
     m.blending = state.radio ? THREE.AdditiveBlending : THREE.NormalBlending;
@@ -1162,6 +1169,47 @@ function updateHeal() {
 }
 
 // ---------- recovery plan and handout (v0.47): injury -> treatment -> rehab -> return to sport, home exercises, printed handout ----------
+// ---------- exercise player (v0.62): home exercises played on this page's model ----------
+let exPlayer = null, exSaved = null, exCam = null;
+function wireExercises() {
+  if (LIMB !== 'hand' || !RIGS[LIMB]) return;
+  exPlayer = mountExercisePlayer({
+    getPose: ensurePose, flyTo, meshes,
+    beforeStart: () => { closePopovers(); closeDialog(); movePanel?.close(); movePanel?.stopPlay(); select(null); if (!exCam) exCam = { p: camera.position.clone(), t: controls.target.clone() }; },
+    setView(v) {
+      if (v) {
+        if (!exSaved) exSaved = { tissues: state.tissues ? [...state.tissues] : null, peel: state.peel, xray: state.xray };
+        if (state.radio) state.radio = false;
+        state.xray = false;
+        state.exView = { inside: v.inside, targets: new Set(v.targets) };
+        setTissues(v.inside ? ['bone', 'tendon', 'nerve', 'ligament'] : ['skin']);
+      } else {
+        state.exView = null;
+        if (exSaved) { state.peel = exSaved.peel; state.xray = exSaved.xray; setTissues(exSaved.tissues); }
+        exSaved = null;
+      }
+    },
+    afterStop: () => { movePanel?.sync(); if (exCam) { flyTo(exCam.t, exCam.p.clone().sub(exCam.t), exCam.p.distanceTo(exCam.t), 800); exCam = null; } },
+    layout: () => frameFreeArea(),
+  });
+  // the Move panel lists the exercises too
+  const mp = $('#move-panel');
+  if (mp) {
+    const ids = Object.keys(ANIMS).filter((k) => ANIMS[k].page === LIMB && EXERCISES[k]);
+    mp.insertAdjacentHTML('beforeend', `<div class="mv-h">Exercises (animated)</div><div class="pop-row presets mv-ex">${ids.map((k) => `<button class="mini" data-ex="${k}">${esc(EXERCISES[k].name)}</button>`).join('')}</div>`);
+    mp.querySelector('.mv-ex').addEventListener('click', (e) => { const b = e.target.closest('[data-ex]'); if (b) exPlayer.start(b.dataset.ex); });
+  }
+}
+// "Show me" on an exercise: play it here, or open the page that has the right model
+function showExercise(id) {
+  const a = ANIMS[id]; if (!a) return;
+  if (exPlayer && a.page === LIMB) { exPlayer.start(id); return; }
+  const u = new URL(`${a.page}.html`, location.href);
+  u.searchParams.set('ex', id);
+  for (const k of ['patient', 'side', 'embed']) if (QS.has(k)) u.searchParams.set(k, QS.get(k));
+  location.href = u.toString();
+}
+
 function planOf(inj) {
   if (!inj || isTreatment(inj.type)) return null;
   const c = inj.k && COMMON.find((x) => x.key === inj.k);
@@ -1189,6 +1237,7 @@ function openRecovery(inj) {
   const body = $('#dlg-body');
   body.querySelectorAll('[data-rxop]').forEach((b) => b.addEventListener('click', () => { state.rxOp = b.dataset.rxop === '1'; openRecovery(inj); }));
   $('#rx-print').addEventListener('click', () => printHandout(inj));
+  body.querySelectorAll('[data-ex]').forEach((b) => b.addEventListener('click', () => { closeDialog(); showExercise(b.dataset.ex); }));
 }
 // A one-to-two page handout: the picture, what it is, the journey, the exercises with steps, when to get help and a QR code back
 // to the 3D explanation. It is laid out in a hidden block that only shows when printing (or saving as PDF).
@@ -1841,8 +1890,11 @@ function frameFreeArea() {
   let bottom = $('.toolbar').getBoundingClientRect().top - 8;
   if (phone && !info.classList.contains('hidden')) bottom = info.getBoundingClientRect().top - 8;
   const bc = $('#bone-card'); if (phone && bc && !bc.classList.contains('hidden')) bottom = Math.min(bottom, bc.getBoundingClientRect().top - 8);
+  // exercise player: below the model on a phone, beside it on wider screens
+  const ep = $('#ex-player'); let sx = 0;
+  if (ep && !ep.hidden) { const r = ep.getBoundingClientRect(); if (phone) bottom = Math.min(bottom, r.top - 8); else sx = (w - r.left) / 2; }
   const shift = phone ? (h / 2 - (top + bottom) / 2) : 0;
-  camera.setViewOffset(w, h, 0, shift, w, h);
+  camera.setViewOffset(w, h, sx, shift, w, h);
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
@@ -1978,13 +2030,14 @@ function loop(now) {
   injuries = new InjuryManager(scene, meshes);
   injuries.healOf = (inj) => (Number.isFinite(inj.hw) ? healState(healPlan(inj), inj.hw, inj.hc) : null);
   wirePose();
+  wireExercises();
   setupBoneHealth();
   computeLabelAnchors(); buildLabels();
   $('#inj-picker').innerHTML = '<option value="">Choose a structure…</option>' + groupedInjuryOptions();
   applyVisibility();
   mountXray();
   // test hooks
-  window.__knee = { get xo() { return xo; }, applyVisibility, ensurePose, get pose() { return pose; }, modesty, meshes, setJoint, setTissues, openShow, getSnap, applySnap, shareLink, saveImage, openCases, openShare, goRegion, REGIONS, setVessels, injuries, state, setMode, chooseInjTarget, renderInjuryList, THREE, camera, controls, flyTo, VIEWS, setView,
+  window.__knee = { get xo() { return xo; }, get exPlayer() { return exPlayer; }, applyVisibility, ensurePose, get pose() { return pose; }, modesty, meshes, setJoint, setTissues, openShow, getSnap, applySnap, shareLink, saveImage, openCases, openShare, goRegion, REGIONS, setVessels, injuries, state, setMode, chooseInjTarget, renderInjuryList, THREE, camera, controls, flyTo, VIEWS, setView,
     look(i, dist = 9, dir) { const inj = injuries.list[i]; const p = injuries.tagPoint(inj); const n = dir ? new THREE.Vector3(...dir).normalize() : new THREE.Vector3().fromArray(inj.anchor.n);
       anim = null; controls.target.copy(p); camera.position.copy(p).addScaledVector(n, dist); controls.update(); },
     addAt(id, type, frac, side = 0) { // frac along a swept structure, or [x,y,z] near a bone
@@ -2023,6 +2076,8 @@ function loop(now) {
   const deep = linkOptions(qs);
   if (deep.injury || deep.severity != null || deep.treatment || deep.show || deep.style) applyDeepLink(deep);
   if (qs.has('find') && meshes[qs.get('find')]) findStructure(qs.get('find'));
+  // ?ex=<exercise>: play a home exercise on this model (links from recovery plans on other pages)
+  if (qs.has('ex') && exPlayer) setTimeout(() => exPlayer.start(qs.get('ex')), 400);
   if (DEEP_KEYS.some((k) => qs.has(k)) || qs.has('find')) { const u = new URL(location.href); for (const k of [...DEEP_KEYS, 'find']) u.searchParams.delete(k); history.replaceState(null, '', u); }
   mountChat({ extraContext: () => [
     LIMB === 'leg' || LIMB === 'hand' ? `Side shown: ${state.side === 'left' ? 'left' : 'right'}.` : '',
