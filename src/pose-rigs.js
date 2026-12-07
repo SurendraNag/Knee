@@ -290,4 +290,69 @@ const headRig = {
   },
 };
 
-export const RIGS = { hand: handRig, head: headRig };
+
+// ===================== LEG (v0.62, exercise player) =====================
+// leg frame (structures.js): +Y up, +Z front, +X toward the midline (inside of the right leg); knee joint near y = 0.
+// Segments: pelvis (root; it can lie the body down), thigh, kneecap, shank, foot. The kneecap rides round the end of the
+// thigh bone at about two thirds of the knee bend, and a quadriceps squeeze pulls it up (qs).
+export const LEG_RANGES = {
+  hf: [-20, 120], // hip: bend forward (flexion) / back (extension)
+  ha: [-15, 40], // hip: leg out to the side (abduction) / across (adduction)
+  hr: [-30, 45], // hip: knee turned out (external rotation) / in
+  kf: [0, 140], // knee bend
+  af: [-45, 25], // ankle: toes up (dorsiflexion) / pointed (plantarflexion)
+  qs: [0, 1], // quadriceps squeeze: the kneecap slides up about 8 mm
+  ox: [-90, 0], ly: [-90, 0], // body lying down: on the back (ox -90), then onto the other side (ly -90, the leg's outside up)
+};
+const legRig = {
+  build(meshes) {
+    const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
+    const ctr = (id, fb) => (meshes[id] ? blob(meshes[id]).c : fb);
+    const H = ctr('femoral_head_cartilage', V(-1, 44.3, 0));
+    const fc = ctr('femoral_cartilage', V(0, 1.8, 0));
+    const K = V(fc.x, 1.6, fc.z - 0.7); // flexion axis through the femoral condyles
+    const tal = ctr('talus', V(0.2, -38.8, -0.3));
+    const A = V(tal.x, -38.3, tal.z); // ankle axis, just under the top of the talus
+    const pat = meshes.patella ? blob(meshes.patella) : { c: V(-1, 1, 3.2) };
+    const segs = [];
+    const seg = (name, parent, pivot) => { segs.push({ name, parent: parent === null ? -1 : segs.findIndex((q) => q.name === parent), pivot: pivot.clone(), local: new THREE.Matrix4() }); return segs.length - 1; };
+    const PEL = seg('pelvis', null, H), TH = seg('thigh', 'pelvis', H), PAT = seg('kneecap', 'thigh', K), SH = seg('shank', 'thigh', K), FT = seg('foot', 'shank', A);
+    const RIGID = { hip_bone: PEL, acetabular_cartilage: PEL, labrum: PEL, femur: TH, femoral_cartilage: TH, femoral_head_cartilage: TH, ligamentum_teres: TH,
+      patella: PAT, patellar_cartilage: PAT, tibia: SH, fibula: SH, tibial_cartilage: SH, medial_meniscus: SH, lateral_meniscus: SH };
+    for (const id of ['talus', 'calcaneus', 'navicular', 'cuboid', 'cuneiforms', 'metatarsal_1', 'metatarsal_2', 'metatarsal_3', 'metatarsal_4', 'metatarsal_5', 'toe_bones', 'foot_cartilage', 'ankle_cartilage']) RIGID[id] = FT;
+    const patTop = pat.c.y + 2.2, patBot = pat.c.y - 1.9;
+    const defaults = { hf: 0, ha: 0, hr: 0, kf: 0, af: 0, qs: 0, ox: 0, ly: 0 };
+    const midHK = (H.y + K.y) / 2, midKA = (K.y + A.y) / 2;
+    return {
+      segs, defaults,
+      rigid(id) { return RIGID[id]; },
+      soft(id, x, y, z, info) {
+        const kind = info.kind;
+        if (id === 'quad_tendon') return [TH, PAT, smooth(patTop + 5 - y, 0, 5)];
+        if (id === 'patellar_tendon') return [PAT, SH, smooth(patBot - y, 0, 3.5)];
+        const w = kind === 'ligament' || kind === 'cartilage' ? 1.4 : 2.6;
+        if (y > midHK) {
+          // the hip: below it the thigh, above it the pelvis; the middle of the body (the groin and the private parts) stays
+          // with the pelvis
+          let f = smooth(H.y + 2 - y, -2, 9);
+          if (kind === 'skin' || kind === 'fascia') f *= 1 - smooth(x - H.x, 4.5, 7.5);
+          return [PEL, TH, f];
+        }
+        if (y > midKA) return [TH, SH, smooth(K.y - y, -w, w)];
+        return [SH, FT, smooth(A.y - y, -1.4, 1.8)];
+      },
+      locals(v) {
+        for (const q of segs) q.local.identity();
+        if (v.ox || v.ly) turnAbout(H, qAx(Z, D(v.ly)).multiply(qAx(X, D(v.ox))), segs[PEL].local);
+        const qh = qAx(X, -D(v.hf)).multiply(qAx(Z, -D(v.ha))).multiply(qAx(Y, -D(v.hr)));
+        turnAbout(H, qh, segs[TH].local);
+        turnAbout(K, qAx(X, D(v.kf)), segs[SH].local);
+        turnAbout(K, qAx(X, D(v.kf * 0.66)), segs[PAT].local);
+        if (v.qs) { const m = new THREE.Matrix4().makeTranslation(0, 0.8 * v.qs, 0); segs[PAT].local.premultiply(m); }
+        turnAbout(A, qAx(X, -D(v.af)), segs[FT].local);
+      },
+    };
+  },
+};
+
+export const RIGS = { hand: handRig, head: headRig, leg: legRig };

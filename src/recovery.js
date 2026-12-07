@@ -28,6 +28,10 @@ export const EXERCISES = {
   'iso-quad': { name: 'Thigh hold (tendon pain relief)', steps: ['Sit on a leg-extension machine or with a band round the ankle.', 'Push to hold the knee at about 60 degrees, without moving.'], dose: '45 seconds, 5 times, 1 to 2 minutes rest' },
   'lunge': { name: 'Lunges', steps: ['Take a long step forward.', 'Lower the back knee toward the floor, front knee over the ankle.', 'Push back up.'], dose: '10 times each leg, 3 sets' },
   'hop': { name: 'Hopping and landing practice (when cleared)', steps: ['Start with two-leg jumps, landing softly with knees over toes.', 'Progress to hops on the injured leg, then side to side.'], dose: 'Your physiotherapist sets the level' },
+  'side-leg-raise': { name: 'Side-lying leg raise', steps: ['Lie on your side, the sore leg on top, both legs straight.', 'Lift the top leg up and slightly back, toes pointing forward.', 'Lower slowly.'], dose: '12 to 15 times, 3 sets' },
+  'step-down': { name: 'Slow step-downs', steps: ['Stand on a low step on the sore leg, holding a rail.', 'Slowly bend that knee to touch the other heel to the floor, keeping the kneecap over the second toe.', 'Straighten back up.'], dose: '10 times, 3 sets; start with a very low step' },
+  'quad-stretch': { name: 'Front thigh stretch', steps: ['Stand holding a counter.', 'Bend the knee and hold the ankle, bringing the heel toward the buttock, knees together.', 'Keep the back straight.'], dose: 'Hold 30 seconds, 3 times, twice a day' },
+  'ham-stretch': { name: 'Hamstring stretch', steps: ['Lie on your back.', 'Lift the straight leg, holding behind the thigh or with a towel round the foot, until you feel a stretch at the back of the thigh.'], dose: 'Hold 30 seconds, 3 times, twice a day' },
   'walk': { name: 'Walking', steps: ['Walk on flat ground at a comfortable pace.', 'Add a few minutes each day.'], dose: 'Most days; build up to 30 minutes' },
   // ankle and foot
   'ankle-alphabet': { name: 'Ankle alphabet', steps: ['Sit with the foot off the floor.', 'Draw the letters of the alphabet in the air with your big toe.'], dose: '1 to 2 times, 3 times a day' },
@@ -155,6 +159,13 @@ export const PLANS = {
     { name: 'Operation: knee replacement', op: true, when: 'When pain and stiffness limit daily life despite the above', text: 'The worn surfaces are replaced with metal and plastic. Hospital stay is about 1 to 3 days; walking starts the same or next day.' },
     { name: 'After a replacement', op: true, when: 'Weeks 0 to 12', text: 'Bending to at least 90 degrees by 6 weeks and a straight knee are the early goals. Driving at about 6 weeks.', ex: ['ankle-pumps', 'quad-set', 'heel-slide', 'knee-straight', 'slr', 'sit-to-stand', 'bike'] },
     { name: 'Back to activities', when: '3 to 12 months', criteria: ['Walking, cycling, swimming and golf are encouraged', 'Most people avoid running and jumping on a new knee', 'The knee keeps improving for up to a year'] },
+  ] }),
+  kneecapPain: P({ title: 'Kneecap pain (chondromalacia patella, runner\'s knee)', limb: 'leg', stages: [
+    { name: 'What it is', when: 'Weeks to months', text: "Pain around or behind the kneecap with stairs, squatting, kneeling, running or sitting for long with the knees bent. The cartilage under the kneecap can soften (chondromalacia). Often the load went up too fast, or weak hip and thigh muscles let the knee drop inward so the kneecap rubs off its track. Common in runners, jumpers, cyclists and teenagers." },
+    { name: 'Calm it down', when: 'Weeks 0 to 2', text: 'Cut back what hurts for now (less running, no deep squats or kneeling, fewer stairs), not all activity. Ice after activity helps. Kneecap taping, a soft brace or insoles can ease pain in the short term. Exercise in the pain-free range.', ex: ['quad-set', 'slr', 'side-leg-raise', 'clam', 'bridge'] },
+    { name: 'Strengthen hip and knee', when: 'Weeks 2 to 8', text: 'The main treatment: hip and thigh strengthening together, 3 times a week. Squats and steps stay shallow at first (knees bent up to about 45 degrees) and go deeper as pain allows. Pain up to 3 out of 10 during exercise is fine if it settles by the next morning. Stretch the front thigh, hamstrings and calf.', ex: ['clam', 'side-leg-raise', 'bridge', 'mini-squat', 'wall-sit', 'step-down', 'quad-stretch', 'ham-stretch', 'calf-stretch'] },
+    { name: 'Back to running and sport', when: 'Weeks 6 to 12', text: 'Build running back gradually (walk-run, flat ground first, about 10% more a week). A slightly shorter, quicker stride lowers the load on the kneecap. Deeper squats, lunges and jumping come last.', ex: ['step-up', 'lunge', 'balance', 'hop'] },
+    { name: 'Outlook', when: 'Most improve within 6 to 12 weeks', criteria: ['Stairs, squats and running without pain', 'Keep doing the hip and thigh exercises 2 to 3 times a week to stop it coming back', 'An operation is rarely needed'] },
   ] }),
   hipOA: P({ title: 'Hip arthritis', limb: 'leg', both: true, opDefault: false, stages: [
     { name: 'What it is', when: 'Years', text: 'Wear of the hip cartilage. Groin pain and stiffness, trouble with socks and shoes.' },
@@ -320,7 +331,7 @@ const BY_KEY = {
   'patellar-tendon-rupture': 'tendonRupture', 'achilles-rupture': 'tendonRupture', 'distal-biceps-rupture': 'tendonRupture',
   'ankle-sprain': 'ankleSprain', 'high-ankle-sprain': 'ankleSprain', 'achilles-tendinopathy': 'achillesTendinopathy',
   'jumpers-knee': 'patellarTendinopathy', 'plantar-fasciitis': 'plantarFasciitis',
-  'knee-arthritis': 'kneeOA', 'knee-arthritis-early': 'kneeOA', 'knee-arthritis-severe': 'kneeOA', 'knee-replacement': 'kneeOA', 'knee-cartilage-damage': 'kneeOA', 'chondromalacia-patella': 'kneeOA', 'knee-ocd': 'kneeOA',
+  'knee-arthritis': 'kneeOA', 'knee-arthritis-early': 'kneeOA', 'knee-arthritis-severe': 'kneeOA', 'knee-replacement': 'kneeOA', 'knee-cartilage-damage': 'kneeOA', 'chondromalacia-patella': 'kneecapPain', 'knee-ocd': 'kneeOA',
   'hip-arthritis': 'hipOA', 'hip-replacement': 'hipOA', 'hip-labral-tear': 'hipOA', 'hip-fracture': 'hipFracture', 'hip-screws': 'hipFracture',
   'hamstring-strain': 'muscleStrain', 'calf-strain': 'muscleStrain', 'thigh-bruise': 'muscleStrain',
   'hip-dislocation': 'dislocation', 'knee-dislocation': 'dislocation', 'kneecap-dislocation': 'dislocation', 'elbow-dislocation': 'dislocation',

@@ -1,7 +1,7 @@
 // Exercise player (v0.62.0-preview): plays a home exercise on the page's own 3D model, position by position, with the cue,
 // a hold countdown and a repetition count. "Quick look" (for explaining in clinic) shortens the holds; "Follow along" keeps
 // the real hold times so a patient can do it with the model. "See inside" shows bones, tendons and nerves instead of skin.
-import { ANIMS, CAMS, REST, GLOW, fullPose } from './exercise-anims.js';
+import { ANIMS, CAMS, GLOW, fullPose, restOf } from './exercise-anims.js';
 import { EXERCISES } from './recovery.js';
 import * as THREE from 'three';
 
@@ -25,12 +25,14 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
     if (!ex) return;
     const dt = Math.min(0.1, lastT ? (now - lastT) / 1000 : 0); lastT = now;
     glow += (glowTo - glow) * (1 - Math.exp(-dt * 5));
-    const pulse = holdEnd ? 0.8 + 0.2 * Math.sin(now / 240) : 1, g = (0.3 + 0.7 * glow) * pulse;
+    const pulse = holdEnd ? 0.8 + 0.2 * Math.sin(now / 240) : 1;
+    const kf = Math.min(1, Math.max(0.12, (getPose().values.kf || 0) / 90));
     for (const w of ex.work || []) for (const k of w.ids) {
+      const gw = w.by === 'kf' ? kf : glow, g = (0.3 + 0.7 * gw) * pulse;
       const m = meshes[k]; if (!m) continue;
       if (!base.has(m)) { base.set(m, { color: m.material.color.clone(), sheen: m.material.sheen ?? 0 }); if ('sheen' in m.material) m.material.sheen = 0; }
       _c.set(GLOW[w.col]);
-      m.material.color.copy(base.get(m).color).lerp(_c, Math.min(1, 0.6 + 0.4 * glow));
+      m.material.color.copy(base.get(m).color).lerp(_c, Math.min(1, 0.6 + 0.4 * gw));
       m.material.emissive.copy(_c).multiplyScalar(w.col === 'y' ? 0.9 * g : 0.7 * g);
     }
     glowRaf = requestAnimationFrame(paintGlow);
@@ -69,7 +71,7 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
   }
   function moveTo(target, ms, then) {
     cancelAnimationFrame(raf);
-    const pose = getPose(), from = { ...REST, ...pose.values }, t0 = performance.now();
+    const pose = getPose(), from = { ...restOf(ex?.page), ...pose.values }, t0 = performance.now();
     const f = (now) => {
       const t = Math.min(1, (now - t0) / ms), e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
       pose.set(lerpV(from, target, e));
@@ -83,7 +85,7 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
     const a = ANIMS[id], p = a.poses[step];
     render();
     glowTo = p.g ?? 1;
-    moveTo(fullPose(p.p), p.ms || 750, () => {
+    moveTo(fullPose(p.p, ex.page), p.ms || 750, () => {
       if (!playing) return;
       const hold = follow ? p.hold : Math.min(p.hold, QUICK_HOLD);
       holdEnd = performance.now() + hold * 1000; showHold();
@@ -101,7 +103,7 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
   function finish() {
     render();
     glowTo = 0.15;
-    moveTo(fullPose(ANIMS[id].end || {}), 900);
+    moveTo(fullPose(ANIMS[id].end || {}, ex.page), 900);
     const cue = bar.querySelector('.exp-cue'); if (cue) cue.innerHTML = '<b>Done.</b> Press Play to do it again.';
     step = 0; rep = 1;
   }
@@ -134,14 +136,14 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
     // look at the hand where it will be (the forearm turns, so the hand moves), from a side given in the forearm's own frame
     // (x: thumb side, y: toward the fingers, z: palm), in the position named by camAt (else the last one)
     const c = CAMS[a.cam] || CAMS.palm, pose = getPose(), was = pose.values;
-    pose.set(fullPose(a.poses[a.camAt ?? a.poses.length - 1].p));
+    pose.set(fullPose(a.poses[a.camAt ?? a.poses.length - 1].p, a.page));
     const t = new THREE.Vector3(); let n = 0;
-    for (const k of ['capitate', 'metacarpal_3', 'middle_proximal']) { const m = meshes[k]; if (!m) continue; m.updateMatrixWorld(); if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); t.add(m.localToWorld(m.geometry.boundingSphere.center.clone())); n++; }
+    for (const k of a.page === 'leg' ? ['femur', 'tibia'] : ['capitate', 'metacarpal_3', 'middle_proximal']) { const m = meshes[k]; if (!m) continue; m.updateMatrixWorld(); if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); t.add(m.localToWorld(m.geometry.boundingSphere.center.clone())); n++; }
     const fore = meshes.radius; fore?.updateMatrixWorld();
-    const dir = new THREE.Vector3(...c.dir); if (fore) dir.transformDirection(fore.matrixWorld);
+    const dir = new THREE.Vector3(...c.dir); if (fore && !c.world) dir.transformDirection(fore.matrixWorld);
     pose.set(was);
     if (n) t.divideScalar(n); else t.set(...c.target);
-    t.y -= 1; // a little of the forearm too
+    if (a.page !== 'leg') t.y -= 1; // a little of the forearm too
     flyTo(t, dir, c.dist, 900);
     run();
     return true;
@@ -151,8 +153,9 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
     playing = false; stopTimers();
     bar.hidden = true; document.body.classList.remove('ex-playing');
     cancelAnimationFrame(glowRaf); clearGlow(ex);
+    const page = ex.page;
     setView(null); ex = null; id = null;
-    moveTo({ ...REST }, 700, () => getPose().reset());
+    moveTo({ ...restOf(page) }, 700, () => getPose().reset());
     layout?.();
     afterStop?.();
   }

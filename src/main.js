@@ -115,8 +115,15 @@ function ensurePose() {
   pose = createPose(meshes, RIGS[LIMB]);
   pose.patchShaders();
   applySpread();
-  pose.onChange = () => $('#move')?.classList.toggle('on', pose.posed || !!movePanel?.isOpen());
+  pose.onChange = () => { $('#move')?.classList.toggle('on', pose.posed || !!movePanel?.isOpen()); followPrivate(); };
   return pose;
+}
+// the private region follows the pelvis when the leg page's body lies down (exercise player): a box around the moved region
+function followPrivate() {
+  const base = PRIVATE[LIMB]; if (LIMB !== 'leg' || !base || !pose) return;
+  const m = pose.rig.segs[0].local, c = new THREE.Vector3(...base.c).applyMatrix4(m), lo = c.clone(), hi = c.clone(), q = new THREE.Vector3();
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) { q.set(base.c[0] + sx * base.r[0], base.c[1] + sy * base.r[1], base.c[2] + sz * base.r[2]).applyMatrix4(m); lo.min(q); hi.max(q); }
+  modesty.setRegion({ c: c.toArray(), r: hi.sub(lo).multiplyScalar(0.5).toArray() });
 }
 function wirePose() {
   if (!RIGS[LIMB]) return;
@@ -1172,7 +1179,7 @@ function updateHeal() {
 // ---------- exercise player (v0.62): home exercises played on this page's model ----------
 let exPlayer = null, exSaved = null, exCam = null;
 function wireExercises() {
-  if (LIMB !== 'hand' || !RIGS[LIMB]) return;
+  if (!['hand', 'leg'].includes(LIMB) || !RIGS[LIMB]) return;
   exPlayer = mountExercisePlayer({
     getPose: ensurePose, flyTo, meshes,
     beforeStart: () => { closePopovers(); closeDialog(); movePanel?.close(); movePanel?.stopPlay(); select(null); if (!exCam) exCam = { p: camera.position.clone(), t: controls.target.clone() }; },
@@ -1182,7 +1189,7 @@ function wireExercises() {
         if (state.radio) state.radio = false;
         state.xray = false;
         state.exView = { inside: v.inside, targets: new Set(v.targets) };
-        setTissues(v.inside ? ['bone', 'tendon', 'nerve', 'ligament'] : ['skin']);
+        setTissues(v.inside ? (LIMB === 'leg' ? ['bone', 'cartilage', 'tendon', 'ligament'] : ['bone', 'tendon', 'nerve', 'ligament']) : ['skin']);
       } else {
         state.exView = null;
         if (exSaved) { state.peel = exSaved.peel; state.xray = exSaved.xray; setTissues(exSaved.tissues); }

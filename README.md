@@ -560,7 +560,7 @@ for their kind of tissue and body part (src/recovery.js).
 For doctor and physiotherapist review: all of it, in particular the times, return-to-sport criteria, which exercises go with
 which stage, the doses, and the red flags.
 
-## Animated home exercises on the 3D hand (v0.62.0-preview, for therapist review)
+## Animated home exercises on the 3D hand and leg (v0.62.0-preview, for therapist review)
 
 Home exercises now play on the app's own 3D hand, position by position. Open a recovery plan (for example **Carpal tunnel
 syndrome** → **Recovery plan and exercises**), open a stage's exercises and press **▶ Show me on the 3D hand**; on the hand
@@ -579,11 +579,21 @@ page opens the hand page this way).
 - **New hand movements** in the rig (pose-rigs.js): each finger joint on its own (hook, tabletop and straight fists, fingers
   bent back), thumb pulled out, and forearm turning (`fr`). In this model the whole forearm turns about its axis; the radius
   does not roll over the ulna.
+- **Kneecap pain (chondromalacia patella, runner's knee)** on the 3D leg: new recovery plan (calm it down, strengthen hip
+  and knee, back to running, outlook) and 15 animated leg exercises: thigh tightening (the kneecap slides up), straight leg
+  raise, heel slides, side-lying leg raise, clams, bridge, mini squats, wall sit, step-downs, step-ups, front thigh,
+  hamstring and calf stretches, standing leg out to the side, standing hamstring curl. The kneecap glows yellow with the
+  pressure behind it (brighter as the knee bends, so shallow squats show less); working or stretched muscles glow red.
+  These also play from the ACL, meniscus, knee arthritis and other leg plans that use the same exercises.
+- **Leg rig** (`pose-rigs.js` legRig, Move panel on the leg page): hip bend / out / turn, knee bend, ankle, thigh squeeze
+  (kneecap up about 8 mm), and the body lying on the back or side for floor exercises. The kneecap rides round the end of
+  the thigh bone at two thirds of the knee bend. The pelvis stays still, so in standing exercises the foot moves instead
+  of the body, and in the bridge the thigh moves instead of the hips lifting. The private-parts blur follows the pelvis.
 - Files: `src/exercise-anims.js` (positions, holds, worked structures), `src/exercise-player.js`, recovery.js (exercises,
-  plan), main.js (wiring, see-through skin, camera).
+  plans), main.js (wiring, see-through skin, camera, private region).
 - **For review**: every position and cue, hold times and repetitions, the colour meaning, and whether stretches that bend
   the wrist far back belong in a carpal tunnel programme. Thumb to each fingertip is approximate (the thumb comes close but
-  does not always touch). Tested in Chromium only.
+  does not always touch), and the side-lying clam is approximate. Tested in Chromium only.
 
 ## Children's fractures (v0.46.0-preview)
 
@@ -820,7 +830,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
-- v0.62.0-preview: **animated home exercises on the 3D hand**: a player with cues, hold timer, repetitions, Quick look / Follow along and See inside; the worked nerve, tendons or muscles glow yellow or red; full carpal tunnel programme (nerve and tendon gliding, stretches, after-release stages); new finger, thumb and forearm movements in the hand rig. (v0.57 to v0.61 are other open pull requests.)
+- v0.62.0-preview: **animated home exercises on the 3D hand and leg** (carpal tunnel and kneecap pain programmes; moving leg with Move panel): a player with cues, hold timer, repetitions, Quick look / Follow along and See inside; the worked nerve, tendons or muscles glow yellow or red; full carpal tunnel programme (nerve and tendon gliding, stretches, after-release stages); new finger, thumb and forearm movements in the hand rig. (v0.57 to v0.61 are other open pull requests.)
 - v0.56.0-preview: **tendons and ligaments in yellow everywhere** (ligaments lemon, tendons golden), and **in the X-ray view** as yellow outlines with the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.54 was skipped; v0.55 is the heart page.)
 
 - v0.55.0-preview: **heart** (`heart.html`): blocked heart artery to heart attack (pick the artery and where; the muscle it feeds turns short of blood, dies and scars), stent and bypass, narrow aortic valve with TAVI and valve surgery, details for each, and how other organs and the heart affect each other both ways; plus the **vessel and valve check** (`npm run check:vessels`) and the neck arteries drawn in where BodyParts3D leaves a gap (see "Heart" and "Vessel and valve check" above). **For cardiologist review**. (v0.51.0 is "more operations", PR #37; v0.56.0 is PR #39.)
