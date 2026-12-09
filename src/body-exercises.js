@@ -26,9 +26,10 @@ export const bodyNames = (ids) => [...new Set(ids.flatMap((k) => NAMES[k] || [])
 
 // whole-body positions
 const SIT = { hfR: 88, hfL: 88, kfR: 85, kfL: 85, afR: -3, afL: -3, haR: 5, haL: 5, tf: 4 };
-const SUPINE = { ox: -90 };
-const SIDE_LYING = { ox: -90, ly: -90, saL: 150, efL: 70, nt: 0 };
-const ON = { sit: { seat: 0.46, feet: { R: 0, L: 0 } }, stand: { feet: { R: 0, L: 0 } }, mat: { mat: 0.016 } };
+// lying on the back: arms down by the sides, resting on the mat
+const SUPINE = { ox: -88, sfR: -10, sfL: -10 };
+const SIDE_LYING = { ox: -90, ly: -90, saL: 178, efL: 20, nt: 0 };
+const ON = { sit: { seat: 0.46, feet: { R: 0, L: 0 } }, stand: { feet: { R: 0, L: 0 } }, mat: { mat: 0.016, sink: { 0: 0.075 } }, side: { mat: 0.016, noArms: true } };
 // the left arm resting: on the thigh when sitting, by the side otherwise
 const LEFT_ON_LAP = { sfL: 30, efL: 55, fpL: 150, saL: 8 };
 const LEFT_ON_TABLE = { sfL: 25, efL: 75, fpL: 165, saL: 4 };
@@ -64,8 +65,8 @@ const SETUPS = {
   'quad-set': { leg: true, base: { ...SUPINE }, on: ON.mat, props: ['mat'], cam: { at: 'body', dir: [-1, 0.6, 0.25], dist: 3.4 } },
   'slr': { leg: true, base: { ...SUPINE, hfL: 50, kfL: 105, afL: -35 }, on: ON.mat, props: ['mat'], cam: { at: 'body', dir: [-1, 0.55, 0.25], dist: 3.4 } },
   'heel-slide': { leg: true, base: { ...SUPINE }, on: ON.mat, props: ['mat'], cam: { at: 'body', dir: [-1, 0.6, 0.25], dist: 3.4 } },
-  'side-leg-raise': { leg: true, base: { ...SIDE_LYING, hfL: 20, kfL: 35, sfR: 0 }, on: ON.mat, props: ['mat'], cam: { at: 'body', dir: [0.15, 0.6, 1], dist: 3.4 } },
-  'clam': { leg: true, both: true, base: { ...SIDE_LYING }, on: ON.mat, props: ['mat'], cam: { at: 'body', dir: [0.25, 0.8, 1], dist: 4.1 }, keepLeft: true },
+  'side-leg-raise': { leg: true, base: { ...SIDE_LYING, hfL: 20, kfL: 35, sfR: 0 }, on: ON.side, props: ['mat'], cam: { at: 'body', dir: [-1, 0.4, 0.2], dist: 4.8 } },
+  'clam': { leg: true, both: true, base: { ...SIDE_LYING }, on: ON.side, props: ['mat'], cam: { at: 'body', dir: [0.25, 0.8, 1], dist: 4.1 }, keepLeft: true },
   'bridge': { leg: true, both: true, base: { ...SUPINE, sfR: -2, sfL: -2 }, on: ON.mat, props: ['mat'], cam: { at: 'body', dir: [-1, 0.35, 0.2], dist: 3.5 },
     // feet flat on the mat: ankle = knee - hip - 90 when lying on the back
     lift: { 0: { hfR: 50, hfL: 50, kfR: 105, kfL: 105, afR: -35, afL: -35 }, 1: { ox: -116, hfR: -6, hfL: -6, kfR: 104, kfL: 104, afR: -4, afL: -4, sfR: -48, sfL: -48 }, 2: { hfR: 50, hfL: 50, kfR: 105, kfL: 105, afR: -35, afL: -35 } } },
@@ -93,7 +94,7 @@ for (const [id, a] of Object.entries(ANIMS)) {
     // standing knee bends: lean the trunk forward a little, as people do
     if (s.trunk && moved.hfR) p.tf = (p.tf || 0) + moved.hfR * s.trunk;
     if (s.leg && (p.ox || 0) === 0) { delete p.ox; delete p.ly; }
-    if (s.leg && s.base.ox) { p.ox = p.ox ?? s.base.ox; if (s.base.ly) p.ly = s.base.ly; }
+    if (s.leg && s.base.ox) { p.ox = s.base.ox; if (s.base.ly) p.ly = s.base.ly; } // the whole body's own lying tilt, not the leg page's
     if (s.lift?.[i]) Object.assign(p, s.lift[i]);
     return { ...ps, p };
   });

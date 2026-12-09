@@ -234,12 +234,13 @@ export function poseMatrices(rig, v, anchor) {
     let lift = -Infinity; const q = V();
     for (const sp of rig.samples) {
       let h = null;
-      if (anchor.mat != null) h = anchor.mat;
+      if (anchor.mat != null && !(anchor.noArms && sp.seg >= 4 && sp.seg <= 13)) h = anchor.mat; // lying: the body, not the arm under the head, rests on the mat
       if (anchor.feet && sp.tag.startsWith('foot') && anchor.feet[sp.tag.slice(4)] != null) h = anchor.feet[sp.tag.slice(4)];
       if (anchor.seat != null && sp.tag.startsWith('isch')) h = anchor.seat;
       if (h == null) continue;
       q.copy(sp.p).applyMatrix4(M[sp.seg]);
-      lift = Math.max(lift, h + sp.pad - q.y);
+      // sink: soft parts (the buttocks) flatten on a mat, so they may go this far into it
+      lift = Math.max(lift, h + sp.pad - q.y - (anchor.sink?.[sp.seg] || 0));
     }
     if (lift > -Infinity) { _t.makeTranslation(0, lift, 0); for (const m of M) m.premultiply(_t); }
   }
