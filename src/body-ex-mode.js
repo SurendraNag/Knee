@@ -152,10 +152,10 @@ export function mountBodyExercises(api) {
     if (c.at === 'upper') t.lerp(posed(rig, 6, rig.J[7]), 0.2);
     apply(values);
     // keep the body clear of the exercise panel (right side on a computer, bottom on a phone)
-    const dir = V(...c.dir).normalize(), dist = c.dist * (innerWidth < innerHeight ? 1.25 : 1);
+    const dir = V(...c.dir).normalize(), dist = c.dist * (innerWidth < innerHeight ? (api.expage ? 1.9 : 1.25) : 1);
     const right = V(0, 1, 0).cross(dir).normalize(), half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist;
-    if (innerWidth >= 760) t.addScaledVector(right, half * camera.aspect * (420 / innerWidth));
-    else t.y -= half * 0.42;
+    if (innerWidth >= 760) t.addScaledVector(right, half * camera.aspect * ((420 - (api.leftPad?.() || 0)) / innerWidth));
+    else t.y -= half * (api.expage ? 0.14 : 0.42);
     flyTo(t, dir.toArray(), dist);
   }
 
@@ -219,11 +219,21 @@ export function mountBodyExercises(api) {
     for (const id2 of bound) setPosed(packs[id2], true);
     apply(bodyFull(a.poses[0].p));
     document.body.classList.add('ex-body');
+    api.onStart?.(id);
     return player.start(id, opts);
   }
   // back to the explorer: standing, as it was
   function leave() {
     if (!saved) return;
+    api.onStop?.();
+    if (api.expage) { // the Exercises page: back to the body standing, as shown before any exercise
+      cur = null;
+      for (const id of bound) setPosed(packs[id], false);
+      if (props) { scene.remove(props); props = null; }
+      for (const e of extras || []) e.mesh.visible = false;
+      values = { ...BODY_REST };
+      idleView(); api.home(); return;
+    }
     cur = null;
     for (const id of bound) setPosed(packs[id], false);
     if (props) { scene.remove(props); props = null; }
@@ -238,5 +248,19 @@ export function mountBodyExercises(api) {
     applyFocus();
     api.home();
   }
-  return { start, stop: () => player.stop(), isOpen: () => !!cur, prepare, anims: BODY_ANIMS, _debug: () => ({ rig, extras, values }) };
+  // the Exercises page before an exercise is picked: the body standing on the floor, muscles with a real face
+  let floor = null;
+  function idleView() {
+    ui.skinOpacity = SKIN_GHOST;
+    if (packs.skin.skinU) packs.skin.skinU.uHeadSolid.value = 1;
+    for (const id of Object.keys(packs)) { const on = SHOWN.includes(id); if (packs[id].on !== on) setSystem(id, on); }
+    packs.muscles.hidden = new Set();
+    if (!floor) { floor = new THREE.Mesh(new THREE.CircleGeometry(1.5, 64), new THREE.MeshStandardMaterial({ color: 0x1d2835, roughness: 0.95, transparent: true, opacity: 0.85 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.001; scene.add(floor); }
+    applyFocus();
+  }
+  async function idle() {
+    saved ||= { on: Object.fromEntries(Object.entries(packs).map(([k, pk]) => [k, pk.on])), hidden: packs.muscles.hidden, skin: ui.skinOpacity, region: null };
+    await ready(); idleView();
+  }
+  return { idle, start, stop: () => player.stop(), isOpen: () => !!cur, prepare, anims: BODY_ANIMS, _debug: () => ({ rig, extras, values }) };
 }

@@ -722,3 +722,26 @@ body.ex-body .systems, body.ex-body .hint, body.ex-body .regions { display: none
   .ex-player { top: auto; right: 8px; left: 8px; width: auto; bottom: calc(var(--tbh, 64px) + 12px + env(safe-area-inset-bottom)); padding: 10px 12px; gap: 6px; max-height: 46%; }
   .exp-cue { font-size: 16px; min-height: 0; } .exp-tip, .exp-dose { display: none; } .exp-row button { min-height: 36px; padding: 6px 10px; }
 }
+
+/* ---------- Exercises page (exercises.html, v0.62.0-preview) ---------- */
+html[data-page=exercises] .toolbar .regions, html[data-page=exercises] #glass, html[data-page=exercises] #showall, html[data-page=exercises] #bone-btn, html[data-page=exercises] .systems { display: none; }
+.ex-list { position: absolute; left: 16px; top: 112px; bottom: 96px; width: 300px; z-index: 6; display: flex; flex-direction: column; gap: 8px; padding: 12px; overflow: auto;
+  background: rgba(17, 23, 31, 0.92); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; backdrop-filter: blur(8px); }
+.ex-list-head { display: flex; justify-content: space-between; align-items: center; }
+.ex-group h3 { font-size: 13px; margin: 6px 0 6px; color: #9fb3c8; font-weight: 600; }
+.ex-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ex-group button { width: 100%; text-align: left; display: grid; gap: 1px; padding: 8px 10px; border-radius: 10px; border: 1px solid transparent; background: rgba(255, 255, 255, 0.04); color: inherit; cursor: pointer; font: inherit; }
+.ex-group button b { font-size: 14px; font-weight: 600; }
+.ex-group button span { font-size: 12px; color: #9aa8b6; }
+.ex-group button:hover { background: rgba(255, 255, 255, 0.08); }
+.ex-group button[aria-current=true] { border-color: #3d8bfd; background: rgba(61, 139, 253, 0.16); }
+.ex-list-note { font-size: 12px; margin: 4px 0 0; }
+.ex-list.collapsed { bottom: auto; }
+.ex-list.collapsed #ex-groups, .ex-list.collapsed .ex-list-note { display: none; }
+html[data-page=exercises] body.ex-body .systems { display: none; }
+@media (max-width: 760px) {
+  .ex-list { top: 100px; left: 8px; right: 8px; width: auto; bottom: auto; max-height: 52vh; }
+  /* while an exercise plays on a phone, give the body the screen: the player's X brings the list back */
+  html[data-page=exercises] body.ex-playing .ex-list, html[data-page=exercises] body.ex-playing .toolbar { display: none; }
+  html[data-page=exercises] .ex-player { bottom: calc(8px + env(safe-area-inset-bottom)); max-height: 40%; }
+}

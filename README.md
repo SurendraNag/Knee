@@ -578,8 +578,11 @@ to look muscular with the muscles clearly visible.
   darker toward its edges, with the skin only as a faint outline. The worked muscles glow red or yellow as before; the median
   nerve and the roof of the carpal tunnel are drawn on the arm (the whole-body model has neither) and show through.
 - **Real face, no private parts (Suri, Dec 9)**: during exercises the head and neck are solid skin with hair, eyes and lips (no bare skull). The blur of private parts is gone everywhere: instead the genitals are left out of every model (`src/private-off.js` smooths the skin there into a plain, mannequin-like shape; genital organs and pubic hair are hidden), on the Body Explorer, the pain map and the leg and spine pages.
-- **Where**: "Show me on the 3D body" in every recovery plan (the close-up on the hand or leg page stays as a second button),
-  the Exercises menu on the Body Explorer, `body.html?ex=<id>`.
+- **Own page (Suri, Dec 9)**: `exercises.html` ("Home exercises" on the home page) lists every exercise on the left, grouped
+  carpal tunnel / kneecap pain, with where it is done and how many times. Tap one and the standing body plays it; the list
+  stays open on a computer and steps aside on a phone (the player's X brings it back). `exercises.html?ex=<id>` opens one.
+- **Where**: "Show me on the 3D body" in every recovery plan opens the Exercises page (the close-up on the hand or leg page
+  stays as a second button); the Exercises menu on the Body Explorer also goes there.
 - **Limits**: the fingers bend as one (no single-finger or thumb movement on the whole body: use the close-up), the forearm
   turns as a whole, muscles do not bulge, the bridge and quad-stretch hand positions are approximate, the moved body cannot be
   tapped to pick a part. Tested in Chromium only.

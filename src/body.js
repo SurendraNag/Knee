@@ -23,11 +23,13 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 const $ = (s) => document.querySelector(s);
 $('#version').textContent = 'v' + APP_VERSION;
 const qs = new URLSearchParams(location.search);
+// exercises.html (Suri, Dec 9: exercises on a page of their own) runs this same body, with an exercise list instead of the explorer tools
+const EXPAGE = document.documentElement.dataset.page === 'exercises';
 // Male (BodyParts3D as scanned) or female (the same parts fitted into a female body, with female organs)
 const SEX = qs.get('sex') === 'female' ? 'female' : 'male';
 const DIR = SEX === 'female' ? 'body-female/' : 'body/';
 document.documentElement.dataset.sex = SEX;
-document.title = SEX === 'female' ? 'Body Explorer · Female' : 'Body Explorer · Male';
+document.title = EXPAGE ? 'Home exercises' : SEX === 'female' ? 'Body Explorer · Female' : 'Body Explorer · Male';
 for (const b of document.querySelectorAll('[data-sex]')) {
   const on = b.dataset.sex === SEX; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
   b.addEventListener('click', () => { if (on) return; const u = new URL(location.href); if (b.dataset.sex === 'female') u.searchParams.set('sex', 'female'); else u.searchParams.delete('sex'); location.href = u.toString(); });
@@ -348,7 +350,7 @@ function partAt(x, y) {
 }
 // a fingertip is wider than a nerve or vessel: on touch screens the nearest part around the tap counts
 function pick(x, y, touch) {
-  if (exMode?.isOpen()) return; // the moved body is not where the picking copy is
+  if (EXPAGE || exMode?.isOpen()) return; // the moved body is not where the picking copy is
   const near = fingerPick(x, y, touch, partAt);
   if (near) select(near.hit.id, near.hit.i); else select(null);
 }
@@ -459,11 +461,28 @@ addEventListener('resize', setTbh); setTbh();
 // ---------- Exercises on the whole body ----------
 let exMode = null;
 function buildExerciseMenu() {
-  const sel = document.createElement('select'); sel.id = 'ex-pick'; sel.setAttribute('aria-label', 'Show a home exercise on the body');
-  const group = (label, from) => `<optgroup label="${label}">${Object.entries(BODY_ANIMS).filter(([, a]) => a.from === from).map(([id]) => `<option value="${id}">${EXERCISES[id]?.name || id}</option>`).join('')}</optgroup>`;
-  sel.innerHTML = `<option value="">Exercises…</option>${group('Hand and wrist (carpal tunnel)', 'hand')}${group('Knee and hip (kneecap pain)', 'leg')}`;
-  sel.onchange = () => { const id = sel.value; sel.value = ''; if (id) exMode.start(id); };
-  $('#region').after(sel);
+  const GROUPS = [['hand', 'Carpal tunnel: hand and wrist'], ['leg', 'Kneecap pain (chondromalacia patella) and knee']];
+  const WHERE = (a) => (a.on?.seat != null ? 'sitting' : a.on?.mat != null ? 'lying down' : 'standing');
+  if (!EXPAGE) { // the Body Explorer: the menu opens the Exercises page
+    const sel = document.createElement('select'); sel.id = 'ex-pick'; sel.setAttribute('aria-label', 'Show a home exercise on the body');
+    sel.innerHTML = `<option value="">Exercises…</option>${GROUPS.map(([k, label]) => `<optgroup label="${label}">${Object.entries(BODY_ANIMS).filter(([, a]) => a.from === k).map(([id]) => `<option value="${id}">${EXERCISES[id]?.name || id}</option>`).join('')}</optgroup>`).join('')}`;
+    sel.onchange = () => { const id = sel.value; sel.value = ''; if (id) location.href = `./exercises.html${keepParams({ ex: id, sex: SEX === 'female' ? 'female' : null })}`; };
+    $('#region').after(sel);
+    return;
+  }
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  $('#ex-groups').innerHTML = GROUPS.map(([k, label]) => `<section class="ex-group"><h3>${esc(label)}</h3><ul>${Object.entries(BODY_ANIMS).filter(([, a]) => a.from === k)
+    .map(([id, a]) => `<li><button type="button" data-ex="${id}"><b>${esc(EXERCISES[id]?.name || id)}</b><span>${WHERE(a)}${a.reps ? ` · ${a.reps} times` : ''}</span></button></li>`).join('')}</ul></section>`).join('');
+  $('#ex-groups').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ex]'); if (!b) return;
+    exMode.start(b.dataset.ex);
+    const u = new URL(location.href); u.searchParams.set('ex', b.dataset.ex); u.searchParams.delete('paused'); history.replaceState(null, '', u);
+    if (innerWidth < 760) $('#ex-list').classList.add('collapsed');
+  });
+  $('#ex-list-toggle').onclick = () => { const c = $('#ex-list').classList.toggle('collapsed'); $('#ex-list-toggle').textContent = c ? 'Show' : 'Hide'; $('#ex-list-toggle').setAttribute('aria-expanded', String(!c)); };
+}
+function markExercise(id) {
+  for (const b of document.querySelectorAll('#ex-groups [data-ex]')) b.setAttribute('aria-current', String(b.dataset.ex === id));
 }
 
 // ---------- Loop ----------
@@ -484,7 +503,7 @@ function loop(now) {
     info.parts.forEach((p, i) => !p.private && allParts.push({ pack: info.id, i, p, lname: p.name.toLowerCase() }));
   }
   buildSystemsUI();
-  const start = (qs.get('sys') || 'skeleton').split(',').filter((s) => packs[s]);
+  const start = (qs.get('sys') || (EXPAGE ? 'muscles,skin' : 'skeleton')).split(',').filter((s) => packs[s]);
   await Promise.all(start.map((s) => setSystem(s, true)));
   if (qs.has('view')) camera.position.copy(controls.target).add(new THREE.Vector3(...VIEWS[qs.get('view')]).normalize().multiplyScalar(HOME_DIST));
   if (qs.has('region')) { goRegion(qs.get('region')); anim.dur = 1; }
@@ -493,9 +512,11 @@ function loop(now) {
   $('#loading').classList.add('done');
   initEmbed({ name: 'body' });
   exMode = mountBodyExercises({ packs, scene, camera, flyTo, setSystem, loadPack, applyFocus, partColor, modesty, ui, allParts, select,
+    expage: EXPAGE, leftPad: () => (EXPAGE && !$('#ex-list').classList.contains('collapsed') ? 332 : 0), onStart: markExercise, onStop: () => markExercise(null),
     privateRegion: null, keepRegion: SEX === 'female' ? PRIVATE.bodyFemale : PRIVATE.bodyMale, home: () => goRegion('whole'),
     loading: (on, text) => { $('#loading').classList.toggle('done', !on); if (text) $('#loading-text').textContent = text; } });
   buildExerciseMenu();
+  if (EXPAGE) await exMode.idle();
   if (qs.has('ex') && BODY_ANIMS[qs.get('ex')]) await exMode.start(qs.get('ex'), { autoplay: !qs.has('paused') });
   window.__body = { SEX, exMode, modesty, packs, select, setSystem, camera, controls, flyTo, goRegion };
   window.__ready = { loadMs: Math.round(performance.now() - t0) };

@@ -1215,7 +1215,7 @@ function wireExercises() {
 function showExercise(id, close = false) {
   const a = ANIMS[id]; if (!a) return;
   if (close && exPlayer && a.page === LIMB) { exPlayer.start(id); return; }
-  const u = new URL(`${close ? a.page : 'body'}.html`, location.href);
+  const u = new URL(`${close ? a.page : 'exercises'}.html`, location.href);
   u.searchParams.set('ex', id);
   for (const k of ['patient', 'side', 'embed']) if (QS.has(k)) u.searchParams.set(k, QS.get(k));
   location.href = u.toString();
