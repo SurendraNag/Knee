@@ -382,7 +382,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export function exerciseHTML(id, n, { show = false } = {}) {
   const e = EXERCISES[id]; if (!e) return '';
   const a = show && ANIMS[id];
-  return `<li class="rx-ex"><b>${n ? `${n}. ` : ''}${esc(e.name)}</b>${a ? ` <button class="mini rx-show" data-ex="${id}">▶ Show me on the 3D ${a.page}</button>` : ''}<ol>${e.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><span class="rx-dose">${esc(e.dose)}</span></li>`;
+  return `<li class="rx-ex"><b>${n ? `${n}. ` : ''}${esc(e.name)}</b>${a ? ` <button class="mini rx-show" data-ex="${id}">▶ Show me on the 3D body</button> <button class="mini rx-show" data-ex="${id}" data-close="1" title="The same exercise close up on the detailed ${a.page}">Close-up on the ${a.page}</button>` : ''}<ol>${e.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><span class="rx-dose">${esc(e.dose)}</span></li>`;
 }
 // the journey: one row per stage (time, what happens, the exercises for that stage)
 export function journeyHTML(plan, op, { exercises = true } = {}) {

@@ -11,6 +11,10 @@ import { mountSearch, mountNav } from './search.js';
 import { createModesty, modestyButton, REGIONS as PRIVATE } from './modesty.js';
 import { tapStart, isTap, fingerPick, lockPageZoom } from './touch.js';
 import { mountChat } from './chat.js';
+import { skinUniforms, patchSkinning } from './body-rig.js';
+import { mountBodyExercises } from './body-ex-mode.js';
+import { BODY_ANIMS } from './body-exercises.js';
+import { EXERCISES } from './recovery.js';
 import { BONE_LOSS, patchBoneHealth, mountBoneHealth, WEDGES, makeCollapse, wedgeAmount, stageOf, tScoreOf } from './bone-health.js';
 lockPageZoom();
 
@@ -125,6 +129,11 @@ function partColor(p) {
   else if (/lens|cornea|vitreous|chamber/.test(n)) c.set(0xcfe6f2);
   else if (/tendon|aponeurosis/.test(n)) c.set(0xffb81c); // v0.56: tendons golden yellow, ligaments lemon yellow
   else if (/ligament/.test(n)) c.set(0xffd60a);
+  else if (p.system === 'muscular') { // each muscle a slightly different shade, so neighbours stand apart (Suri, Dec 9)
+    let h = 0; for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
+    const k = 0.86 + ((h % 1000) / 1000) * 0.3, hs = (((h >> 10) % 100) / 100 - 0.5) * 0.03;
+    c.offsetHSL(hs, 0.04, 0).multiplyScalar(k);
+  }
   return c;
 }
 
@@ -170,14 +179,17 @@ let manifest;
 const ui = { selected: null, only: false, glass: true };
 
 function makeMaterial(pack) {
-  const isSkin = pack.id === 'skin';
+  const pid = pack.info.id, isSkin = pid === 'skin';
   const mat = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff, roughness: pack.id === 'skeleton' ? 0.62 : pack.id === 'muscles' ? 0.48 : 0.42, metalness: 0,
-    clearcoat: ['organs', 'senses', 'arteries', 'veins'].includes(pack.id) ? 0.5 : 0.15, clearcoatRoughness: 0.4,
-    sheen: pack.id === 'muscles' ? 0.6 : 0, sheenColor: 0xd9776a, sheenRoughness: 0.45,
+    color: 0xffffff, roughness: pid === 'skeleton' ? 0.62 : pid === 'muscles' ? 0.5 : 0.42, metalness: 0,
+    clearcoat: ['organs', 'senses', 'arteries', 'veins'].includes(pid) ? 0.5 : pid === 'muscles' ? 0.3 : 0.15, clearcoatRoughness: 0.4,
+    sheen: pid === 'muscles' ? 0.25 : 0, sheenColor: 0xd9776a, sheenRoughness: 0.45,
     side: THREE.FrontSide, transparent: isSkin, opacity: isSkin ? 0.55 : 1, depthWrite: !isSkin,
   });
+  pack.skinU = skinUniforms(pack.info);
+  const isMuscle = pack.info.id === 'muscles';
   mat.onBeforeCompile = (sh) => {
+    patchSkinning(sh, pack.skinU);
     sh.uniforms.uState = { value: pack.tex }; sh.uniforms.uTexW = { value: pack.tex.image.width };
     sh.uniforms.uSel = { value: -1 }; mat.userData.shader = sh;
     sh.vertexShader = sh.vertexShader
@@ -191,7 +203,12 @@ function makeMaterial(pack) {
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `if (vState.a < 0.1) discard;
         vec4 diffuseColor = vec4( diffuse * vState.rgb, opacity );
         if (vIsSel > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.35, 0.62, 1.0), 0.35);`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vIsSel > 0.5) totalEmissiveRadiance += vec3(0.05, 0.10, 0.20);');
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (vIsSel > 0.5) totalEmissiveRadiance += vec3(0.05, 0.10, 0.20);
+        // exercises: a worked part glows (alpha below 1 = glow amount)
+        if (vState.a < 0.99) totalEmissiveRadiance += diffuseColor.rgb * (1.0 - vState.a) * 1.1;
+        ${isMuscle ? `// muscles: darker toward their edges, so each muscle reads as its own shape
+        { float ndv = abs(dot(normalize(normal), normalize(vViewPosition))); diffuseColor.rgb *= mix(0.42, 1.0, smoothstep(0.05, 0.6, ndv)); }` : ''}`);
   };
   // bone health meter: porous, paler bone (only bone-coloured parts: not cartilage, discs or teeth)
   if (pack.info.id === 'skeleton') patchBoneHealth(mat, { world: true, unit: 0.01, boneOnly: 'step(vState.b + 0.08, vState.r) * step(0.5, vState.g + 0.2)' });
@@ -258,7 +275,7 @@ function applyFocus() {
     const m = pk.mesh.material, sh = m.userData.shader;
     if (sh) sh.uniforms.uSel.value = sel && sel.pack === pk.info.id ? sel.i : -1;
     const skin = pk.info.id === 'skin';
-    m.transparent = glass || skin; m.opacity = glass ? (pk.info.id === 'skeleton' ? 0.14 : 0.05) : skin ? 0.55 : 1; m.depthWrite = !(glass || skin);
+    m.transparent = glass || skin; m.opacity = glass ? (pk.info.id === 'skeleton' ? 0.14 : 0.05) : skin ? (ui.skinOpacity ?? 0.55) : 1; m.depthWrite = !(glass || skin);
     m.needsUpdate = true;
   }
   if (selMesh) { scene.remove(selMesh); selMesh.geometry.dispose(); selMesh = null; }
@@ -320,6 +337,7 @@ function partAt(x, y) {
 }
 // a fingertip is wider than a nerve or vessel: on touch screens the nearest part around the tap counts
 function pick(x, y, touch) {
+  if (exMode?.isOpen()) return; // the moved body is not where the picking copy is
   const near = fingerPick(x, y, touch, partAt);
   if (near) select(near.hit.id, near.hit.i); else select(null);
 }
@@ -337,6 +355,7 @@ function setSysState(id, s) { const b = document.querySelector(`[data-sys="${id}
 async function setSystem(id, on) {
   const pk = packs[id]; pk.on = on;
   if (on && !pk.mesh) await loadPack(id);
+  if (on) exMode?.prepare(pk);
   if (pk.mesh) pk.mesh.visible = on;
   if (!on && ui.selected?.pack === id) select(null);
   setSysState(id, on ? 'on' : 'off');
@@ -427,6 +446,16 @@ bone.onClose(() => $('#bone-btn').setAttribute('aria-pressed', 'false'));
 const setTbh = () => document.documentElement.style.setProperty('--tbh', `${$('.toolbar').offsetHeight}px`);
 addEventListener('resize', setTbh); setTbh();
 
+// ---------- Exercises on the whole body ----------
+let exMode = null;
+function buildExerciseMenu() {
+  const sel = document.createElement('select'); sel.id = 'ex-pick'; sel.setAttribute('aria-label', 'Show a home exercise on the body');
+  const group = (label, from) => `<optgroup label="${label}">${Object.entries(BODY_ANIMS).filter(([, a]) => a.from === from).map(([id]) => `<option value="${id}">${EXERCISES[id]?.name || id}</option>`).join('')}</optgroup>`;
+  sel.innerHTML = `<option value="">Exercises…</option>${group('Hand and wrist (carpal tunnel)', 'hand')}${group('Knee and hip (kneecap pain)', 'leg')}`;
+  sel.onchange = () => { const id = sel.value; sel.value = ''; if (id) exMode.start(id); };
+  $('#region').after(sel);
+}
+
 // ---------- Loop ----------
 const fpsEl = $('#fps'); let frames = 0, fpsT = performance.now();
 if (qs.has('fps')) fpsEl.hidden = false;
@@ -452,7 +481,12 @@ function loop(now) {
   if (qs.has('bone')) { bone.set(Number(qs.get('bone'))); bone.open(); $('#bone-btn').setAttribute('aria-pressed', 'true'); }
   $('#loading').classList.add('done');
   initEmbed({ name: 'body' });
-  window.__body = { SEX, modesty, packs, select, setSystem, camera, controls, flyTo, goRegion };
+  exMode = mountBodyExercises({ packs, scene, camera, flyTo, setSystem, loadPack, applyFocus, partColor, modesty, ui, allParts, select,
+    privateRegion: SEX === 'female' ? PRIVATE.bodyFemale : PRIVATE.bodyMale, home: () => goRegion('whole'),
+    loading: (on, text) => { $('#loading').classList.toggle('done', !on); if (text) $('#loading-text').textContent = text; } });
+  buildExerciseMenu();
+  if (qs.has('ex') && BODY_ANIMS[qs.get('ex')]) await exMode.start(qs.get('ex'), { autoplay: !qs.has('paused') });
+  window.__body = { SEX, exMode, modesty, packs, select, setSystem, camera, controls, flyTo, goRegion };
   window.__ready = { loadMs: Math.round(performance.now() - t0) };
   requestAnimationFrame(loop);
   // warm the muscles in the background so the first toggle is quick

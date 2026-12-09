@@ -11,7 +11,9 @@ const QUICK_HOLD = 1.1; // seconds a position is held in "Quick look"
 
 // deps: getPose() (pose.js api), flyTo(target, dir, dist), meshes, setView({ inside, targets } | null) shows the skin see-through
 // (or the inside) with the worked structures always shown, beforeStart(), afterStop()
-export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeStart, afterStop, layout }) {
+// Optional (the Body Explorer): anims, full(p, a) and rest(a) for its own poses, paint(work, glow, pulse) / unpaint(work) to
+// colour the worked parts, aim(a) to point the camera, extra(id, a) for more HTML in the bar.
+export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeStart, afterStop, layout, anims = ANIMS, full = (p, a) => fullPose(p, a.page), rest = (a) => ({ ...restOf(a?.page) }), paint, unpaint, aim, extra }) {
   const bar = document.createElement('section');
   bar.id = 'ex-player'; bar.className = 'ex-player'; bar.hidden = true; bar.setAttribute('aria-label', 'Exercise');
   document.body.appendChild(bar);
@@ -26,6 +28,7 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
     const dt = Math.min(0.1, lastT ? (now - lastT) / 1000 : 0); lastT = now;
     glow += (glowTo - glow) * (1 - Math.exp(-dt * 5));
     const pulse = holdEnd ? 0.8 + 0.2 * Math.sin(now / 240) : 1;
+    if (paint) { paint(ex.work || [], glow, pulse); glowRaf = requestAnimationFrame(paintGlow); return; }
     const kf = Math.min(1, Math.max(0.12, (getPose().values.kf || 0) / 90));
     for (const w of ex.work || []) for (const k of w.ids) {
       const gw = w.by === 'kf' ? kf : glow, g = (0.3 + 0.7 * gw) * pulse;
@@ -38,13 +41,14 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
     glowRaf = requestAnimationFrame(paintGlow);
   }
   function clearGlow(a) {
+    if (unpaint) { if (a) unpaint(a.work || []); lastT = 0; return; }
     for (const w of a?.work || []) for (const k of w.ids) { const m = meshes[k]; if (!m) continue; m.material.emissive.set(0x000000); if (base.has(m)) { const b = base.get(m); m.material.color.copy(b.color); if ('sheen' in m.material) m.material.sheen = b.sheen; } }
     base.clear(); lastT = 0;
   }
   let raf = 0, timer = 0, holdEnd = 0, tick = 0;
 
   function render() {
-    const a = ANIMS[id], e = EXERCISES[id], p = a.poses[step];
+    const a = anims[id], e = EXERCISES[id], p = a.poses[step];
     bar.innerHTML = `<div class="exp-head"><b>${esc(e?.name || id)}</b><button class="close" data-x="close" aria-label="Stop the exercise">×</button></div>
       <div class="exp-cue" aria-live="polite"><span class="exp-n">${a.poses.length > 1 ? `${step + 1} of ${a.poses.length}` : ''}</span> ${esc(p.say)}</div>
       <div class="exp-meta"><span class="exp-rep">Repetition ${rep} of ${a.reps}</span><span class="exp-hold" id="exp-hold"></span></div>
@@ -58,20 +62,20 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
       </div>
       ${a.work ? `<div class="exp-work">${a.work.map((w) => `<span><i class="exp-sw ${w.col === 'y' ? 'y' : 'r'}"></i>${esc(w.label[0].toUpperCase() + w.label.slice(1))}</span>`).join('')}</div>` : ''}
       ${a.tip ? `<p class="note exp-tip">${esc(a.tip)}</p>` : ''}
-      <p class="note exp-dose">${esc(e?.dose || '')}</p>`;
+      <p class="note exp-dose">${esc(e?.dose || '')}</p>${extra ? extra(id, a) : ''}`;
     showHold();
     layout?.();
   }
   function showHold() {
     const el = bar.querySelector('#exp-hold'); if (!el) return;
-    const p = ANIMS[id].poses[step];
+    const p = anims[id].poses[step];
     if (!p.hold) { el.textContent = ''; return; }
     const left = holdEnd ? Math.max(0, Math.ceil((holdEnd - performance.now()) / 1000)) : null;
     el.textContent = follow ? `Hold ${left == null ? p.hold : left} s` : `Hold ${p.hold} s${p.hold > QUICK_HOLD ? ' (shortened here)' : ''}`;
   }
   function moveTo(target, ms, then) {
     cancelAnimationFrame(raf);
-    const pose = getPose(), from = { ...restOf(ex?.page), ...pose.values }, t0 = performance.now();
+    const pose = getPose(), from = { ...rest(ex), ...pose.values }, t0 = performance.now();
     const f = (now) => {
       const t = Math.min(1, (now - t0) / ms), e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
       pose.set(lerpV(from, target, e));
@@ -82,10 +86,10 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
   // go to the current position, hold, then on to the next (when playing)
   function run() {
     clearTimeout(timer); clearInterval(tick); holdEnd = 0;
-    const a = ANIMS[id], p = a.poses[step];
+    const a = anims[id], p = a.poses[step];
     render();
     glowTo = p.g ?? 1;
-    moveTo(fullPose(p.p, ex.page), p.ms || 750, () => {
+    moveTo(full(p.p, ex), p.ms || 750, () => {
       if (!playing) return;
       const hold = follow ? p.hold : Math.min(p.hold, QUICK_HOLD);
       holdEnd = performance.now() + hold * 1000; showHold();
@@ -94,7 +98,7 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
     });
   }
   function advance() {
-    const a = ANIMS[id];
+    const a = anims[id];
     if (step < a.poses.length - 1) step++;
     else if (rep < a.reps) { rep++; step = 0; }
     else { playing = false; finish(); return; }
@@ -103,7 +107,7 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
   function finish() {
     render();
     glowTo = 0.15;
-    moveTo(fullPose(ANIMS[id].end || {}, ex.page), 900);
+    moveTo(full(anims[id].end || anims[id].poses[0].p, ex), 900);
     const cue = bar.querySelector('.exp-cue'); if (cue) cue.innerHTML = '<b>Done.</b> Press Play to do it again.';
     step = 0; rep = 1;
   }
@@ -114,7 +118,7 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
   }
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    const x = b.dataset.x, a = ANIMS[id];
+    const x = b.dataset.x, a = anims[id];
     if (x === 'close') return stop();
     if (x === 'play') { playing = !playing; if (playing) run(); else { stopTimers(); render(); } return; }
     if (x === 'prev' || x === 'next') {
@@ -126,13 +130,14 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
   });
 
   function start(exId, { autoplay = true } = {}) {
-    const a = ANIMS[exId]; if (!a) return false;
+    const a = anims[exId]; if (!a) return false;
     beforeStart?.();
     clearGlow(ex); stopTimers();
     ex = a; id = exId; step = 0; rep = 1; playing = autoplay; glow = 0;
     cancelAnimationFrame(glowRaf); glowRaf = requestAnimationFrame(paintGlow);
     bar.hidden = false; document.body.classList.add('ex-playing');
     setInside(inside);
+    if (aim) { aim(a); run(); return true; }
     // look at the hand where it will be (the forearm turns, so the hand moves), from a side given in the forearm's own frame
     // (x: thumb side, y: toward the fingers, z: palm), in the position named by camAt (else the last one)
     const c = CAMS[a.cam] || CAMS.palm, pose = getPose(), was = pose.values;
@@ -153,9 +158,9 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
     playing = false; stopTimers();
     bar.hidden = true; document.body.classList.remove('ex-playing');
     cancelAnimationFrame(glowRaf); clearGlow(ex);
-    const page = ex.page;
+    const was = ex;
     setView(null); ex = null; id = null;
-    moveTo({ ...restOf(page) }, 700, () => getPose().reset());
+    moveTo(rest(was), 700, () => getPose().reset());
     layout?.();
     afterStop?.();
   }

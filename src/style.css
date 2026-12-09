@@ -716,6 +716,8 @@ html.xray-soft .xsoft-key { display: flex; }
 body.ex-playing #move-panel, body.ex-playing #injury, body.ex-playing #info, body.ex-playing #pt-story { display: none; }
 @media print { .rx-show { display: none; } }
 body.ex-playing #chat-fab, body.ex-playing .chat-fab { display: none; }
+body.ex-body .systems, body.ex-body .hint, body.ex-body .regions { display: none; }
+.exp-close { margin: 8px 0 0; }
 @media (max-width: 760px) {
   .ex-player { top: auto; right: 8px; left: 8px; width: auto; bottom: calc(var(--tbh, 64px) + 12px + env(safe-area-inset-bottom)); padding: 10px 12px; gap: 6px; max-height: 46%; }
   .exp-cue { font-size: 16px; min-height: 0; } .exp-tip, .exp-dose { display: none; } .exp-row button { min-height: 36px; padding: 6px 10px; }

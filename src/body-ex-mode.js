@@ -1,0 +1,239 @@
+// Exercises on the whole body (v0.62.0-preview): poses the Body Explorer (body-rig.js), puts in a chair, table, wall, step or
+// mat, colours the worked muscles yellow or red, and plays the exercise with the same player as the hand and leg pages.
+import * as THREE from 'three';
+import { buildBodyRig, bindPack, poseMatrices, posed, sample, BODY_REST, NSEG } from './body-rig.js';
+import { BODY_ANIMS, bodyFull } from './body-exercises.js';
+import { GLOW } from './exercise-anims.js';
+import { mountExercisePlayer } from './exercise-player.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+// what is shown while an exercise plays: the muscles, with the skin as a faint outline (Suri, Dec 9: "make the body look
+// muscular and the muscles cleanly visible"); "See inside" shows the bones with only the worked muscles
+const SHOWN = ['muscles', 'skeleton', 'joints', 'skin'];
+const SKIN_GHOST = 0.12;
+
+export function mountBodyExercises(api) {
+  const { packs, scene, camera, flyTo, setSystem, applyFocus, partColor, modesty, privateRegion, ui, allParts, loading } = api;
+  let rig = null, values = { ...BODY_REST }, cur = null, saved = null, props = null, extras = null;
+  const bound = new Set();
+  const byName = new Map(); // part name -> [{ pack, i }]
+  const findParts = (n) => {
+    if (!byName.size) for (const a of allParts) { if (!byName.has(a.p.name)) byName.set(a.p.name, []); byName.get(a.p.name).push({ pack: a.pack, i: a.i }); }
+    return byName.get(n) || [];
+  };
+
+  // ---------- getting the body ready ----------
+  function prepare(pk) {
+    if (!rig || !pk?.mesh || bound.has(pk.info.id)) return;
+    const seg = bindPack(pk, rig, { keep: privateRegion });
+    pk.mesh.geometry.setAttribute('aSeg', new THREE.BufferAttribute(seg, 4, false));
+    pk.mesh.frustumCulled = false;
+    bound.add(pk.info.id);
+    if (cur) setPosed(pk, true);
+  }
+  function setPosed(pk, on) { const U = pk.skinU; if (!U) return; U.uPosed.value = on ? 1 : 0; }
+  async function ready() {
+    for (const id of SHOWN) if (!packs[id].mesh) await api.loadPack(id);
+    if (!rig) {
+      loading?.(true, 'Getting the body ready to move…'); await new Promise((r) => setTimeout(r, 30));
+      rig = buildBodyRig(packs.skeleton);
+      extras = makeExtras();
+    }
+    for (const pk of Object.values(packs)) if (pk.mesh) prepare(pk);
+    loading?.(false);
+  }
+
+  // ---------- the median nerve and the roof of the carpal tunnel (not in the whole-body model): drawn here ----------
+  function makeExtras() {
+    const P = rig.pts, s = 'R', sh = P.sh[s], el = P.elb[s], wr = P.wr[s], mc = P.mcp[s];
+    const med = V(0.018, 0, 0); // toward the body (right arm)
+    const path = new THREE.CatmullRomCurve3([
+      sh.clone().lerp(el, 0.45).add(V(0.02, 0, 0.014)), el.clone().add(med.clone().multiplyScalar(0.7)).add(V(0, 0.012, 0.02)),
+      el.clone().lerp(wr, 0.5).add(V(0.004, 0, 0.013)), wr.clone().add(V(0.001, 0.014, 0.014)), wr.clone().add(V(0, -0.008, 0.013)), mc.clone().add(V(0.002, 0.012, 0.011)),
+    ]);
+        // drawn through the muscles over it, so the nerve can be followed from elbow to palm
+    const seeThrough = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, depthTest: false, transparent: true, opacity: 0.92 });
+    const nerve = new THREE.Mesh(new THREE.TubeGeometry(path, 90, 0.0032, 8, false), seeThrough(0xf0cf63));
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.022, 0.004), seeThrough(0xdfe6ea));
+    roof.geometry.translate(wr.x, wr.y - 0.006, wr.z + 0.018);
+    const out = [];
+    for (const [key, m] of [['@median', nerve], ['@retinaculum', roof]]) {
+      const g = m.geometry, rest = g.attributes.position.array.slice();
+      const seg = bindPack({ info: { id: key, parts: [] }, world: rest }, rig);
+      m.renderOrder = 12; m.visible = false; scene.add(m);
+      out.push({ key, mesh: m, rest, seg, base: m.material.color.clone() });
+    }
+    return out;
+  }
+  const _a = V(), _b = V();
+  function skinExtras() {
+    for (const e of extras || []) {
+      const pos = e.mesh.geometry.attributes.position, A = pos.array;
+      for (let i = 0; i < A.length / 3; i++) {
+        _a.fromArray(e.rest, i * 3); _b.copy(_a);
+        _a.applyMatrix4(rig.M[e.seg[i * 4]]); _b.applyMatrix4(rig.M[e.seg[i * 4 + 1]]);
+        _a.lerp(_b, e.seg[i * 4 + 2] / 255).toArray(A, i * 3);
+      }
+      pos.needsUpdate = true; e.mesh.geometry.computeVertexNormals(); e.mesh.geometry.computeBoundingSphere();
+    }
+  }
+
+  // ---------- posing ----------
+  function apply(v) {
+    if (!cur) return;
+    values = { ...BODY_REST, ...v };
+    poseMatrices(rig, values, cur?.on);
+    for (const pk of Object.values(packs)) {
+      if (!pk.skinU) continue;
+      for (let s = 0; s < NSEG; s++) pk.skinU.uBones.value[s].copy(rig.M[s]);
+    }
+    skinExtras();
+    followPrivate();
+  }
+  // the blurred private region moves with the pelvis
+  function followPrivate() {
+    const base = privateRegion; if (!base) return;
+    const m = rig.M[0], lo = V(Infinity, Infinity, Infinity), hi = V(-Infinity, -Infinity, -Infinity), q = V();
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) { q.set(base.c[0] + sx * base.r[0], base.c[1] + sy * base.r[1], base.c[2] + sz * base.r[2]).applyMatrix4(m); lo.min(q); hi.max(q); }
+    modesty.setRegion({ c: lo.clone().add(hi).multiplyScalar(0.5).toArray(), r: hi.sub(lo).multiplyScalar(0.5).toArray() });
+  }
+  const poseApi = { get values() { return values; }, set: (v) => apply(v), reset: () => apply(values), posed: true };
+
+  // ---------- props: floor, chair, table, wall, step, mat ----------
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.7 }), pale = new THREE.MeshStandardMaterial({ color: 0x9aa7b4, roughness: 0.85 });
+  const box = (g, w, h, d, x, y, z, mat = wood) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); g.add(m); return m; };
+  function chair(g, x, z, face = 1, back = true) {
+    const top = 0.46, w = 0.46, d = 0.44;
+    box(g, w, 0.035, d, x, top - 0.0175, z);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.035, top - 0.035, 0.035, x + sx * (w / 2 - 0.03), (top - 0.035) / 2, z + sz * (d / 2 - 0.03));
+    if (back) { const bz = z - face * (d / 2 - 0.02); box(g, w, 0.46, 0.03, x, top + 0.23, bz); }
+  }
+  function buildProps(a) {
+    const g = new THREE.Group(); g.name = 'exercise-props';
+    // floor
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(1.5, 64), new THREE.MeshStandardMaterial({ color: 0x1d2835, roughness: 0.95, transparent: true, opacity: 0.85 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = -0.001; g.add(floor);
+    // measure the body in the position the camera looks at (and the extremes over all positions)
+    const at = a.camAt ?? a.poses.length - 1;
+    const poseAt = (i) => poseMatrices(rig, bodyFull(a.poses[i].p), a.on);
+    const all = [];
+    a.poses.forEach((p, i) => { poseAt(i); all.push({ elb: sample(rig, 'elbowR')[0], isch: sample(rig, 'ischR').concat(sample(rig, 'ischL')), back: rig.samples.filter((s) => s.seg <= 3 && s.tag === 'all').map((s) => posed(rig, s.seg, s.p)), hands: [posed(rig, 6, rig.J[7]), posed(rig, 11, rig.J[12])], wrist: posed(rig, 5, rig.J[6]), body: rig.samples.map((s) => posed(rig, s.seg, s.p)), footR: posed(rig, 16, rig.J[16]) }); });
+    const A = all[at];
+    for (const k of a.props || []) {
+      if (k === 'chair') { const z = (A.isch[0].z + A.isch[1].z) / 2 + 0.12; chair(g, 0, z); }
+      if (k === 'table') {
+        const top = Math.min(...all.map((x) => x.elb.y)) - 0.012, near = Math.min(Math.max(...A.isch.map((p) => p.z)) + 0.3, A.elb.z - 0.1);
+        const far = a.id === 'wrist-rom' || a.tableEdge ? A.wrist.z - 0.012 : near + 0.75, w = 1.1, d = far - near;
+        box(g, w, 0.03, d, 0, top - 0.015, (near + far) / 2);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.04, top - 0.03, 0.04, sx * (w / 2 - 0.04), (top - 0.03) / 2, (near + far) / 2 + sz * (d / 2 - 0.04));
+      }
+      if (k === 'chairSide') { const h = A.hands[1]; chair(g, h.x + 0.02, h.z - 0.18, 1); }
+      if (k === 'wall') { const z = Math.min(...all.flatMap((x) => x.back.map((p) => p.z))) - 0.01; box(g, 2.2, 2.3, 0.05, 0, 1.15, z - 0.025, pale); }
+      if (k === 'wallFront') { const z = Math.max(...all.flatMap((x) => x.hands.map((p) => p.z))) + 0.035; box(g, 2.2, 2.3, 0.05, 0, 1.15, z + 0.025, pale); }
+      if (k === 'step') { const f = A.footR; box(g, 0.42, 0.15, 0.36, f.x, 0.075, f.z + 0.05, pale); }
+      if (k === 'mat') {
+        const lo = V(Infinity, 0, Infinity), hi = V(-Infinity, 0, -Infinity);
+        for (const x of all) for (const p of x.body) { lo.min(p); hi.max(p); }
+        const mat = new THREE.MeshStandardMaterial({ color: 0x2f7d74, roughness: 0.9 });
+        box(g, Math.max(0.7, hi.x - lo.x + 0.2), 0.014, hi.z - lo.z + 0.3, (lo.x + hi.x) / 2, 0.007, (lo.z + hi.z) / 2, mat);
+      }
+    }
+    poseAt(at);
+    return g;
+  }
+
+  // ---------- camera ----------
+  function aim(a) {
+    const c = a.bcam, at = a.camAt ?? a.poses.length - 1;
+    poseMatrices(rig, bodyFull(a.poses[at].p), a.on);
+    let t;
+    // 'upper': the whole body, a little toward the hands; 'body': the whole body
+    { const lo = V(Infinity, Infinity, Infinity), hi = V(-Infinity, -Infinity, -Infinity); for (const s of rig.samples) { const p = posed(rig, s.seg, s.p); lo.min(p); hi.max(p); } t = lo.add(hi).multiplyScalar(0.5); }
+    if (c.at === 'upper') t.lerp(posed(rig, 6, rig.J[7]), 0.2);
+    apply(values);
+    // keep the body clear of the exercise panel (right side on a computer, bottom on a phone)
+    const dir = V(...c.dir).normalize(), dist = c.dist * (innerWidth < innerHeight ? 1.25 : 1);
+    const right = V(0, 1, 0).cross(dir).normalize(), half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist;
+    if (innerWidth >= 760) t.addScaledVector(right, half * camera.aspect * (420 / innerWidth));
+    else t.y -= half * 0.42;
+    flyTo(t, dir.toArray(), dist);
+  }
+
+  // ---------- the worked parts glow ----------
+  const _c = new THREE.Color();
+  function paint(work, glow, pulse) {
+    for (const w of work) {
+      const gw = w.by === 'kf' ? Math.min(1, Math.max(0.12, (values.kfR || 0) / 90)) : glow, g = Math.min(1, (0.3 + 0.7 * gw) * pulse);
+      _c.set(GLOW[w.col]);
+      for (const n of w.names) {
+        if (n[0] === '@') { const e = extras?.find((x) => x.key === n); if (!e) continue; e.mesh.material.color.copy(e.base).lerp(_c, Math.min(1, 0.6 + 0.4 * gw)); e.mesh.material.emissive = _c.clone().multiplyScalar(0.8 * g); continue; }
+        for (const { pack, i } of findParts(n)) {
+          const pk = packs[pack]; if (!pk.state) continue;
+          const base = partColor(pk.info.parts[i]), k = Math.min(1, 0.6 + 0.4 * gw);
+          pk.state[i * 4] = 255 * (base.r + (_c.r - base.r) * k); pk.state[i * 4 + 1] = 255 * (base.g + (_c.g - base.g) * k); pk.state[i * 4 + 2] = 255 * (base.b + (_c.b - base.b) * k);
+          if (pk.state[i * 4 + 3] !== 0) pk.state[i * 4 + 3] = 255 - Math.round(200 * g);
+          pk.tex.needsUpdate = true;
+        }
+      }
+    }
+  }
+  function unpaint(work) {
+    for (const w of work) for (const n of w.names) {
+      if (n[0] === '@') { const e = extras?.find((x) => x.key === n); if (e) { e.mesh.material.color.copy(e.base); e.mesh.material.emissive.set(0); } continue; }
+      for (const { pack, i } of findParts(n)) { const pk = packs[pack], c = partColor(pk.info.parts[i]); pk.state[i * 4] = c.r * 255; pk.state[i * 4 + 1] = c.g * 255; pk.state[i * 4 + 2] = c.b * 255; pk.state[i * 4 + 3] = 255; pk.tex.needsUpdate = true; }
+    }
+    applyFocus();
+  }
+
+  // ---------- what is shown ----------
+  function setView(v) {
+    if (!v) return;
+    const targets = new Set(cur ? cur.work.flatMap((w) => w.names) : []);
+    ui.skinOpacity = SKIN_GHOST;
+    for (const id of Object.keys(packs)) { const on = v.inside ? ['muscles', 'skeleton', 'joints'].includes(id) : SHOWN.includes(id); if (packs[id].on !== on) setSystem(id, on); }
+    const mus = packs.muscles;
+    mus.hidden = new Set();
+    if (v.inside) mus.info.parts.forEach((p, i) => { if (!targets.has(p.name)) mus.hidden.add(i); });
+    const needsNerve = [...targets].some((n) => n === '@median'), needsRoof = [...targets].some((n) => n === '@retinaculum');
+    for (const e of extras || []) e.mesh.visible = (e.key === '@median' && needsNerve) || (e.key === '@retinaculum' && needsRoof);
+    applyFocus();
+  }
+
+  const player = mountExercisePlayer({
+    getPose: () => poseApi, flyTo: (t, d, dist) => flyTo(t, d, dist), meshes: {}, setView, anims: BODY_ANIMS,
+    full: (p) => bodyFull(p), rest: (a) => bodyFull(a?.poses?.[0]?.p || {}), paint, unpaint, aim,
+    beforeStart: () => {}, afterStop: () => leave(),
+    extra: (id, a) => `<p class="exp-close"><a class="btnlink" href="./${a.from}.html?ex=${id}">Close-up on the 3D ${a.from}</a></p>`,
+  });
+
+  async function start(id, opts) {
+    const a = BODY_ANIMS[id]; if (!a) return false;
+    if (!saved) saved = { on: Object.fromEntries(Object.entries(packs).map(([k, pk]) => [k, pk.on])), hidden: packs.muscles.hidden, skin: ui.skinOpacity, region: privateRegion };
+    api.select(null);
+    await ready();
+    cur = { ...a, id };
+    if (props) scene.remove(props);
+    props = buildProps(cur); scene.add(props);
+    for (const id2 of bound) setPosed(packs[id2], true);
+    apply(bodyFull(a.poses[0].p));
+    document.body.classList.add('ex-body');
+    return player.start(id, opts);
+  }
+  // back to the explorer: standing, as it was
+  function leave() {
+    if (!saved) return;
+    cur = null;
+    for (const id of bound) setPosed(packs[id], false);
+    if (props) { scene.remove(props); props = null; }
+    for (const e of extras || []) e.mesh.visible = false;
+    packs.muscles.hidden = saved.hidden || new Set();
+    ui.skinOpacity = saved.skin;
+    for (const [k, on] of Object.entries(saved.on)) if (packs[k].on !== on) setSystem(k, on);
+    modesty.setRegion(saved.region);
+    saved = null; values = { ...BODY_REST };
+    document.body.classList.remove('ex-body');
+    applyFocus();
+    api.home();
+  }
+  return { start, stop: () => player.stop(), isOpen: () => !!cur, prepare, anims: BODY_ANIMS, _debug: () => ({ rig, extras, values }) };
+}
