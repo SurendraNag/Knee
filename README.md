@@ -560,6 +560,29 @@ for their kind of tissue and body part (src/recovery.js).
 For doctor and physiotherapist review: all of it, in particular the times, return-to-sport criteria, which exercises go with
 which stage, the doses, and the red flags.
 
+## Home exercises on the whole body (v0.62.0-preview, for therapist review)
+
+Suri asked (Dec 9) for the exercises to play on the full body, sitting, standing or lying, not one body part, and for the body
+to look muscular with the muscles clearly visible.
+
+- **Body Explorer moves**: `src/body-rig.js` measures 20 joint centres from the model's own bones (hips, knees, ankles,
+  shoulders, elbows, wrists, knuckles, finger middle joints, L5/S1, T12/L1, C5/C6) and skins every pack on the GPU (each vertex
+  follows one segment, or a blend of two across a joint; bones follow their own segment whole). Pose values: trunk bend/side
+  bend/turn, neck, lying on the back or side, and per side shoulder, elbow, forearm turn, wrist, fingers, hip, knee, ankle.
+  The body is set on the floor, the seat or the mat from its own resting points (heels, balls of the feet, sitting bones, back).
+- **Props**: floor, chair, table (set at elbow height), wall (behind or in front), step (15 cm) and mat (`src/body-ex-mode.js`).
+- **All 25 exercises** (`src/body-exercises.js`): carpal tunnel ones sitting at a table or standing, kneecap ones lying,
+  side-lying or standing. The hand or leg movement of each exercise is carried over to the right arm or leg; the rest of the
+  body is placed by hand per exercise (left arm resting, other leg bent, trunk lean in squats).
+- **Muscular look**: while an exercise plays, the muscles are the main layer, each muscle a slightly different shade and
+  darker toward its edges, with the skin only as a faint outline. The worked muscles glow red or yellow as before; the median
+  nerve and the roof of the carpal tunnel are drawn on the arm (the whole-body model has neither) and show through.
+- **Where**: "Show me on the 3D body" in every recovery plan (the close-up on the hand or leg page stays as a second button),
+  the Exercises menu on the Body Explorer, `body.html?ex=<id>`.
+- **Limits**: the fingers bend as one (no single-finger or thumb movement on the whole body: use the close-up), the forearm
+  turns as a whole, muscles do not bulge, the bridge and quad-stretch hand positions are approximate, the moved body cannot be
+  tapped to pick a part. Tested in Chromium only.
+
 ## Animated home exercises on the 3D hand and leg (v0.62.0-preview, for therapist review)
 
 Home exercises now play on the app's own 3D hand, position by position. Open a recovery plan (for example **Carpal tunnel
@@ -830,7 +853,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
-- v0.62.0-preview: **animated home exercises on the 3D hand and leg** (carpal tunnel and kneecap pain programmes; moving leg with Move panel): a player with cues, hold timer, repetitions, Quick look / Follow along and See inside; the worked nerve, tendons or muscles glow yellow or red; full carpal tunnel programme (nerve and tendon gliding, stretches, after-release stages); new finger, thumb and forearm movements in the hand rig. (v0.57 to v0.61 are other open pull requests.)
+- v0.62.0-preview: **animated home exercises on the 3D hand and leg** (carpal tunnel and kneecap pain programmes; moving leg with Move panel): a player with cues, hold timer, repetitions, Quick look / Follow along and See inside; the worked nerve, tendons or muscles glow yellow or red; full carpal tunnel programme (nerve and tendon gliding, stretches, after-release stages); new finger, thumb and forearm movements in the hand rig. Also on the **whole body** (Body Explorer sits, stands and lies down, with chair, table, wall, step and mat; muscular look). (v0.57 to v0.61 are other open pull requests.)
 - v0.56.0-preview: **tendons and ligaments in yellow everywhere** (ligaments lemon, tendons golden), and **in the X-ray view** as yellow outlines with the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.54 was skipped; v0.55 is the heart page.)
 
 - v0.55.0-preview: **heart** (`heart.html`): blocked heart artery to heart attack (pick the artery and where; the muscle it feeds turns short of blood, dies and scars), stent and bypass, narrow aortic valve with TAVI and valve surgery, details for each, and how other organs and the heart affect each other both ways; plus the **vessel and valve check** (`npm run check:vessels`) and the neck arteries drawn in where BodyParts3D leaves a gap (see "Heart" and "Vessel and valve check" above). **For cardiologist review**. (v0.51.0 is "more operations", PR #37; v0.56.0 is PR #39.)
