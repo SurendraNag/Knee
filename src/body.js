@@ -12,6 +12,7 @@ import { createModesty, modestyButton, REGIONS as PRIVATE } from './modesty.js';
 import { tapStart, isTap, fingerPick, lockPageZoom } from './touch.js';
 import { mountChat } from './chat.js';
 import { skinUniforms, patchSkinning } from './body-rig.js';
+import { flattenPrivate, GENITAL as NO_SHOW } from './private-off.js';
 import { mountBodyExercises } from './body-ex-mode.js';
 import { BODY_ANIMS } from './body-exercises.js';
 import { EXERCISES } from './recovery.js';
@@ -187,22 +188,25 @@ function makeMaterial(pack) {
     side: THREE.FrontSide, transparent: isSkin, opacity: isSkin ? 0.55 : 1, depthWrite: !isSkin,
   });
   pack.skinU = skinUniforms(pack.info);
+  pack.skinU.uHeadSolid = { value: 0 }; // exercises: the face and head as solid skin, the rest a faint outline
   const isMuscle = pack.info.id === 'muscles';
   mat.onBeforeCompile = (sh) => {
     patchSkinning(sh, pack.skinU);
     sh.uniforms.uState = { value: pack.tex }; sh.uniforms.uTexW = { value: pack.tex.image.width };
     sh.uniforms.uSel = { value: -1 }; mat.userData.shader = sh;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aPart; uniform sampler2D uState; uniform float uTexW; uniform float uSel; varying vec4 vState; varying float vIsSel;')
+      .replace('#include <common>', '#include <common>\nattribute float aPart; uniform sampler2D uState; uniform float uTexW; uniform float uSel; varying vec4 vState; varying float vIsSel; varying float vHead;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         float pi = aPart; vec2 uvS = vec2((mod(pi, uTexW) + 0.5) / uTexW, (floor(pi / uTexW) + 0.5) / float(textureSize(uState, 0).y));
         vState = texture2D(uState, uvS); vIsSel = abs(pi - uSel) < 0.5 ? 1.0 : 0.0;
+        vHead = (abs(aSeg.x - 3.0) < 0.5 ? 1.0 - aSeg.z / 255.0 : 0.0) + (abs(aSeg.y - 3.0) < 0.5 ? aSeg.z / 255.0 : 0.0);
         if (vState.a < 0.1) transformed = vec3(0.0);`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vState; varying float vIsSel;')
+      .replace('#include <common>', '#include <common>\nvarying vec4 vState; varying float vIsSel; varying float vHead; uniform float uHeadSolid;')
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `if (vState.a < 0.1) discard;
         vec4 diffuseColor = vec4( diffuse * vState.rgb, opacity );
-        if (vIsSel > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.35, 0.62, 1.0), 0.35);`)
+        if (vIsSel > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.35, 0.62, 1.0), 0.35);
+        diffuseColor.a = mix(diffuseColor.a, 1.0, uHeadSolid * smoothstep(0.35, 0.9, vHead));`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if (vIsSel > 0.5) totalEmissiveRadiance += vec3(0.05, 0.10, 0.20);
         // exercises: a worked part glows (alpha below 1 = glow amount)
@@ -229,7 +233,14 @@ async function loadPack(id) {
   pk.loading = (async () => {
     const info = pk.info, buf = await fetchPack(info), L = info.layout;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Uint16Array(buf, L.pos, info.nv * 3), 3, true));
+    const q16 = new Uint16Array(buf, L.pos, info.nv * 3);
+    if (id === 'skin') { // no private parts: smooth the skin there (in metres, then back)
+      const P = new Float32Array(info.nv * 3), sz = info.max.map((v, a) => v - info.min[a]);
+      for (let i = 0; i < P.length; i++) P[i] = info.min[i % 3] + (q16[i] / 65535) * sz[i % 3];
+      flattenPrivate(P, { N: new Int8Array(buf, L.nrm, info.nv * 3), nScale: 127 });
+      for (let i = 0; i < P.length; i++) q16[i] = Math.round(Math.min(1, Math.max(0, (P[i] - info.min[i % 3]) / sz[i % 3])) * 65535);
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(q16, 3, true));
     g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(buf, L.nrm, info.nv * 3), 3, true));
     g.setAttribute('aPart', new THREE.BufferAttribute(new Uint16Array(buf, L.pid, info.nv), 1, false));
     const local = new Uint16Array(buf, L.idx, info.nt * 3), idx = new Uint32Array(info.nt * 3);
@@ -258,7 +269,7 @@ function partState(pk) {
 function refreshVisibility(pk) {
   const sel = ui.selected;
   pk.info.parts.forEach((p, i) => {
-    let vis = !pk.hidden.has(i);
+    let vis = !pk.hidden.has(i) && !p.private;
     if (ui.only && sel) vis = sel.pack === pk.info.id && sel.i === i;
     pk.state[i * 4 + 3] = vis ? 255 : 0;
   });
@@ -275,7 +286,7 @@ function applyFocus() {
     const m = pk.mesh.material, sh = m.userData.shader;
     if (sh) sh.uniforms.uSel.value = sel && sel.pack === pk.info.id ? sel.i : -1;
     const skin = pk.info.id === 'skin';
-    m.transparent = glass || skin; m.opacity = glass ? (pk.info.id === 'skeleton' ? 0.14 : 0.05) : skin ? (ui.skinOpacity ?? 0.55) : 1; m.depthWrite = !(glass || skin);
+    m.transparent = glass || skin; m.opacity = glass ? (pk.info.id === 'skeleton' ? 0.14 : 0.05) : skin ? (ui.skinOpacity ?? 0.55) : 1; m.depthWrite = !(glass || skin) || (skin && !!ui.skinOpacity && !glass);
     m.needsUpdate = true;
   }
   if (selMesh) { scene.remove(selMesh); selMesh.geometry.dispose(); selMesh = null; }
@@ -369,7 +380,6 @@ function buildSystemsUI() {
     b.onclick = () => setSystem(info.id, !packs[info.id].on);
     list.appendChild(b);
   }
-  const pp = modestyButton(modesty); pp.classList.add('sys-private'); list.after(pp);
   $('#sys-toggle').onclick = () => { const c = document.querySelector('.systems').classList.toggle('collapsed'); $('#sys-toggle').textContent = c ? 'Show' : 'Hide'; $('#sys-toggle').setAttribute('aria-expanded', String(!c)); };
   if (innerWidth < 700) $('#sys-toggle').click();
 }
@@ -470,7 +480,8 @@ function loop(now) {
   manifest = await (await fetch(`${import.meta.env.BASE_URL}${DIR}manifest.json`)).json();
   for (const info of manifest.packs) {
     packs[info.id] = { info, on: false }; partState(packs[info.id]);
-    info.parts.forEach((p, i) => allParts.push({ pack: info.id, i, p, lname: p.name.toLowerCase() }));
+    for (const p of info.parts) if (NO_SHOW.test(p.name)) p.private = true; // left out (Suri, Dec 9)
+    info.parts.forEach((p, i) => !p.private && allParts.push({ pack: info.id, i, p, lname: p.name.toLowerCase() }));
   }
   buildSystemsUI();
   const start = (qs.get('sys') || 'skeleton').split(',').filter((s) => packs[s]);
@@ -482,7 +493,7 @@ function loop(now) {
   $('#loading').classList.add('done');
   initEmbed({ name: 'body' });
   exMode = mountBodyExercises({ packs, scene, camera, flyTo, setSystem, loadPack, applyFocus, partColor, modesty, ui, allParts, select,
-    privateRegion: SEX === 'female' ? PRIVATE.bodyFemale : PRIVATE.bodyMale, home: () => goRegion('whole'),
+    privateRegion: null, keepRegion: SEX === 'female' ? PRIVATE.bodyFemale : PRIVATE.bodyMale, home: () => goRegion('whole'),
     loading: (on, text) => { $('#loading').classList.toggle('done', !on); if (text) $('#loading-text').textContent = text; } });
   buildExerciseMenu();
   if (qs.has('ex') && BODY_ANIMS[qs.get('ex')]) await exMode.start(qs.get('ex'), { autoplay: !qs.has('paused') });

@@ -53,7 +53,9 @@ const SAMPLES = [[0, 0, 0], [0, 0, 0.7], [0, -0.6, 0.5], [0, 0.6, 0.5], [0.6, 0,
  * occluders(): optional, the opaque meshes that can hide the region (for example the thigh or the buttock).
  */
 export function createModesty(renderer, { region, active = () => true, occluders = null, shown = false }) {
-  const st = { shown, region, lastCheck: -1e9, visible: true, enabled: !!region };
+  // Dec 9 2026 (Suri): no blur any more; the private parts are left out of the models instead (private-off.js)
+  region = null;
+  const st = { shown, region, lastCheck: -1e9, visible: true, enabled: false };
   const quadScene = new THREE.Scene(), quadCam = new THREE.Camera();
   const res = new THREE.Vector2(), D = 6;
   const mat = new THREE.ShaderMaterial({
@@ -147,7 +149,7 @@ export function createModesty(renderer, { region, active = () => true, occluders
   return {
     get shown() { return st.shown; },
     set shown(on) { st.shown = !!on; },
-    setRegion(r) { st.region = r; st.enabled = !!r; st.lastCheck = -1e9; },
+    setRegion() {},
     get enabled() { return st.enabled; },
     /** draw the scene, then blur the private region */
     render(scene, camera) { renderer.render(scene, camera); blurNow(camera); },

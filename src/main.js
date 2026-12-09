@@ -25,6 +25,7 @@ const EX_NAME = (id) => EXERCISES[id]?.name || id;
 for (const s of Object.values(STRUCTURES)) if (!s.short && s.name) s.short = s.name.replace(/^([A-Z])(?![A-Z])/, (c) => c.toLowerCase());
 import { mountSearch, mountNav } from './search.js';
 import { createModesty, modestyButton, REGIONS as PRIVATE } from './modesty.js';
+import { flattenPrivate } from './private-off.js';
 import { tapStart, isTap, fingerPick, lockPageZoom } from './touch.js';
 import { mountChat } from './chat.js';
 import { createPose } from './pose.js';
@@ -120,7 +121,8 @@ function ensurePose() {
 }
 // the private region follows the pelvis when the leg page's body lies down (exercise player): a box around the moved region
 function followPrivate() {
-  const base = PRIVATE[LIMB]; if (LIMB !== 'leg' || !base || !pose) return;
+  return; // no blur any more (private parts are left out of the model)
+  const base = PRIVATE[LIMB]; if (LIMB !== 'leg' || !base || !pose) return; // eslint-disable-line no-unreachable
   const m = pose.rig.segs[0].local, c = new THREE.Vector3(...base.c).applyMatrix4(m), lo = c.clone(), hi = c.clone(), q = new THREE.Vector3();
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) { q.set(base.c[0] + sx * base.r[0], base.c[1] + sy * base.r[1], base.c[2] + sz * base.r[2]).applyMatrix4(m); lo.min(q); hi.max(q); }
   modesty.setRegion({ c: c.toArray(), r: hi.sub(lo).multiplyScalar(0.5).toArray() });
@@ -218,6 +220,7 @@ async function loadAnatomy() {
       if (tint) { const k = tint[i] / 255; col[i * 4] = o * (0.58 + 0.36 * k); col[i * 4 + 1] = o * (0.13 + 0.77 * k); col[i * 4 + 2] = o * (0.11 + 0.75 * k); }
       else { col[i * 4] = col[i * 4 + 1] = col[i * 4 + 2] = o; } col[i * 4 + 3] = THREE.MathUtils.smoothstep(fade, 0, 0.45);
     }
+    if (m.id === 'skin' && PRIVATE[LIMB]) flattenPrivate(pos, { region: PRIVATE[LIMB], unit: 100, N: nrm, ...(LIMB === 'spine' ? { floorZ: 0.06, liftTo: 0.85 } : {}) }); // no private parts (Suri, Dec 9)
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));

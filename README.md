@@ -577,6 +577,7 @@ to look muscular with the muscles clearly visible.
 - **Muscular look**: while an exercise plays, the muscles are the main layer, each muscle a slightly different shade and
   darker toward its edges, with the skin only as a faint outline. The worked muscles glow red or yellow as before; the median
   nerve and the roof of the carpal tunnel are drawn on the arm (the whole-body model has neither) and show through.
+- **Real face, no private parts (Suri, Dec 9)**: during exercises the head and neck are solid skin with hair, eyes and lips (no bare skull). The blur of private parts is gone everywhere: instead the genitals are left out of every model (`src/private-off.js` smooths the skin there into a plain, mannequin-like shape; genital organs and pubic hair are hidden), on the Body Explorer, the pain map and the leg and spine pages.
 - **Where**: "Show me on the 3D body" in every recovery plan (the close-up on the hand or leg page stays as a second button),
   the Exercises menu on the Body Explorer, `body.html?ex=<id>`.
 - **Limits**: the fingers bend as one (no single-finger or thumb movement on the whole body: use the close-up), the forearm

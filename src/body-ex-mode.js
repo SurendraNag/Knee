@@ -9,7 +9,7 @@ import { mountExercisePlayer } from './exercise-player.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // what is shown while an exercise plays: the muscles, with the skin as a faint outline (Suri, Dec 9: "make the body look
 // muscular and the muscles cleanly visible"); "See inside" shows the bones with only the worked muscles
-const SHOWN = ['muscles', 'skeleton', 'joints', 'skin'];
+const SHOWN = ['muscles', 'skeleton', 'joints', 'skin', 'senses'];
 const SKIN_GHOST = 0.12;
 
 export function mountBodyExercises(api) {
@@ -25,7 +25,7 @@ export function mountBodyExercises(api) {
   // ---------- getting the body ready ----------
   function prepare(pk) {
     if (!rig || !pk?.mesh || bound.has(pk.info.id)) return;
-    const seg = bindPack(pk, rig, { keep: privateRegion });
+    const seg = bindPack(pk, rig, { keep: api.keepRegion });
     pk.mesh.geometry.setAttribute('aSeg', new THREE.BufferAttribute(seg, 4, false));
     pk.mesh.frustumCulled = false;
     bound.add(pk.info.id);
@@ -190,7 +190,9 @@ export function mountBodyExercises(api) {
     if (!v) return;
     const targets = new Set(cur ? cur.work.flatMap((w) => w.names) : []);
     ui.skinOpacity = SKIN_GHOST;
-    for (const id of Object.keys(packs)) { const on = v.inside ? ['muscles', 'skeleton', 'joints'].includes(id) : SHOWN.includes(id); if (packs[id].on !== on) setSystem(id, on); }
+    // a real face: the head and neck as solid skin (Suri, Dec 9: the bare skull looked scary); "See inside" too
+    if (packs.skin.skinU) packs.skin.skinU.uHeadSolid.value = 1;
+    for (const id of Object.keys(packs)) { const on = v.inside ? ['muscles', 'skeleton', 'joints', 'skin', 'senses'].includes(id) : SHOWN.includes(id); if (packs[id].on !== on) setSystem(id, on); }
     const mus = packs.muscles;
     mus.hidden = new Set();
     if (v.inside) mus.info.parts.forEach((p, i) => { if (!targets.has(p.name)) mus.hidden.add(i); });
@@ -228,6 +230,7 @@ export function mountBodyExercises(api) {
     for (const e of extras || []) e.mesh.visible = false;
     packs.muscles.hidden = saved.hidden || new Set();
     ui.skinOpacity = saved.skin;
+    if (packs.skin.skinU) packs.skin.skinU.uHeadSolid.value = 0;
     for (const [k, on] of Object.entries(saved.on)) if (packs[k].on !== on) setSystem(k, on);
     modesty.setRegion(saved.region);
     saved = null; values = { ...BODY_REST };
