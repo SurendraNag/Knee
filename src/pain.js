@@ -10,6 +10,7 @@ import { APP_VERSION } from './version.js';
 import { initEmbed } from './embed.js';
 import { qrSvg, initBigText } from './qr.js';
 import { createModesty, REGIONS as PRIVATE } from './modesty.js';
+import { flattenPrivate } from './private-off.js';
 import { tapStart, isTap, fingerPick, lockPageZoom } from './touch.js';
 import { TYPES, WHEN, STARTED, pageFor, sideOf, toPage, packFor, FIT, PAGE_NAME, PAGE_FILE } from './pain-link.js';
 lockPageZoom();
@@ -215,6 +216,7 @@ async function loadBody() {
   for (let i = 0; i < nv; i++) {
     for (let a = 0; a < 3; a++) pos[i * 3 + a] = mn[a] + (q[i * 3 + a] / 65535) * sz[a];
   }
+  flattenPrivate(pos); // no private parts (Suri, Dec 9)
   const idx = [];
   for (const p of info.parts) {
     if (/pubic/i.test(p.name)) continue; // keep the body plain for patients

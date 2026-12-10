@@ -1,5 +1,5 @@
 // The "Move" panel on the hand and head pages: sliders and quick positions that bend the model (see pose.js, pose-rigs.js).
-import { HAND_RANGES, HEAD_RANGES } from './pose-rigs.js';
+import { HAND_RANGES, HEAD_RANGES, LEG_RANGES } from './pose-rigs.js';
 
 const FINGER_NAMES = ['Index', 'Middle', 'Ring', 'Little'];
 const pct = (v) => `${Math.round(v * 100)}%`;
@@ -58,13 +58,36 @@ const HEAD = {
   note: 'Typical adult ranges, for illustration. Only the skull, C1 and C2 are in this model: the part of each movement that happens lower in the neck is drawn as a smooth bend of the neck.',
 };
 
+const LEG = {
+  title: 'Move the leg',
+  presets: [
+    ['Standing', { hf: 0, ha: 0, hr: 0, kf: 0, af: 0, qs: 0, ox: 0, ly: 0 }],
+    ['Half squat', { hf: 35, kf: 60, af: 25, qs: 0 }],
+    ['Sitting', { hf: 90, kf: 90, af: 0 }],
+    ['Kneecap up', { kf: 0, qs: 1 }],
+  ],
+  play: { label: 'Bend and straighten', a: { hf: 0, kf: 0, af: 0 }, b: { hf: 35, kf: 60, af: 25 } },
+  rows: [
+    { h: 'Hip' },
+    { k: 'hf', label: 'Bend', min: LEG_RANGES.hf[0], max: LEG_RANGES.hf[1], step: 1, ends: ['Back', 'Forward'], out: (v) => (Math.abs(v) < 1 ? 'Straight' : v > 0 ? `${deg(v)} forward (flexion)` : `${deg(v)} back (extension)`) },
+    { k: 'ha', label: 'Out', min: LEG_RANGES.ha[0], max: LEG_RANGES.ha[1], step: 1, ends: ['Across', 'Out'], out: (v) => (Math.abs(v) < 1 ? 'Straight' : v > 0 ? `${deg(v)} out to the side (abduction)` : `${deg(v)} across (adduction)`) },
+    { k: 'hr', label: 'Turn', min: LEG_RANGES.hr[0], max: LEG_RANGES.hr[1], step: 1, ends: ['In', 'Out'], out: (v) => (Math.abs(v) < 1 ? 'Kneecap forward' : v > 0 ? `Turned out ${deg(v)} (external rotation)` : `Turned in ${deg(v)} (internal rotation)`) },
+    { h: 'Knee' },
+    { k: 'kf', label: 'Bend', min: LEG_RANGES.kf[0], max: LEG_RANGES.kf[1], step: 1, ends: ['Straight', 'Bent'], out: (v) => (v < 1 ? 'Straight' : `${deg(v)}: the kneecap rides down the end of the thigh bone`) },
+    { k: 'qs', label: 'Thigh squeeze', min: 0, max: 1, step: 0.01, ends: ['Relaxed', 'Tight'], out: (v) => (v < 0.01 ? 'Relaxed' : `Kneecap pulled up about ${Math.round(v * 8)} mm`) },
+    { h: 'Ankle' },
+    { k: 'af', label: 'Bend', min: LEG_RANGES.af[0], max: LEG_RANGES.af[1], step: 1, ends: ['Pointed', 'Toes up'], out: (v) => (Math.abs(v) < 1 ? 'Neutral' : v > 0 ? `Toes up ${deg(v)} (dorsiflexion)` : `Pointed ${deg(v)} (plantarflexion)`) },
+  ],
+  note: 'Typical adult ranges, for illustration. The pelvis stays still; in standing exercises the foot moves instead of the body.',
+};
+
 export function mountMovePanel({ limb, getPose, onOpen, toast }) {
-  const def = limb === 'hand' ? HAND : limb === 'head' ? HEAD : null;
+  const def = limb === 'hand' ? HAND : limb === 'head' ? HEAD : limb === 'leg' ? LEG : null;
   if (!def) return null;
   const $ = (s) => document.querySelector(s);
   const btn = document.createElement('button');
   btn.id = 'move'; btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'move-panel'); btn.textContent = 'Move';
-  btn.title = limb === 'hand' ? 'Bend the wrist, fingers and thumb' : 'Nod, turn and tilt the head, open the mouth';
+  btn.title = limb === 'hand' ? 'Bend the wrist, fingers and thumb' : limb === 'leg' ? 'Bend the hip, knee and ankle' : 'Nod, turn and tilt the head, open the mouth';
   $('#display').before(btn);
   const panel = document.createElement('section');
   panel.id = 'move-panel'; panel.className = 'popover move-panel hidden'; panel.setAttribute('aria-label', def.title);

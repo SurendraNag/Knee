@@ -560,6 +560,68 @@ for their kind of tissue and body part (src/recovery.js).
 For doctor and physiotherapist review: all of it, in particular the times, return-to-sport criteria, which exercises go with
 which stage, the doses, and the red flags.
 
+## Home exercises on the whole body (v0.62.0-preview, for therapist review)
+
+Suri asked (Dec 9) for the exercises to play on the full body, sitting, standing or lying, not one body part, and for the body
+to look muscular with the muscles clearly visible.
+
+- **Body Explorer moves**: `src/body-rig.js` measures 20 joint centres from the model's own bones (hips, knees, ankles,
+  shoulders, elbows, wrists, knuckles, finger middle joints, L5/S1, T12/L1, C5/C6) and skins every pack on the GPU (each vertex
+  follows one segment, or a blend of two across a joint; bones follow their own segment whole). Pose values: trunk bend/side
+  bend/turn, neck, lying on the back or side, and per side shoulder, elbow, forearm turn, wrist, fingers, hip, knee, ankle.
+  The body is set on the floor, the seat or the mat from its own resting points (heels, balls of the feet, sitting bones, back).
+- **Props**: floor, chair, table (set at elbow height), wall (behind or in front), step (15 cm) and mat (`src/body-ex-mode.js`).
+- **All 25 exercises** (`src/body-exercises.js`): carpal tunnel ones sitting at a table or standing, kneecap ones lying,
+  side-lying or standing. The hand or leg movement of each exercise is carried over to the right arm or leg; the rest of the
+  body is placed by hand per exercise (left arm resting, other leg bent, trunk lean in squats).
+- **Muscular look**: while an exercise plays, the muscles are the main layer, each muscle a slightly different shade and
+  darker toward its edges, with the skin only as a faint outline. The worked muscles glow red or yellow as before; the median
+  nerve and the roof of the carpal tunnel are drawn on the arm (the whole-body model has neither) and show through.
+- **Real face, no private parts (Suri, Dec 9)**: during exercises the head and neck are solid skin with hair, eyes and lips (no bare skull). The blur of private parts is gone everywhere: instead the genitals are left out of every model (`src/private-off.js` smooths the skin there into a plain, mannequin-like shape; genital organs and pubic hair are hidden), on the Body Explorer, the pain map and the leg and spine pages.
+- **Own page (Suri, Dec 9)**: `exercises.html` ("Home exercises" on the home page) lists every exercise on the left, grouped
+  carpal tunnel / kneecap pain, with where it is done and how many times. Tap one and the standing body plays it; the list
+  stays open on a computer and steps aside on a phone (the player's X brings it back). `exercises.html?ex=<id>` opens one.
+- **Where**: "Show me on the 3D body" in every recovery plan opens the Exercises page (the close-up on the hand or leg page
+  stays as a second button); the Exercises menu on the Body Explorer also goes there.
+- **Limits**: the fingers bend as one (no single-finger or thumb movement on the whole body: use the close-up), the forearm
+  turns as a whole, muscles do not bulge, the bridge and quad-stretch hand positions are approximate, the moved body cannot be
+  tapped to pick a part. Tested in Chromium only.
+
+## Animated home exercises on the 3D hand and leg (v0.62.0-preview, for therapist review)
+
+Home exercises now play on the app's own 3D hand, position by position. Open a recovery plan (for example **Carpal tunnel
+syndrome** → **Recovery plan and exercises**), open a stage's exercises and press **▶ Show me on the 3D hand**; on the hand
+page the **Move** panel lists the same exercises, and `hand.html?ex=<id>` opens one straight away (a recovery plan on another
+page opens the hand page this way).
+
+- **Player** (right side; under the model on a phone): the cue for each position ("2 of 6"), a hold countdown, the
+  repetition count, ◀ / Play / ▶, **Quick look** (holds shortened, for explaining in clinic) or **Follow along** (real hold
+  times, for doing it with the model), and **See inside** (bones, tendons and nerves instead of see-through skin).
+- **Worked area in colour** (Suri, Dec 7): yellow = the nerve or tendons that glide; red = the muscle that is stretched or
+  working, and the tight spot (the roof of the carpal tunnel). They glow more as the stretch increases and pulse while held.
+- **Carpal tunnel programme**: median nerve gliding (6 positions), tendon gliding (5 fists), front and back of the forearm
+  stretches, fist and spread, shake-out, thumb to each fingertip, grip, wrist bend, forearm turning. The carpal tunnel plan
+  now has: take the pressure off (night splint, habits, cycling/climbing tips), stretches and gliding, injection, release,
+  the first two weeks, getting strength back (scar massage, grip), back to sport and work.
+- **New hand movements** in the rig (pose-rigs.js): each finger joint on its own (hook, tabletop and straight fists, fingers
+  bent back), thumb pulled out, and forearm turning (`fr`). In this model the whole forearm turns about its axis; the radius
+  does not roll over the ulna.
+- **Kneecap pain (chondromalacia patella, runner's knee)** on the 3D leg: new recovery plan (calm it down, strengthen hip
+  and knee, back to running, outlook) and 15 animated leg exercises: thigh tightening (the kneecap slides up), straight leg
+  raise, heel slides, side-lying leg raise, clams, bridge, mini squats, wall sit, step-downs, step-ups, front thigh,
+  hamstring and calf stretches, standing leg out to the side, standing hamstring curl. The kneecap glows yellow with the
+  pressure behind it (brighter as the knee bends, so shallow squats show less); working or stretched muscles glow red.
+  These also play from the ACL, meniscus, knee arthritis and other leg plans that use the same exercises.
+- **Leg rig** (`pose-rigs.js` legRig, Move panel on the leg page): hip bend / out / turn, knee bend, ankle, thigh squeeze
+  (kneecap up about 8 mm), and the body lying on the back or side for floor exercises. The kneecap rides round the end of
+  the thigh bone at two thirds of the knee bend. The pelvis stays still, so in standing exercises the foot moves instead
+  of the body, and in the bridge the thigh moves instead of the hips lifting. The private-parts blur follows the pelvis.
+- Files: `src/exercise-anims.js` (positions, holds, worked structures), `src/exercise-player.js`, recovery.js (exercises,
+  plans), main.js (wiring, see-through skin, camera, private region).
+- **For review**: every position and cue, hold times and repetitions, the colour meaning, and whether stretches that bend
+  the wrist far back belong in a carpal tunnel programme. Thumb to each fingertip is approximate (the thumb comes close but
+  does not always touch), and the side-lying clam is approximate. Tested in Chromium only.
+
 ## Children's fractures (v0.46.0-preview)
 
 Children's bones are softer and bend, and they grow from **growth plates** (layers of cartilage near the ends of the bones), so
@@ -795,6 +857,7 @@ Ask AI uses an AI model on your own computer, so answers are only as good as tha
 
 Each release is tagged (`v0.1.0`, `v0.2.0-preview`, …) and deployed to its own link so earlier versions stay available.
 
+- v0.62.0-preview: **animated home exercises on the 3D hand and leg** (carpal tunnel and kneecap pain programmes; moving leg with Move panel): a player with cues, hold timer, repetitions, Quick look / Follow along and See inside; the worked nerve, tendons or muscles glow yellow or red; full carpal tunnel programme (nerve and tendon gliding, stretches, after-release stages); new finger, thumb and forearm movements in the hand rig. Also on the **whole body** (Body Explorer sits, stands and lies down, with chair, table, wall, step and mat; muscular look). (v0.57 to v0.61 are other open pull requests.)
 - v0.56.0-preview: **tendons and ligaments in yellow everywhere** (ligaments lemon, tendons golden), and **in the X-ray view** as yellow outlines with the injured part red, drawn as outlines over the X-ray-style bones, with a key that says a real X-ray does not show them; switch under Display, `?soft=0` to open with it off. (v0.54 was skipped; v0.55 is the heart page.)
 
 - v0.55.0-preview: **heart** (`heart.html`): blocked heart artery to heart attack (pick the artery and where; the muscle it feeds turns short of blood, dies and scars), stent and bypass, narrow aortic valve with TAVI and valve surgery, details for each, and how other organs and the heart affect each other both ways; plus the **vessel and valve check** (`npm run check:vessels`) and the neck arteries drawn in where BodyParts3D leaves a gap (see "Heart" and "Vessel and valve check" above). **For cardiologist review**. (v0.51.0 is "more operations", PR #37; v0.56.0 is PR #39.)

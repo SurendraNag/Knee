@@ -683,3 +683,65 @@ html.xray-soft .xsoft-key { display: flex; }
 
 .xsoft-key .short { display: none; }
 @media (max-width: 760px) { .xsoft-key .short { display: inline; } }
+
+/* ---------- exercise player (v0.62): home exercises on the 3D model ---------- */
+.ex-player { position: absolute; right: 16px; top: 112px; z-index: 6; max-height: calc(100% - var(--tbh, 64px) - 150px); overflow: auto;
+  width: 400px; background: rgba(21,27,35,0.97); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.5); display: grid; gap: 8px; }
+.ex-player[hidden] { display: none; }
+.exp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 15px; }
+.exp-head .close { min-height: 32px; width: 32px; padding: 0; border-radius: 50%; font-size: 18px; flex: none; }
+.exp-cue { font-size: 18px; line-height: 1.35; min-height: 2.7em; }
+.exp-n { display: inline-block; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; margin-right: 4px; vertical-align: 2px; }
+.exp-meta { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.exp-hold { color: #ffd166; font-weight: 600; font-variant-numeric: tabular-nums; }
+.exp-dots { display: flex; gap: 5px; }
+.exp-dots i { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.12); }
+.exp-dots i.done { background: rgba(61,139,255,0.5); }
+.exp-dots i.on { background: var(--accent); }
+.exp-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.exp-play { min-width: 104px; }
+.exp-pace { display: inline-flex; }
+.exp-pace button { border-radius: 0; }
+.exp-pace button:first-child { border-radius: 10px 0 0 10px; }
+.exp-pace button:last-child { border-radius: 0 10px 10px 0; border-left: 0; }
+.exp-work { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.exp-work span { display: inline-flex; align-items: center; gap: 6px; }
+.exp-sw { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
+.exp-sw.y { background: #ffc21a; box-shadow: 0 0 8px #ffc21a; }
+.exp-sw.r { background: #ff3b30; box-shadow: 0 0 8px #ff3b30; }
+.exp-tip, .exp-dose { margin: 0; font-size: 12.5px; }
+.rx-show { min-height: 30px; padding: 3px 10px; font-size: 13px; margin-left: 6px; vertical-align: 1px; }
+.mv-ex .mini { font-size: 12.5px; }
+body.ex-playing #move-panel, body.ex-playing #injury, body.ex-playing #info, body.ex-playing #pt-story { display: none; }
+@media print { .rx-show { display: none; } }
+body.ex-playing #chat-fab, body.ex-playing .chat-fab { display: none; }
+body.ex-body .systems, body.ex-body .hint, body.ex-body .regions { display: none; }
+.exp-close { margin: 8px 0 0; }
+@media (max-width: 760px) {
+  .ex-player { top: auto; right: 8px; left: 8px; width: auto; bottom: calc(var(--tbh, 64px) + 12px + env(safe-area-inset-bottom)); padding: 10px 12px; gap: 6px; max-height: 46%; }
+  .exp-cue { font-size: 16px; min-height: 0; } .exp-tip, .exp-dose { display: none; } .exp-row button { min-height: 36px; padding: 6px 10px; }
+}
+
+/* ---------- Exercises page (exercises.html, v0.62.0-preview) ---------- */
+html[data-page=exercises] .toolbar .regions, html[data-page=exercises] #glass, html[data-page=exercises] #showall, html[data-page=exercises] #bone-btn, html[data-page=exercises] .systems { display: none; }
+.ex-list { position: absolute; left: 16px; top: 112px; bottom: 96px; width: 300px; z-index: 6; display: flex; flex-direction: column; gap: 8px; padding: 12px; overflow: auto;
+  background: rgba(17, 23, 31, 0.92); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; backdrop-filter: blur(8px); }
+.ex-list-head { display: flex; justify-content: space-between; align-items: center; }
+.ex-group h3 { font-size: 13px; margin: 6px 0 6px; color: #9fb3c8; font-weight: 600; }
+.ex-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ex-group button { width: 100%; text-align: left; display: grid; gap: 1px; padding: 8px 10px; border-radius: 10px; border: 1px solid transparent; background: rgba(255, 255, 255, 0.04); color: inherit; cursor: pointer; font: inherit; }
+.ex-group button b { font-size: 14px; font-weight: 600; }
+.ex-group button span { font-size: 12px; color: #9aa8b6; }
+.ex-group button:hover { background: rgba(255, 255, 255, 0.08); }
+.ex-group button[aria-current=true] { border-color: #3d8bfd; background: rgba(61, 139, 253, 0.16); }
+.ex-list-note { font-size: 12px; margin: 4px 0 0; }
+.ex-list.collapsed { bottom: auto; }
+.ex-list.collapsed #ex-groups, .ex-list.collapsed .ex-list-note { display: none; }
+html[data-page=exercises] body.ex-body .systems { display: none; }
+@media (max-width: 760px) {
+  .ex-list { top: 100px; left: 8px; right: 8px; width: auto; bottom: auto; max-height: 52vh; }
+  /* while an exercise plays on a phone, give the body the screen: the player's X brings the list back */
+  html[data-page=exercises] body.ex-playing .ex-list, html[data-page=exercises] body.ex-playing .toolbar { display: none; }
+  html[data-page=exercises] .ex-player { bottom: calc(8px + env(safe-area-inset-bottom)); max-height: 40%; }
+}
