@@ -1212,11 +1212,11 @@ function wireExercises() {
 }
 // "Show me" on an exercise: play it here, or open the page that has the right model
 // on the whole body by default (Suri, Dec 9: sitting or standing, not one part); close up on the hand or leg page if asked
-function showExercise(id, close = false) {
+function showExercise(id, close = false, cond = '') {
   const a = ANIMS[id]; if (!a) return;
   if (close && exPlayer && a.page === LIMB) { exPlayer.start(id); return; }
   const u = new URL(`${close ? a.page : 'exercises'}.html`, location.href);
-  u.searchParams.set('ex', id);
+  u.searchParams.set('ex', id); if (cond && !close) u.searchParams.set('cond', cond);
   for (const k of ['patient', 'side', 'embed']) if (QS.has(k)) u.searchParams.set(k, QS.get(k));
   location.href = u.toString();
 }
@@ -1248,7 +1248,7 @@ function openRecovery(inj) {
   const body = $('#dlg-body');
   body.querySelectorAll('[data-rxop]').forEach((b) => b.addEventListener('click', () => { state.rxOp = b.dataset.rxop === '1'; openRecovery(inj); }));
   $('#rx-print').addEventListener('click', () => printHandout(inj));
-  body.querySelectorAll('[data-ex]').forEach((b) => b.addEventListener('click', () => { closeDialog(); showExercise(b.dataset.ex, !!b.dataset.close); }));
+  body.querySelectorAll('[data-ex]').forEach((b) => b.addEventListener('click', () => { closeDialog(); showExercise(b.dataset.ex, !!b.dataset.close, b.dataset.cond || ''); }));
 }
 // A one-to-two page handout: the picture, what it is, the journey, the exercises with steps, when to get help and a QR code back
 // to the 3D explanation. It is laid out in a hidden block that only shows when printing (or saving as PDF).

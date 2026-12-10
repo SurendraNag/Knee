@@ -711,6 +711,8 @@ html.xray-soft .xsoft-key { display: flex; }
 .exp-sw.y { background: #ffc21a; box-shadow: 0 0 8px #ffc21a; }
 .exp-sw.r { background: #ff3b30; box-shadow: 0 0 8px #ff3b30; }
 .exp-tip, .exp-dose { margin: 0; font-size: 12.5px; }
+.exp-stop { margin: 0; font-size: 12.5px; padding: 6px 8px; border-radius: 8px; background: rgba(255, 59, 48, 0.1); border: 1px solid rgba(255, 59, 48, 0.35); }
+.exp-vary { font-size: 12.5px; } .exp-vary summary { cursor: pointer; color: #9fc3ff; } .exp-vary p { margin: 4px 0 0; }
 .rx-show { min-height: 30px; padding: 3px 10px; font-size: 13px; margin-left: 6px; vertical-align: 1px; }
 .mv-ex .mini { font-size: 12.5px; }
 body.ex-playing #move-panel, body.ex-playing #injury, body.ex-playing #info, body.ex-playing #pt-story { display: none; }
@@ -736,8 +738,17 @@ html[data-page=exercises] .toolbar .regions, html[data-page=exercises] #glass, h
 .ex-group button:hover { background: rgba(255, 255, 255, 0.08); }
 .ex-group button[aria-current=true] { border-color: #3d8bfd; background: rgba(61, 139, 253, 0.16); }
 .ex-list-note { font-size: 12px; margin: 4px 0 0; }
+.ex-filters { display: grid; gap: 6px; }
+.ex-more { display: grid; gap: 6px; } .ex-more summary { cursor: pointer; font-size: 12px; color: #9fc3ff; } .ex-more[open] summary { margin-bottom: 4px; }
+.ex-cond select { width: 100%; font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; background: #141b24; color: inherit; border: 1px solid rgba(255, 255, 255, 0.16); }
+.ex-filters .ex-frow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.ex-filters .ex-frow > span { font-size: 11px; color: #9aa8b6; width: 100%; text-transform: uppercase; letter-spacing: 0.04em; }
+.ex-filters button { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.16); background: transparent; color: inherit; cursor: pointer; }
+.ex-filters button[aria-pressed=true] { background: #3d8bfd; border-color: #3d8bfd; color: #fff; }
+.ex-count { font-size: 12px; color: #9aa8b6; margin: 0; } .ex-count button { font: inherit; font-size: 12px; background: none; border: 0; color: #9fc3ff; cursor: pointer; padding: 0; text-decoration: underline; }
+.ex-group button .ex-lv { display: inline-block; margin-left: 6px; font-size: 10.5px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); }
 .ex-list.collapsed { bottom: auto; }
-.ex-list.collapsed #ex-groups, .ex-list.collapsed .ex-list-note { display: none; }
+.ex-list.collapsed #ex-groups, .ex-list.collapsed .ex-list-note, .ex-list.collapsed .ex-filters { display: none; }
 html[data-page=exercises] body.ex-body .systems { display: none; }
 @media (max-width: 760px) {
   .ex-list { top: 100px; left: 8px; right: 8px; width: auto; bottom: auto; max-height: 52vh; }

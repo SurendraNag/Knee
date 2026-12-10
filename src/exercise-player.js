@@ -3,10 +3,16 @@
 // the real hold times so a patient can do it with the model. "See inside" shows bones, tendons and nerves instead of skin.
 import { ANIMS, CAMS, GLOW, fullPose, restOf } from './exercise-anims.js';
 import { EXERCISES } from './recovery.js';
+import { INFO } from './exercise-info.js';
 import * as THREE from 'three';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const lerpV = (a, b, t) => { const o = {}; for (const k of Object.keys(b)) o[k] = Array.isArray(b[k]) ? b[k].map((x, i) => a[k][i] + (x - a[k][i]) * t) : a[k] + (b[k] - a[k]) * t; return o; };
+// easier / harder versions and when to stop (v0.63): the stop line always shows, the versions fold away
+let varyOpen = false; // stays open from one position to the next
+const vary = (id) => { const i = INFO[id]; if (!i) return '';
+  return `<p class="exp-stop"><b>Stop if:</b> ${esc(i.stop.replace(/^Stop if /, ''))}</p>
+    <details class="exp-vary"${varyOpen ? ' open' : ''}><summary>Easier or harder</summary><p><b>Easier:</b> ${esc(i.easier)}</p><p><b>Harder:</b> ${esc(i.harder)}</p></details>`; };
 const QUICK_HOLD = 1.1; // seconds a position is held in "Quick look"
 
 // deps: getPose() (pose.js api), flyTo(target, dir, dist), meshes, setView({ inside, targets } | null) shows the skin see-through
@@ -62,7 +68,7 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
       </div>
       ${a.work ? `<div class="exp-work">${a.work.map((w) => `<span><i class="exp-sw ${w.col === 'y' ? 'y' : 'r'}"></i>${esc(w.label[0].toUpperCase() + w.label.slice(1))}</span>`).join('')}</div>` : ''}
       ${a.tip ? `<p class="note exp-tip">${esc(a.tip)}</p>` : ''}
-      <p class="note exp-dose">${esc(e?.dose || '')}</p>${extra ? extra(id, a) : ''}`;
+      <p class="note exp-dose">${esc(e?.dose || '')}</p>${vary(id)}${extra ? extra(id, a) : ''}`;
     showHold();
     layout?.();
   }
@@ -116,6 +122,7 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
     inside = on;
     setView({ inside, targets: (ex.work || []).flatMap((w) => w.ids) });
   }
+  bar.addEventListener('toggle', (e) => { if (e.target.classList?.contains('exp-vary')) varyOpen = e.target.open; }, true);
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const x = b.dataset.x, a = anims[id];

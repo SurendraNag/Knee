@@ -379,17 +379,19 @@ export const stagesFor = (plan, op) => plan.stages.filter((s) => (op ? !s.nonop 
 
 // ---------- HTML ----------
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-export function exerciseHTML(id, n, { show = false } = {}) {
+export function exerciseHTML(id, n, { show = false, cond = '' } = {}) {
   const e = EXERCISES[id]; if (!e) return '';
   const a = show && ANIMS[id];
-  return `<li class="rx-ex"><b>${n ? `${n}. ` : ''}${esc(e.name)}</b>${a ? ` <button class="mini rx-show" data-ex="${id}">▶ Show me on the 3D body</button> <button class="mini rx-show" data-ex="${id}" data-close="1" title="The same exercise close up on the detailed ${a.page}">Close-up on the ${a.page}</button>` : ''}<ol>${e.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><span class="rx-dose">${esc(e.dose)}</span></li>`;
+  return `<li class="rx-ex"><b>${n ? `${n}. ` : ''}${esc(e.name)}</b>${a ? ` <button class="mini rx-show" data-ex="${id}"${cond ? ` data-cond="${cond}"` : ''}>▶ Show me on the 3D body</button> <button class="mini rx-show" data-ex="${id}" data-close="1" title="The same exercise close up on the detailed ${a.page}">Close-up on the ${a.page}</button>` : ''}<ol>${e.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><span class="rx-dose">${esc(e.dose)}</span></li>`;
 }
 // the journey: one row per stage (time, what happens, the exercises for that stage)
 export function journeyHTML(plan, op, { exercises = true } = {}) {
   const st = stagesFor(plan, op);
+  // which condition this is, so "Show me" opens the Exercises page filtered to it
+  const cond = Object.keys(PLANS).find((k) => PLANS[k] === plan) || Object.keys(PLANS).find((k) => PLANS[k].title === plan?.title) || '';
   return `<ol class="rx-journey">${st.map((s, i) => `<li class="rx-stage${s.op ? ' is-op' : ''}"><span class="rx-dot">${i + 1}</span><div><div class="rx-when">${esc(s.when)}</div><b>${esc(s.name)}</b><p>${esc(s.text || '')}</p>`
     + (s.criteria ? `<ul class="rx-crit">${s.criteria.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : '')
-    + (exercises && s.ex?.length ? `<details class="rx-exs"><summary>Exercises for this stage (${s.ex.length})</summary><ul>${s.ex.map((x) => exerciseHTML(x, 0, { show: true })).join('')}</ul></details>` : '')
+    + (exercises && s.ex?.length ? `<details class="rx-exs"><summary>Exercises for this stage (${s.ex.length})</summary><ul>${s.ex.map((x) => exerciseHTML(x, 0, { show: true, cond })).join('')}</ul></details>` : '')
     + '</div></li>').join('')}</ol>`;
 }
 // all exercises of a route, each once, in stage order
