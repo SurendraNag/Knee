@@ -128,7 +128,7 @@ export function mountBodyExercises(api) {
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.04, top - 0.03, 0.04, sx * (w / 2 - 0.04), (top - 0.03) / 2, (near + far) / 2 + sz * (d / 2 - 0.04));
       }
       if (k === 'chairSide') { const h = A.hands[1]; chair(g, h.x + 0.02, h.z - 0.18, 1); }
-      if (k === 'wall') { const z = Math.min(...all.flatMap((x) => x.back.map((p) => p.z))) - 0.01; box(g, 2.2, 2.3, 0.05, 0, 1.15, z - 0.025, pale); }
+      if (k === 'wall') { const z = a.on?.wall != null ? a.on.wall : Math.min(...all.flatMap((x) => x.back.map((p) => p.z))) - 0.01; box(g, 2.2, 2.3, 0.05, 0, 1.15, z - 0.025, pale); }
       if (k === 'wallFront') { const z = Math.max(...all.flatMap((x) => x.hands.map((p) => p.z))) + 0.035; box(g, 2.2, 2.3, 0.05, 0, 1.15, z + 0.025, pale); }
       if (k === 'step') { const f = A.footR; box(g, 0.42, 0.15, 0.36, f.x, 0.075, f.z + 0.05, pale); }
       if (k === 'mat') {
@@ -185,6 +185,14 @@ export function mountBodyExercises(api) {
     applyFocus();
   }
 
+  // the muscles that are not worked fade to a soft grey-pink, so the glowing ones stand out (physio review, Dec 10)
+  const FADE = new THREE.Color(0.62, 0.55, 0.55);
+  function fadeOthers(targets) {
+    const mus = packs.muscles; if (!mus?.state) return;
+    mus.info.parts.forEach((p, i) => { if (targets?.has(p.name)) return; const c = partColor(p).clone().lerp(FADE, targets ? 0.55 : 0);
+      mus.state[i * 4] = c.r * 255; mus.state[i * 4 + 1] = c.g * 255; mus.state[i * 4 + 2] = c.b * 255; });
+    mus.tex.needsUpdate = true;
+  }
   // ---------- what is shown ----------
   function setView(v) {
     if (!v) return;
@@ -196,6 +204,7 @@ export function mountBodyExercises(api) {
     const mus = packs.muscles;
     mus.hidden = new Set();
     if (v.inside) mus.info.parts.forEach((p, i) => { if (!targets.has(p.name)) mus.hidden.add(i); });
+    fadeOthers(targets);
     const needsNerve = [...targets].some((n) => n === '@median'), needsRoof = [...targets].some((n) => n === '@retinaculum');
     for (const e of extras || []) e.mesh.visible = (e.key === '@median' && needsNerve) || (e.key === '@retinaculum' && needsRoof);
     applyFocus();
@@ -226,6 +235,7 @@ export function mountBodyExercises(api) {
   function leave() {
     if (!saved) return;
     api.onStop?.();
+    fadeOthers(null); // muscle colours back to normal
     if (api.expage) { // the Exercises page: back to the body standing, as shown before any exercise
       cur = null;
       for (const id of bound) setPosed(packs[id], false);

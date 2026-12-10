@@ -11,13 +11,15 @@ const C = (x) => [x, x, x, x];
 // what each exercise works on, coloured on the model while it plays (Suri, Dec 7): yellow = the nerve or tendons that glide,
 // red = the muscle that is stretched or working, or the tight spot (the roof of the carpal tunnel). A pose's `g` (0 to 1)
 // sets how strongly they glow there: more stretch, more glow.
-export const GLOW = { y: 0xffc21a, r: 0xff3b30 };
+// v0.63 (physio review): red was doing three jobs. Now orange = a muscle working, teal = a muscle stretching,
+// yellow = a nerve or tendons gliding, red = only the problem area (the roof of the carpal tunnel, the pressure behind the kneecap).
+export const GLOW = { w: 0xff8a1f, s: 0x1fd1c1, y: 0xffd21a, r: 0xff3b30 };
 const FLEXORS = ['flexor_carpi_radialis', 'flexor_carpi_ulnaris', 'palmaris_longus', 'flexor_digitorum_superficialis', 'flexor_digitorum_profundus'];
 const EXTENSORS = ['extensor_carpi_radialis', 'extensor_carpi_ulnaris', 'extensor_digitorum', 'extensor_digiti_minimi'];
 const W = (col, ids, label, by) => ({ col, ids, label, by });
-const QUADS = W('r', ['vastus_medialis', 'vastus_lateralis', 'vastus_intermedius', 'rectus_femoris'], 'the front thigh muscles (quadriceps) work');
-const KNEECAP = W('y', ['patella', 'patellar_cartilage'], 'the kneecap: its glow shows the pressure behind it, which rises as the knee bends', 'kf');
-const GLUTE_MED = W('r', ['gluteus_medius', 'gluteus_minimus', 'tensor_fasciae_latae'], 'the side hip muscles work (they keep the knee in line)');
+const QUADS = W('w', ['vastus_medialis', 'vastus_lateralis', 'vastus_intermedius', 'rectus_femoris'], 'the front thigh muscles (quadriceps) work');
+const KNEECAP = W('r', ['patella', 'patellar_cartilage'], 'the kneecap: its glow shows the pressure behind it, which rises as the knee bends', 'kf');
+const GLUTE_MED = W('w', ['gluteus_medius', 'gluteus_minimus'], 'the side hip muscles work (they keep the knee in line)');
 const HAMS = ['biceps_femoris', 'semitendinosus', 'semimembranosus'];
 // camera: direction from the hand to the camera in the forearm's own frame (x thumb side, y fingers, z palm), distance (cm)
 export const CAMS = {
@@ -57,9 +59,9 @@ export const ANIMS = {
     ],
   },
   'wrist-flex-stretch': {
-    work: [W('r', FLEXORS, 'the muscles on the front of the forearm stretch')],
+    work: [W('s', FLEXORS, 'the muscles on the front of the forearm stretch')],
     page: 'hand', cam: 'side', reps: 3,
-    tip: 'Elbow straight, arm in front of you. Gentle: stop if the fingers tingle.',
+    tip: 'Shown with the elbow straight (the stronger stretch). For carpal tunnel start with the elbow bent. Gentle: stop if the fingers tingle.',
     poses: [
       { say: 'Arm straight in front, palm up.', p: { fr: 0 }, hold: 1, g: 0.15 },
       { say: 'With the other hand, gently bend the wrist and fingers back until you feel a stretch in the front of the forearm.', p: { wf: -62, xm: -0.25, fr: 0 }, hold: 20 },
@@ -67,7 +69,7 @@ export const ANIMS = {
     end: { fr: 0 },
   },
   'wrist-ext-stretch': {
-    work: [W('r', EXTENSORS, 'the muscles on the back of the forearm stretch')],
+    work: [W('s', EXTENSORS, 'the muscles on the back of the forearm stretch')],
     page: 'hand', cam: 'side', reps: 3,
     tip: 'Elbow straight, arm in front of you. A pull on the back of the forearm, not pain.',
     poses: [
@@ -76,7 +78,7 @@ export const ANIMS = {
     ],
   },
   'fist-spread': {
-    work: [W('r', ['interossei', 'lumbricals', 'thenar_muscles'], 'the small muscles of the hand work')],
+    work: [W('w', ['interossei', 'lumbricals', 'thenar_muscles'], 'the small muscles of the hand work')],
     page: 'hand', cam: 'palm', reps: 10,
     poses: [
       { say: 'Make a gentle fist.', p: { c: C(1), to: 0.45, tb: 0.65 }, hold: 2 },
@@ -93,8 +95,8 @@ export const ANIMS = {
     ],
   },
   'thumb-opp': {
-    work: [W('r', ['thenar_muscles'], 'the thumb muscles work (often weak in carpal tunnel)')],
-    page: 'hand', cam: 'palm', reps: 5,
+    work: [W('w', ['thenar_muscles'], 'the thumb muscles work (often weak in carpal tunnel)')],
+    page: 'hand', cam: 'palm', reps: 10,
     poses: [
       { say: 'Thumb tip to the index fingertip, making an O.', p: { c: [0.45, 0.12, 0.1, 0.08], to: 0.85, tb: 0.4 }, hold: 1 },
       { say: 'Thumb tip to the middle fingertip.', p: { c: [0.15, 0.52, 0.15, 0.1], to: 0.95, tb: 0.45 }, hold: 1 },
@@ -104,7 +106,7 @@ export const ANIMS = {
     ],
   },
   'grip': {
-    work: [W('r', ['flexor_digitorum_superficialis', 'flexor_digitorum_profundus', 'thenar_muscles'], 'the grip muscles work')],
+    work: [W('w', ['flexor_digitorum_superficialis', 'flexor_digitorum_profundus', 'thenar_muscles'], 'the grip muscles work')],
     page: 'hand', cam: 'palm', reps: 10,
     tip: 'Use a soft ball or putty. After a release operation, start only when your surgeon or therapist says so (often at 2 to 4 weeks).',
     poses: [
@@ -113,7 +115,7 @@ export const ANIMS = {
     ],
   },
   'wrist-rom': {
-    work: [W('r', ['flexor_carpi_radialis', 'extensor_carpi_radialis'], 'the wrist muscles move the wrist')],
+    work: [W('w', ['flexor_carpi_radialis', 'extensor_carpi_radialis'], 'the wrist muscles move the wrist')],
     page: 'hand', cam: 'side', reps: 10,
     poses: [
       { say: 'Forearm on a table, hand over the edge, palm down. Lift the hand up.', p: { wf: -55, fr: 170 }, hold: 1, ms: 900 },
@@ -121,7 +123,7 @@ export const ANIMS = {
     ],
   },
   'forearm-turn': {
-    work: [W('r', ['pronator_teres', 'pronator_quadratus', 'supinator'], 'the muscles that turn the forearm work')],
+    work: [W('w', ['pronator_teres', 'pronator_quadratus', 'supinator'], 'the muscles that turn the forearm work')],
     page: 'hand', cam: 'palm', reps: 10,
     tip: 'Elbow bent at your side. In this model the whole forearm turns; in real life the radius rolls over the ulna.',
     poses: [
@@ -140,7 +142,7 @@ export const ANIMS = {
     ],
   },
   'slr': {
-    page: 'leg', cam: 'legSide', reps: 10, work: [W('r', QUADS.ids.concat(['iliopsoas']), 'the thigh and hip muscles lift the leg')],
+    page: 'leg', cam: 'legSide', reps: 10, work: [W('w', QUADS.ids.concat(['iliopsoas']), 'the thigh and hip muscles lift the leg')],
     poses: [
       { say: 'Lie on your back, other knee bent. Tighten the thigh first.', p: { ox: -90, qs: 1 }, hold: 1, ms: 1200, g: 0.4 },
       { say: 'Keeping the knee straight, lift the leg to the height of the other knee.', p: { ox: -90, qs: 1, hf: 40, af: 5 }, hold: 2, ms: 1300, g: 1 },
@@ -148,7 +150,7 @@ export const ANIMS = {
     ],
   },
   'heel-slide': {
-    page: 'leg', cam: 'legSide', reps: 10, work: [W('r', HAMS, 'the hamstrings bend the knee')],
+    page: 'leg', cam: 'legSide', reps: 10, work: [W('s', QUADS.ids, 'the front thigh stretches as the knee bends further')],
     poses: [
       { say: 'Lie on your back, leg straight.', p: { ox: -90 }, hold: 1, ms: 1200, g: 0.2 },
       { say: 'Slide the heel toward your bottom as far as is comfortable.', p: { ox: -90, hf: 50, kf: 95, af: -10 }, hold: 2, ms: 1600, g: 1 },
@@ -164,7 +166,7 @@ export const ANIMS = {
     ],
   },
   'clam': {
-    page: 'leg', cam: 'legFeet', reps: 15, work: [W('r', ['gluteus_medius', 'gluteus_minimus', 'piriformis', 'gluteus_maximus'], 'the buttock muscles that hold the knee in line work')],
+    page: 'leg', cam: 'legFeet', reps: 15, work: [W('w', ['gluteus_medius', 'gluteus_minimus', 'piriformis', 'gluteus_maximus'], 'the buttock muscles that hold the knee in line work')],
     tip: 'Strong hip muscles stop the knee falling inward, which pulls the kneecap off its track.',
     poses: [
       { say: 'Lie on your side, hips and knees bent, heels together.', p: { ox: -90, ly: -90, hf: 45, kf: 90 }, hold: 1, ms: 1500, g: 0.2 },
@@ -173,7 +175,7 @@ export const ANIMS = {
     ],
   },
   'bridge': {
-    page: 'leg', cam: 'legSide', reps: 10, work: [W('r', ['gluteus_maximus', 'biceps_femoris', 'semitendinosus', 'semimembranosus'], 'the buttock and hamstrings lift the hips')],
+    page: 'leg', cam: 'legSide', reps: 10, work: [W('w', ['gluteus_maximus', 'biceps_femoris', 'semitendinosus', 'semimembranosus'], 'the buttock and hamstrings lift the hips')],
     tip: 'In this model the pelvis stays still, so the thigh and foot move instead of the hips lifting.',
     poses: [
       { say: 'Lie on your back, knees bent, feet flat.', p: { ox: -90, hf: 60, kf: 95, af: -5 }, hold: 1, ms: 1500, g: 0.2 },
@@ -186,7 +188,7 @@ export const ANIMS = {
     tip: 'Kneecap pain: stay in the shallow, pain-free range. The yellow kneecap glows more as the knee bends, because the pressure behind it rises.',
     poses: [
       { say: 'Stand holding a counter, feet hip-width apart.', p: {}, hold: 1, g: 0.2 },
-      { say: 'Bend the knees a little, as if to sit, knees over the toes.', p: { hf: 25, kf: 45, af: 20 }, hold: 2, ms: 1300, g: 1 },
+      { say: 'Bend the knees a little, as if to sit, knees in line with the second toe, not falling inward.', p: { hf: 25, kf: 45, af: 20 }, hold: 2, ms: 1300, g: 1 },
       { say: 'Stand back up.', p: {}, hold: 1, ms: 1200, g: 0.3 },
     ],
   },
@@ -195,11 +197,11 @@ export const ANIMS = {
     tip: 'Kneecap pain: start high (knees bent about 30 to 45 degrees) and go lower only if it stays pain-free.',
     poses: [
       { say: 'Back against a wall, feet a step forward.', p: { af: 5, hf: 5, kf: 10 }, hold: 1, g: 0.2 },
-      { say: 'Slide down until the knees are bent about 45 degrees and hold.', p: { hf: 25, kf: 45, af: 20 }, hold: 30, ms: 1500, g: 1 },
+      { say: 'Slide down until the knees are bent about 45 degrees, back flat on the wall, shins upright. Hold, breathing normally.', p: { hf: 45, kf: 45, af: 2 }, hold: 30, ms: 1500, g: 1 },
     ],
   },
   'step-down': {
-    page: 'leg', cam: 'legFront', reps: 10, work: [W('r', QUADS.ids.concat(['gluteus_medius']), 'the thigh and side hip muscles control the knee'), KNEECAP],
+    page: 'leg', cam: 'legFront', reps: 10, work: [W('w', QUADS.ids.concat(['gluteus_medius']), 'the thigh and side hip muscles control the knee'), KNEECAP],
     tip: 'Use a mirror: the kneecap should stay over the second toe and not drop inward.',
     poses: [
       { say: 'Stand on a low step on the sore leg.', p: {}, hold: 1, g: 0.2 },
@@ -208,14 +210,14 @@ export const ANIMS = {
     ],
   },
   'step-up': {
-    page: 'leg', cam: 'legSide', reps: 12, work: [W('r', QUADS.ids.concat(['gluteus_maximus']), 'the thigh and buttock muscles lift you'), KNEECAP],
+    page: 'leg', cam: 'legSide', reps: 12, work: [W('w', QUADS.ids.concat(['gluteus_maximus']), 'the thigh and buttock muscles lift you'), KNEECAP],
     poses: [
       { say: 'Face a low step, foot of the sore leg on the step.', p: { hf: 35, kf: 45, af: 10 }, hold: 1, ms: 1300, g: 0.8 },
       { say: 'Step up and straighten the knee.', p: {}, hold: 1, ms: 1400, g: 0.5 },
     ],
   },
   'quad-stretch': {
-    page: 'leg', cam: 'legSide', reps: 3, work: [W('r', ['rectus_femoris', 'vastus_intermedius', 'vastus_lateralis', 'vastus_medialis'], 'the front thigh muscles stretch')],
+    page: 'leg', cam: 'legSide', reps: 3, work: [W('s', ['rectus_femoris', 'vastus_intermedius', 'vastus_lateralis', 'vastus_medialis'], 'the front thigh muscles stretch')],
     tip: 'A tight front thigh presses the kneecap into its groove. Keep the knees together and do not arch the back.',
     poses: [
       { say: 'Stand holding a counter.', p: {}, hold: 1, g: 0.15 },
@@ -223,14 +225,14 @@ export const ANIMS = {
     ],
   },
   'ham-stretch': {
-    page: 'leg', cam: 'legSide', reps: 3, work: [W('r', HAMS, 'the hamstrings stretch')],
+    page: 'leg', cam: 'legSide', reps: 3, work: [W('s', HAMS, 'the hamstrings stretch')],
     poses: [
       { say: 'Lie on your back.', p: { ox: -90 }, hold: 1, ms: 1200, g: 0.15 },
       { say: 'Lift the straight leg, holding behind the thigh (or with a towel round the foot), until you feel a stretch at the back of the thigh.', p: { ox: -90, hf: 70, af: 10 }, hold: 30, ms: 1800, g: 1 },
     ],
   },
   'calf-stretch': {
-    page: 'leg', cam: 'legSide', reps: 3, work: [W('r', ['gastrocnemius_medial', 'gastrocnemius_lateral', 'soleus'], 'the calf stretches')],
+    page: 'leg', cam: 'legSide', reps: 3, work: [W('s', ['gastrocnemius_medial', 'gastrocnemius_lateral', 'soleus'], 'the calf stretches')],
     poses: [
       { say: 'Face a wall, the sore leg behind.', p: {}, hold: 1, g: 0.15 },
       { say: 'Heel down and knee straight, lean forward until you feel a stretch in the calf.', p: { hf: -18, af: 18 }, hold: 30, ms: 1500, g: 1 },
@@ -245,7 +247,7 @@ export const ANIMS = {
     ],
   },
   'ham-curl': {
-    page: 'leg', cam: 'legSide', reps: 12, work: [W('r', HAMS, 'the hamstrings work')],
+    page: 'leg', cam: 'legSide', reps: 12, work: [W('w', HAMS, 'the hamstrings work')],
     poses: [
       { say: 'Stand holding a counter.', p: {}, hold: 1, g: 0.2 },
       { say: 'Bend the knee to bring the heel toward the buttock.', p: { kf: 90, af: -10 }, hold: 1, ms: 1300, g: 1 },

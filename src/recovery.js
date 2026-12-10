@@ -10,20 +10,20 @@ import { ANIMS } from './exercise-anims.js';
 export const EXERCISES = {
   // knee and hip
   'quad-set': { name: 'Thigh tightening (quad sets)', steps: ['Sit or lie with the leg straight.', 'Tighten the front thigh muscle to press the back of the knee down.', 'Hold 5 seconds, relax.'], dose: '10 times, 3 times a day' },
-  'slr': { name: 'Straight leg raise', steps: ['Lie on your back, other knee bent.', 'Tighten the thigh, then lift the straight leg to the height of the other knee.', 'Lower slowly.'], dose: '10 times, 2 to 3 sets' },
+  'slr': { name: 'Straight leg raise', steps: ['Lie on your back, other knee bent.', 'Tighten the thigh, then lift the straight leg to the height of the other knee.', 'Lower slowly.', 'If the knee bends as you lift, go back to quad sets for now.'], dose: '10 times, 2 to 3 sets' },
   'heel-slide': { name: 'Heel slides', steps: ['Lie on your back.', 'Slide the heel toward your bottom to bend the knee as far as is comfortable.', 'Slide it back to straight.'], dose: '10 times, 3 times a day' },
   'ankle-pumps': { name: 'Ankle pumps', steps: ['Point the foot down, then pull it up toward you.', 'Keep it moving smoothly.'], dose: '20 times every hour while resting (helps prevent blood clots)' },
   'knee-straight': { name: 'Knee straightening stretch', steps: ['Sit with the heel on a rolled towel, nothing under the knee.', 'Let the knee sag straight; gently press down on the thigh.'], dose: '5 minutes, 3 times a day' },
-  'mini-squat': { name: 'Mini squats', steps: ['Stand holding a counter, feet hip-width apart.', 'Bend the knees a little, as if to sit, keeping the knees over the toes.', 'Stand back up.'], dose: '10 to 15 times, 3 sets' },
+  'mini-squat': { name: 'Mini squats', steps: ['Stand holding a counter, feet hip-width apart.', 'Bend the knees a little, as if to sit, knees in line with the second toe, not falling inward.', 'Stand back up.'], dose: '10 to 15 times, 3 sets' },
   'sit-to-stand': { name: 'Sit to stand', steps: ['Sit near the front of a firm chair.', 'Lean forward and stand up, using your hands only if needed.', 'Sit down slowly.'], dose: '10 times, 2 to 3 sets' },
-  'step-up': { name: 'Step-ups', steps: ['Face a low step and hold a rail.', 'Step up with the injured leg, straighten it, step down slowly.'], dose: '10 to 15 times, 3 sets' },
+  'step-up': { name: 'Step-ups', steps: ['Face a low step and hold a rail.', 'Step up with the injured leg and straighten it.', 'Step down with the other leg first, slowly, so the sore leg controls it.'], dose: '10 to 15 times, 3 sets' },
   'bridge': { name: 'Bridge', steps: ['Lie on your back, knees bent, feet flat.', 'Squeeze the buttocks and lift the hips until the body is in a straight line.', 'Hold 3 seconds, lower slowly.'], dose: '10 times, 3 sets' },
   'clam': { name: 'Clams', steps: ['Lie on your side, hips and knees bent, heels together.', 'Lift the top knee without rolling the hips back.', 'Lower slowly.'], dose: '15 times, 3 sets each side' },
-  'hip-abd-stand': { name: 'Standing leg out to the side', steps: ['Stand holding a counter.', 'Lift the leg out to the side, toes pointing forward.', 'Lower slowly.'], dose: '10 to 15 times, 2 sets' },
-  'ham-curl': { name: 'Standing hamstring curl', steps: ['Stand holding a counter.', 'Bend the knee to bring the heel toward the buttock.', 'Lower slowly.'], dose: '10 to 15 times, 3 sets' },
+  'hip-abd-stand': { name: 'Standing leg out to the side', steps: ['Stand holding a counter.', 'Lift the leg out to the side, toes pointing forward.', 'Keep the body upright: do not lean or hitch the hip.', 'Lower slowly.'], dose: '10 to 15 times, 2 sets' },
+  'ham-curl': { name: 'Standing hamstring curl', steps: ['Stand holding a counter.', 'Bend the knee to bring the heel toward the buttock, keeping the thighs in line.', 'Lower slowly.'], dose: '10 to 15 times, 3 sets' },
   'bike': { name: 'Exercise bike', steps: ['Seat high enough that the knee is almost straight at the bottom.', 'Pedal with light resistance; rock back and forth first if a full turn is not yet possible.'], dose: '10 to 20 minutes a day' },
   'balance': { name: 'Single-leg balance', steps: ['Stand on the injured leg near a counter.', 'Hold your balance; make it harder by closing your eyes or standing on a cushion.'], dose: '30 seconds, 5 times' },
-  'wall-sit': { name: 'Wall sit', steps: ['Lean your back on a wall, feet forward.', 'Slide down until the knees are bent about 45 to 60 degrees.', 'Hold, then slide up.'], dose: '30 to 45 seconds, 5 times' },
+  'wall-sit': { name: 'Wall sit', steps: ['Lean your back on a wall, feet forward.', 'Slide down until the knees are bent about 45 to 60 degrees.', 'Hold, breathing normally (do not hold your breath), then slide up.'], dose: '30 to 45 seconds, 5 times' },
   'decline-squat': { name: 'Slow single-leg squat on a slope (tendon loading)', steps: ['Stand on the sore leg on a board sloping down in front.', 'Slowly bend the knee to about 60 degrees over 3 seconds.', 'Use both legs to come back up.'], dose: '15 times, 3 sets, once a day; some discomfort (up to 3 out of 10) is allowed if it settles by the next morning' },
   'iso-quad': { name: 'Thigh hold (tendon pain relief)', steps: ['Sit on a leg-extension machine or with a band round the ankle.', 'Push to hold the knee at about 60 degrees, without moving.'], dose: '45 seconds, 5 times, 1 to 2 minutes rest' },
   'lunge': { name: 'Lunges', steps: ['Take a long step forward.', 'Lower the back knee toward the floor, front knee over the ankle.', 'Push back up.'], dose: '10 times each leg, 3 sets' },
@@ -64,13 +64,15 @@ export const EXERCISES = {
   'grip': { name: 'Grip squeeze', steps: ['Squeeze a soft ball or putty.', 'Hold 3 seconds, relax.'], dose: '10 to 15 times, 3 sets' },
   'thumb-opp': { name: 'Thumb to each fingertip', steps: ['Touch the tip of the thumb to the tip of each finger in turn, making an O.'], dose: '10 rounds, 3 times a day' },
   'median-glide': { name: 'Nerve gliding (median nerve)', steps: ['Fist with the thumb outside the fingers, wrist straight.', 'Straighten the fingers and thumb.', 'Bend the wrist back, fingers straight.', 'Stretch the thumb out to the side.', 'Turn the palm up.', 'With the other hand, gently pull the thumb a little further back.', 'Move slowly; it should not cause tingling that lasts after you stop.'], dose: 'Hold each position 3 to 5 seconds; 5 rounds, 2 to 3 times a day' },
-  'wrist-flex-stretch': { name: 'Wrist and finger stretch (front of the forearm)', steps: ['Hold the arm straight in front of you, palm up.', 'With the other hand, gently bend the wrist and fingers back until you feel a stretch in the front of the forearm.', 'Stop if the fingers tingle.'], dose: 'Hold 15 to 30 seconds, 3 times, 2 to 3 times a day' },
+  'wrist-flex-stretch': { name: 'Wrist and finger stretch (front of the forearm)', steps: ['Hold the arm in front of you, palm up, elbow bent to start with (for carpal tunnel this is the gentler way).', 'With the other hand, gently bend the wrist and fingers back until you feel a stretch in the front of the forearm.', 'Straighten the elbow only if it stays comfortable.', 'Stop if the fingers tingle.'], dose: 'Hold 15 to 30 seconds, 3 times, 2 to 3 times a day' },
   'wrist-ext-stretch': { name: 'Wrist stretch (back of the forearm)', steps: ['Hold the arm straight in front of you, palm down.', 'With the other hand, gently bend the wrist down until you feel a stretch on the back of the forearm.'], dose: 'Hold 15 to 30 seconds, 3 times, 2 to 3 times a day' },
   'fist-spread': { name: 'Fist and spread', steps: ['Make a gentle fist.', 'Open the hand and spread the fingers and thumb as wide as you can.'], dose: '10 times, 3 times a day' },
   'hand-shake': { name: 'Shake out the hand', steps: ['Let the hand hang loose by your side.', 'Shake it gently, as if shaking off water.'], dose: 'About 30 seconds, whenever the fingers tingle (for example at night)' },
   'scar-massage': { name: 'Scar massage (after the stitches are out)', steps: ['Once the wound has fully healed, rub a little unscented cream into the scar with firm circles of the thumb.', 'It softens the scar and eases tenderness in the palm (pillar pain).'], dose: '2 to 3 minutes, 2 to 3 times a day, for about 6 weeks' },
   'finger-block': { name: 'Finger joint bending, one joint at a time', steps: ['Hold the finger just below the joint you are working on.', 'Bend only that joint, then straighten.'], dose: '10 times each joint, 3 times a day' },
   'thumb-iso': { name: 'Thumb base strengthening', steps: ['Press the thumb tip into the side of the index finger, making a C shape with the web space.', 'Hold 5 seconds.'], dose: '10 times, twice a day' },
+  'ulnar-glide': { name: 'Nerve gliding (ulnar nerve)', steps: ['Sit tall, arm out to the side at shoulder height, palm down, elbow straight.', 'Bend the wrist and fingers back, then slowly bend the elbow to bring the palm toward the ear.', 'Go only to a gentle pull, then straighten the elbow again.', 'Brief tingling is fine; stop if it lasts after you stop.'], dose: '5 times, 2 to 3 times a day' },
+  'mallet-pip': { name: 'Middle finger joint bending (mallet splint on)', steps: ['Keep the splint on so the end joint stays straight.', 'Hold the finger below the middle joint and bend only the middle joint, then straighten.'], dose: '10 times, 3 times a day' },
   'shoulder-elbow-move': { name: 'Keep the shoulder and elbow moving', steps: ['While the wrist is in a cast or splint, lift the arm overhead and bend and straighten the elbow.'], dose: '10 times, 3 times a day' },
   // back and neck
   'pelvic-tilt': { name: 'Pelvic tilt', steps: ['Lie on your back, knees bent.', 'Gently flatten the low back into the floor by tightening the stomach, then relax.'], dose: '10 times, 2 to 3 times a day' },
@@ -303,9 +305,9 @@ export const PLANS = {
   ] }),
   deQuervain: P({ title: "De Quervain's tenosynovitis", limb: 'arm', both: true, opDefault: false, stages: [
     { name: 'What it is', when: 'Weeks to months', text: 'The two thumb tendons rub in a thickened tunnel at the wrist. Pain on the thumb side of the wrist when gripping or lifting.' },
-    { name: 'Rest the tendons', nonop: true, when: 'Weeks 0 to 6', text: 'A splint that holds the thumb and wrist still, lifting with the palm up and the thumb tucked in (for example lifting a baby under the bottom), and pain relief. A steroid injection into the tunnel helps most people.', ex: ['thumb-opp', 'wrist-rom'] },
+    { name: 'Rest the tendons', nonop: true, when: 'Weeks 0 to 6', text: 'A splint that holds the thumb and wrist still, lifting with the palm up and the thumb tucked in (for example lifting a baby under the bottom), and pain relief. A steroid injection into the tunnel helps most people.', ex: ['wrist-rom'] },
     { name: 'Operation: tunnel release', op: true, when: 'If it does not settle after months', text: 'The roof of the tunnel is opened under local anaesthetic, taking care of the small skin nerve beside it. Day case.' },
-    { name: 'Strength', when: 'Weeks 4 to 12', text: 'Build grip and thumb strength gradually as the pain settles.', ex: ['grip', 'thumb-iso', 'wrist-rom', 'forearm-turn'] },
+    { name: 'Strength', when: 'Weeks 4 to 12', text: 'Build grip and thumb strength gradually as the pain settles. Thumb to fingertip: stop at the finger where the wrist starts to hurt.', ex: ['thumb-opp', 'grip', 'thumb-iso', 'wrist-rom', 'forearm-turn'] },
     { name: 'Outlook', when: 'Most settle within weeks to a few months', criteria: ['Gripping and lifting without pain', 'Thumb use back to normal'] },
   ] }),
   facial: P({ title: 'Face or skull injury', limb: 'head', stages: [
@@ -317,6 +319,39 @@ export const PLANS = {
 };
 
 // generic plans for sprains, tendons and arthritis on other joints (arm or leg chosen at run time)
+// own plans for conditions that were on a nearby plan before (physio review, Dec 10)
+PLANS.malletFinger = { title: 'Mallet finger', limb: 'arm', stages: [
+  { name: 'What it is', when: 'Day 0', text: 'The tendon that straightens the end of the finger has torn or pulled off a flake of bone, so the fingertip droops.' },
+  { name: 'Splint full time', when: 'Weeks 0 to 6 to 8', text: 'A small splint keeps the end joint straight day and night. Do not bend the end joint at all, even to wash: slide the splint off with the finger flat on a table. One bend can stretch the healing tendon and the droop comes back.', ex: ['mallet-pip'] },
+  { name: 'Night splint and gentle bending', when: 'Weeks 6 to 10', text: 'Splint at night only; start gently bending the end joint as your clinician shows you.', ex: ['finger-block'] },
+  { name: 'Outlook', when: 'By 3 months', criteria: ['The fingertip stays straight', 'A small droop can remain and usually does not matter'] },
+] };
+PLANS.cubitalTunnel = { title: 'Cubital tunnel syndrome (ulnar nerve at the elbow)', limb: 'arm', stages: [
+  { name: 'What it is', when: 'Weeks to years', text: 'The ulnar nerve is squeezed or stretched behind the inner elbow ("funny bone"): tingling in the ring and little fingers, later a weak, clumsy hand.' },
+  { name: 'Ease the nerve', when: 'Weeks 0 to 12', text: 'Avoid long or held elbow bending: hold the phone in the other hand or use earphones, do not lean on the elbow, and keep the elbow straighter at night (a towel wrapped loosely round it).', ex: ['ulnar-glide', 'fist-spread'] },
+  { name: 'Operation', op: true, when: 'If weakness appears or it does not settle', text: 'The nerve is freed, and sometimes moved to the front of the elbow.' },
+  { name: 'Outlook', when: 'Months', criteria: ['Tingling settles', 'Grip strength back'] },
+] };
+PLANS.distalBiceps = { title: 'Torn biceps tendon at the elbow', limb: 'arm', both: true, opDefault: true, stages: [
+  { name: 'Injury', when: 'Day 0', text: 'The biceps tendon pulled off the forearm bone at the elbow, often lifting something heavy. Bending the elbow and turning the palm up are weak.' },
+  { name: 'Operation: reattach the tendon', op: true, when: 'Within 2 to 3 weeks', text: 'The tendon is fixed back to the bone. A brace protects it.' },
+  { name: 'Protect', when: 'Weeks 0 to 6', text: 'Brace as told. Gentle bending and straightening only within the brace limits; no lifting.', ex: ['elbow-bend', 'forearm-turn', 'tendon-glide'] },
+  { name: 'Strength', when: 'Weeks 8 to 16', text: 'Light strengthening only when your surgeon allows, then build up.', ex: ['grip', 'band-row', 'wall-pushup'] },
+  { name: 'Return to work and sport', when: '4 to 6 months', criteria: ['Full movement', 'Strength close to the other side'] },
+] };
+PLANS.shoulderOA = { title: 'Shoulder arthritis or shoulder replacement', limb: 'arm', both: true, opDefault: false, stages: [
+  { name: 'What it is', when: 'Months to years', text: 'Worn cartilage in the shoulder (or the joint at the top of it) makes it stiff and painful, often at night.' },
+  { name: 'Keep it moving', nonop: true, when: 'Ongoing', text: 'Gentle daily movement, shoulder blade control and pain relief. An injection can help for a while.', ex: ['pendulum', 'table-slide', 'scap-squeeze', 'wall-walk'] },
+  { name: 'Operation: shoulder replacement', op: true, when: 'When pain and stiffness are severe', text: 'The worn joint is replaced. A sling for a few weeks; only the movements your surgeon allows (often no pushing up from a chair and limited turning out at first).' },
+  { name: 'After the replacement', op: true, when: 'Weeks 0 to 6', text: 'Only the movements your surgeon or physio has allowed.', ex: ['pendulum', 'table-slide', 'elbow-bend', 'tendon-glide'] },
+  { name: 'Strength', when: 'Weeks 6 to 16', text: 'Light strengthening as allowed.', ex: ['scap-squeeze', 'iso-shoulder', 'band-row'] },
+  { name: 'Outlook', when: 'Months', criteria: ['Less pain, especially at night', 'Daily tasks overhead easier'] },
+] };
+PLANS.elbowOA = { title: 'Elbow arthritis', limb: 'arm', stages: [
+  { name: 'What it is', when: 'Months to years', text: 'Worn cartilage or bone spurs make the elbow stiff, often unable to straighten fully, and sore at the ends of movement.' },
+  { name: 'Keep it moving', when: 'Ongoing', text: 'Daily bending, straightening and forearm turning keep the range you have. Pain relief and activity changes help; surgery can clean out spurs if it locks or is very stiff.', ex: ['elbow-bend', 'forearm-turn', 'grip'] },
+  { name: 'Outlook', when: 'Ongoing', criteria: ['Range kept', 'Daily tasks manageable'] },
+] };
 PLANS.sprainArm = { ...PLANS.kneeSprain, title: 'Ligament sprain', limb: 'arm', stages: [
   { name: 'Injury', when: 'Day 0', text: 'A ligament was stretched or torn. Ice, raise the arm, and protect it as advised.' },
   { name: 'Protect', when: 'Weeks 0 to 6', text: 'A splint or brace for the worse sprains; some complete tears (for example the thumb UCL) are repaired.', ex: ['tendon-glide', 'wrist-rom', 'elbow-bend'] },
@@ -328,7 +363,7 @@ PLANS.sprainArm = { ...PLANS.kneeSprain, title: 'Ligament sprain', limb: 'arm', 
 const BY_KEY = {
   'acl-tear': 'acl', 'acl-reconstruction': 'acl', 'meniscus-tear': 'meniscus', 'bucket-handle-tear': 'meniscus',
   'mcl-sprain': 'kneeSprain', 'lcl-sprain': 'kneeSprain', 'pcl-tear': 'kneeSprain', 'knee-brace': 'kneeSprain',
-  'patellar-tendon-rupture': 'tendonRupture', 'achilles-rupture': 'tendonRupture', 'distal-biceps-rupture': 'tendonRupture',
+  'patellar-tendon-rupture': 'tendonRupture', 'achilles-rupture': 'tendonRupture', 'distal-biceps-rupture': 'distalBiceps',
   'ankle-sprain': 'ankleSprain', 'high-ankle-sprain': 'ankleSprain', 'achilles-tendinopathy': 'achillesTendinopathy',
   'jumpers-knee': 'patellarTendinopathy', 'plantar-fasciitis': 'plantarFasciitis',
   'knee-arthritis': 'kneeOA', 'knee-arthritis-early': 'kneeOA', 'knee-arthritis-severe': 'kneeOA', 'knee-replacement': 'kneeOA', 'knee-cartilage-damage': 'kneeOA', 'chondromalacia-patella': 'kneecapPain', 'knee-ocd': 'kneeOA',
@@ -337,9 +372,9 @@ const BY_KEY = {
   'hip-dislocation': 'dislocation', 'knee-dislocation': 'dislocation', 'kneecap-dislocation': 'dislocation', 'elbow-dislocation': 'dislocation',
   'rotator-cuff-tear': 'rotatorCuff', 'rotator-cuff-partial': 'rotatorCuff', 'cuff-tendinopathy': 'cuffTendinopathy', 'biceps-long-head-rupture': 'cuffTendinopathy',
   'labral-tear': 'shoulderInstability', 'shoulder-dislocation': 'shoulderInstability', 'ac-separation': 'shoulderInstability',
-  'tennis-elbow': 'elbowTendinopathy', 'golfers-elbow': 'elbowTendinopathy', 'carpal-tunnel': 'carpalTunnel', 'cubital-tunnel': 'carpalTunnel',
-  'shoulder-arthritis': 'handOA', 'ac-joint-arthritis': 'handOA', 'elbow-arthritis': 'handOA', 'thumb-base-arthritis': 'handOA', 'heberden-nodes': 'handOA', 'bouchard-nodes': 'handOA', 'rheumatoid-hand': 'handOA', 'wrist-arthritis': 'handOA', 'shoulder-replacement': 'handOA',
-  'skiers-thumb': 'sprainArm', 'tfcc-tear': 'sprainArm', 'scapholunate-tear': 'sprainArm', 'elbow-ucl-tear': 'sprainArm', 'mallet-finger': 'sprainArm',
+  'tennis-elbow': 'elbowTendinopathy', 'golfers-elbow': 'elbowTendinopathy', 'carpal-tunnel': 'carpalTunnel', 'cubital-tunnel': 'cubitalTunnel',
+  'shoulder-arthritis': 'shoulderOA', 'ac-joint-arthritis': 'shoulderOA', 'elbow-arthritis': 'elbowOA', 'thumb-base-arthritis': 'handOA', 'heberden-nodes': 'handOA', 'bouchard-nodes': 'handOA', 'rheumatoid-hand': 'handOA', 'wrist-arthritis': 'handOA', 'shoulder-replacement': 'shoulderOA',
+  'skiers-thumb': 'sprainArm', 'tfcc-tear': 'sprainArm', 'scapholunate-tear': 'sprainArm', 'elbow-ucl-tear': 'sprainArm', 'mallet-finger': 'malletFinger',
   'frozen-shoulder': 'frozenShoulder', 'trigger-finger': 'triggerFinger', 'de-quervain': 'deQuervain',
   'herniated-disc-l4-l5': 'sciatica', 'herniated-disc-l5-s1': 'sciatica', 'annular-tear': 'backPain', 'worn-disc': 'backPain', 'facet-arthritis': 'backPain', 'low-back-strain': 'backPain', 'si-joint-sprain': 'backPain', 'sacroiliitis': 'backPain', 'spondylolysis': 'backPain',
   'spinal-stenosis': 'stenosis', 'spondylolisthesis': 'stenosis', 'neck-disc-herniation': 'neck', 'whiplash': 'neck', 'neck-arthritis': 'neck',
