@@ -157,6 +157,12 @@ function capDist(x, y, z, c) {
   const dx = px - ax * t, dy = py - ay * t, dz = pz - az * t; return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 // private region (kept on the pelvis, so it never stretches with the thighs)
+// trunk-to-arm muscles: [name, distance from the shoulder joint (m) where the arm's share starts to fall, where it reaches 0]
+const SPAN = [
+  [/pectoralis major/i, 0.03, 0.2], [/latissimus dorsi/i, 0.03, 0.22], [/teres major/i, 0.03, 0.14],
+  [/pectoralis minor|subclavius|serratus anterior/i, 0, 0.001],
+];
+const TRUNK_ONLY = /intercostal|external oblique|internal oblique|rectus abdominis|transversus abdominis|transversus thoracis|levatores costarum|serratus posterior|iliocostalis|longissimus|spinalis|multifidus|rotatores|quadratus lumborum/i;
 export function bindPack(pk, rig, { keep = null } = {}) {
   const W = packWorld(pk), n = W.length / 3, out = new Uint8Array(n * 4);
   const { caps, J, axis } = rig;
@@ -168,12 +174,30 @@ export function bindPack(pk, rig, { keep = null } = {}) {
     const s = hit[1](side || 'R'); if (s == null || ((s >= 4) && !side)) continue;
     for (const [v0, vc] of ranges(p)) seg.fill(s, v0, v0 + vc);
   }
+  // muscles that run from the trunk to the upper arm (chest, broad back, deltoid): each vertex blends trunk -> arm by its
+  // distance from the shoulder joint, so the whole muscle stretches smoothly instead of tearing where the nearest-segment
+  // choice flips (Suri, Dec 11: the chest looked shredded with the arm raised)
+  const span = new Float32Array(n).fill(-1), spanSide = new Int8Array(n);
+  if (pk.info.id === 'muscles') for (const p of pk.info.parts) {
+    const hit = SPAN.find(([re]) => re.test(p.name)); if (!hit) continue;
+    const side = /\bright\b/i.test(p.name) ? 'R' : /\bleft\b/i.test(p.name) ? 'L' : null; if (!side) continue;
+    const [, r0, r1] = hit, Js = J[ARM[side]];
+    for (const [v0, vc] of ranges(p)) for (let i = v0; i < v0 + vc; i++) {
+      const d = Math.hypot(W[i * 3] - Js.x, W[i * 3 + 1] - Js.y, W[i * 3 + 2] - Js.z);
+      span[i] = 1 - smooth(d, r0, r1); spanSide[i] = ARM[side];
+    }
+  }
+  // muscles of the chest wall, belly and back: they stay on the trunk (near the armpit the nearest-segment choice gave
+  // some of their points to the raised arm, which pulled them into spikes; Suri, Dec 11)
+  const trunkOnly = new Uint8Array(n);
+  if (pk.info.id === 'muscles') for (const p of pk.info.parts) if (TRUNK_ONLY.test(p.name)) for (const [v0, vc] of ranges(p)) trunkOnly.fill(1, v0, v0 + vc);
   for (let i = 0; i < n; i++) {
     const x = W[i * 3], y = W[i * 3 + 1], z = W[i * 3 + 2];
     if (seg[i] >= 0) { out[i * 4] = out[i * 4 + 1] = seg[i]; continue; }
+    if (span[i] >= 0) { out[i * 4] = 2; out[i * 4 + 1] = spanSide[i]; out[i * 4 + 2] = Math.round(span[i] * 255); continue; }
     const inPrivate = keep && Math.abs(x - keep.c[0]) < keep.r[0] && Math.abs(y - keep.c[1]) < keep.r[1] && Math.abs(z - keep.c[2]) < keep.r[2];
     let best = 0, bs = Infinity;
-    for (let s = 0; s < NSEG; s++) {
+    for (let s = 0; s < (trunkOnly[i] ? 4 : NSEG); s++) {
       const sd = sideOf(s);
       if (sd && (inPrivate || (sd === 'R' ? x > -0.012 : x < 0.012))) continue;
       for (const c of caps[s]) { const d = capDist(x, y, z, c) / c.r; if (d < bs) { bs = d; best = s; } }
@@ -182,7 +206,8 @@ export function bindPack(pk, rig, { keep = null } = {}) {
     // near this segment's own joint: blend with the parent
     const p = PARENT[best], w = BLEND[best];
     const t0 = p >= 0 ? (x - J[best].x) * axis[best].x + (y - J[best].y) * axis[best].y + (z - J[best].z) * axis[best].z : Infinity;
-    if (p >= 0 && t0 < w) { a = p; b = best; f = smooth(t0, -w, w); }
+    if (trunkOnly[i]) { /* trunk and head segments only: no blend toward an arm or leg */ if (p >= 0 && t0 < w) { a = p; b = best; f = smooth(t0, -w, w); } }
+    else if (p >= 0 && t0 < w) { a = p; b = best; f = smooth(t0, -w, w); }
     else {
       // near a child's joint (and within reach of the child, not across the body): blend with the child
       let bt = -Infinity;
