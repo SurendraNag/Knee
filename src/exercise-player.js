@@ -3,10 +3,19 @@
 // the real hold times so a patient can do it with the model. "See inside" shows bones, tendons and nerves instead of skin.
 import { ANIMS, CAMS, GLOW, fullPose, restOf } from './exercise-anims.js';
 import { EXERCISES } from './recovery.js';
+import { INFO, safety } from './exercise-info.js';
 import * as THREE from 'three';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const lerpV = (a, b, t) => { const o = {}; for (const k of Object.keys(b)) o[k] = Array.isArray(b[k]) ? b[k].map((x, i) => a[k][i] + (x - a[k][i]) * t) : a[k] + (b[k] - a[k]) * t; return o; };
+// easier / harder versions and when to stop (v0.63): the stop line always shows, the versions fold away
+let varyOpen = false; // stays open from one position to the next
+const vary = (id) => { const i = INFO[id]; if (!i) return '';
+  // the condition picked on the Exercises page (or passed from a recovery plan) decides the "Stop if" line
+  const sf = safety(id, new URLSearchParams(location.search).get('cond'));
+  const st = /^Stop if /.test(sf.stop) ? `<b>Stop if:</b> ${esc(sf.stop.replace(/^Stop if /, ''))}` : `<b>Pain guide:</b> ${esc(sf.stop)}`;
+  return `<p class="exp-stop">${st}</p>${sf.notes.map((n) => `<p class="exp-safe">${esc(n)}</p>`).join('')}<p class="exp-gen">${esc(sf.general)}</p>
+    <details class="exp-vary"${varyOpen ? ' open' : ''}><summary>Easier or harder</summary><p><b>Easier:</b> ${esc(i.easier)}</p><p><b>Harder:</b> ${esc(i.harder)}</p></details>`; };
 const QUICK_HOLD = 1.1; // seconds a position is held in "Quick look"
 
 // deps: getPose() (pose.js api), flyTo(target, dir, dist), meshes, setView({ inside, targets } | null) shows the skin see-through
@@ -36,7 +45,7 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
       if (!base.has(m)) { base.set(m, { color: m.material.color.clone(), sheen: m.material.sheen ?? 0 }); if ('sheen' in m.material) m.material.sheen = 0; }
       _c.set(GLOW[w.col]);
       m.material.color.copy(base.get(m).color).lerp(_c, Math.min(1, 0.6 + 0.4 * gw));
-      m.material.emissive.copy(_c).multiplyScalar(w.col === 'y' ? 0.9 * g : 0.7 * g);
+      m.material.emissive.copy(_c).multiplyScalar(w.col === 'y' || w.col === 's' ? 0.9 * g : 0.7 * g);
     }
     glowRaf = requestAnimationFrame(paintGlow);
   }
@@ -60,9 +69,9 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
         <span class="seg exp-pace" role="group" aria-label="Speed"><button data-x="quick" aria-pressed="${!follow}">Quick look</button><button data-x="follow" aria-pressed="${follow}">Follow along</button></span>
         <button data-x="inside" aria-pressed="${inside}" title="Show the bones, tendons and nerves instead of the skin">See inside</button>
       </div>
-      ${a.work ? `<div class="exp-work">${a.work.map((w) => `<span><i class="exp-sw ${w.col === 'y' ? 'y' : 'r'}"></i>${esc(w.label[0].toUpperCase() + w.label.slice(1))}</span>`).join('')}</div>` : ''}
+      ${a.work ? `<div class="exp-work">${a.work.map((w) => `<span><i class="exp-sw ${w.col}"></i>${esc(w.label[0].toUpperCase() + w.label.slice(1))}</span>`).join('')}</div>` : ''}
       ${a.tip ? `<p class="note exp-tip">${esc(a.tip)}</p>` : ''}
-      <p class="note exp-dose">${esc(e?.dose || '')}</p>${extra ? extra(id, a) : ''}`;
+      <p class="note exp-dose">${esc(e?.dose || '')}</p>${vary(id)}${extra ? extra(id, a) : ''}`;
     showHold();
     layout?.();
   }
@@ -116,6 +125,7 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
     inside = on;
     setView({ inside, targets: (ex.work || []).flatMap((w) => w.ids) });
   }
+  bar.addEventListener('toggle', (e) => { if (e.target.classList?.contains('exp-vary')) varyOpen = e.target.open; }, true);
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const x = b.dataset.x, a = anims[id];

@@ -13,9 +13,10 @@ import { tapStart, isTap, fingerPick, lockPageZoom } from './touch.js';
 import { mountChat } from './chat.js';
 import { skinUniforms, patchSkinning } from './body-rig.js';
 import { flattenPrivate, GENITAL as NO_SHOW } from './private-off.js';
+import { INFO as EX_INFO, PARTS, POSITIONS, KIT, LEVELS } from './exercise-info.js';
 import { mountBodyExercises } from './body-ex-mode.js';
 import { BODY_ANIMS } from './body-exercises.js';
-import { EXERCISES } from './recovery.js';
+import { EXERCISES, PLANS } from './recovery.js';
 import { BONE_LOSS, patchBoneHealth, mountBoneHealth, WEDGES, makeCollapse, wedgeAmount, stageOf, tScoreOf } from './bone-health.js';
 lockPageZoom();
 
@@ -461,7 +462,7 @@ addEventListener('resize', setTbh); setTbh();
 // ---------- Exercises on the whole body ----------
 let exMode = null;
 function buildExerciseMenu() {
-  const GROUPS = [['hand', 'Carpal tunnel: hand and wrist'], ['leg', 'Kneecap pain (chondromalacia patella) and knee']];
+  const GROUPS = [['hand', 'Hand and wrist'], ['leg', 'Knee, hip and leg']];
   const WHERE = (a) => (a.on?.seat != null ? 'sitting' : a.on?.mat != null ? 'lying down' : 'standing');
   if (!EXPAGE) { // the Body Explorer: the menu opens the Exercises page
     const sel = document.createElement('select'); sel.id = 'ex-pick'; sel.setAttribute('aria-label', 'Show a home exercise on the body');
@@ -471,8 +472,37 @@ function buildExerciseMenu() {
     return;
   }
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  $('#ex-groups').innerHTML = GROUPS.map(([k, label]) => `<section class="ex-group"><h3>${esc(label)}</h3><ul>${Object.entries(BODY_ANIMS).filter(([, a]) => a.from === k)
-    .map(([id, a]) => `<li><button type="button" data-ex="${id}"><b>${esc(EXERCISES[id]?.name || id)}</b><span>${WHERE(a)}${a.reps ? ` · ${a.reps} times` : ''}</span></button></li>`).join('')}</ul></section>`).join('');
+  // filters (v0.63, Suri Dec 10): body part, position, what you need, level; one choice per row, "All" clears it
+  let moreOpen = false;
+  const F = { cond: null, part: null, pos: null, kit: null, level: null };
+  // conditions come from the recovery plans: each plan lists its exercises (Suri: "align the exercises to conditions")
+  const planEx = (pl) => [...new Set((pl.stages || []).flatMap((st) => st.ex || []))];
+  const CONDS = Object.entries(PLANS).map(([k, pl]) => ({ k, title: pl.title + (k === 'sprainArm' ? ' (arm)' : ''), ex: planEx(pl) }))
+    .filter((c) => c.ex.some((id) => BODY_ANIMS[id])).sort((a, b) => a.title.localeCompare(b.title));
+  const ROWS = [['part', 'Body part', PARTS], ['pos', 'Position', POSITIONS], ['kit', 'You need', KIT], ['level', 'Level', LEVELS]];
+  const used = (key) => new Set(Object.keys(BODY_ANIMS).flatMap((id) => { const i = EX_INFO[id]; if (!i) return []; const v = i[key]; return (Array.isArray(v) ? v : [v]).map(String); }));
+  const fits = (id) => { const i = EX_INFO[id] || {}; if (!EX_INFO[id]) return !F.cond || CONDS.find((c) => c.k === F.cond).ex.includes(id);
+    if (F.cond && !CONDS.find((c) => c.k === F.cond).ex.includes(id)) return false;
+    return (!F.part || i.part.includes(F.part)) && (!F.pos || i.pos === F.pos) && (!F.kit || (F.kit === 'none' ? i.kit.every((k) => k === 'none' || k === 'towel') : i.kit.includes(F.kit))) && (!F.level || String(i.level) === F.level); };
+  function drawFilters() {
+    $('#ex-filters').innerHTML = `<label class="ex-frow ex-cond"><span>Condition</span><select id="ex-cond" aria-label="Condition"><option value="">All conditions</option>${CONDS.map((c) => `<option value="${c.k}"${F.cond === c.k ? ' selected' : ''}>${esc(c.title)}</option>`).join('')}</select></label>` + ROWS.map(([key, label, names], ri) => { const have = used(key);
+      return `${ri === 1 ? `<details class="ex-more"${moreOpen || F.pos || F.kit || F.level ? ' open' : ''}><summary>More filters: position, what you need, level</summary>` : ''}<div class="ex-frow"><span>${label}</span><button type="button" data-f="${key}" data-v="" aria-pressed="${!F[key]}">All</button>${Object.entries(names).filter(([v]) => have.has(v)).map(([v, n]) => `<button type="button" data-f="${key}" data-v="${v}" aria-pressed="${F[key] === v}">${esc(n)}</button>`).join('')}</div>${ri === ROWS.length - 1 ? '</details>' : ''}`; }).join('');
+  }
+  function drawList() {
+    const shown = Object.keys(BODY_ANIMS).filter(fits).length, all = Object.keys(BODY_ANIMS).length;
+    const c = F.cond && CONDS.find((x) => x.k === F.cond), notYet = c ? c.ex.filter((id) => !BODY_ANIMS[id]).length : 0;
+    $('#ex-groups').innerHTML = `<p class="ex-count">${shown === all ? `${all} exercises` : `${shown} of ${all} exercises · <button type="button" data-clear>Show all</button>`}${notYet ? `<br>${notYet} more exercise${notYet > 1 ? 's' : ''} in this condition's plan ${notYet > 1 ? 'are' : 'is'} not in 3D yet.` : ''}</p>` + GROUPS.map(([k, label]) => {
+      const items = Object.entries(BODY_ANIMS).filter(([id, a]) => a.from === k && fits(id)); if (!items.length) return '';
+      return `<section class="ex-group"><h3>${esc(label)}</h3><ul>${items.map(([id, a]) => `<li><button type="button" data-ex="${id}"><b>${esc(EXERCISES[id]?.name || id)}</b><span>${WHERE(a)}${a.reps ? ` · ${a.reps} times` : ''}${EX_INFO[id] ? `<i class="ex-lv">${LEVELS[EX_INFO[id].level]}</i>` : ''}</span></button></li>`).join('')}</ul></section>`; }).join('');
+    markExercise(exMode?.current?.() || new URLSearchParams(location.search).get('ex'));
+  }
+  { const q = new URLSearchParams(location.search).get('cond'); if (q && CONDS.some((c) => c.k === q)) F.cond = q; }
+  drawFilters(); drawList();
+  $('#ex-filters').addEventListener('toggle', (e) => { if (e.target.classList?.contains('ex-more')) moreOpen = e.target.open; }, true);
+  $('#ex-filters').addEventListener('change', (e) => { if (e.target.id !== 'ex-cond') return; F.cond = e.target.value || null; drawList();
+    const u = new URL(location.href); if (F.cond) u.searchParams.set('cond', F.cond); else u.searchParams.delete('cond'); history.replaceState(null, '', u); });
+  $('#ex-filters').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; F[b.dataset.f] = b.dataset.v || null; drawFilters(); drawList(); });
+  $('#ex-groups').addEventListener('click', (e) => { if (e.target.closest('[data-clear]')) { for (const k in F) F[k] = null; drawFilters(); drawList(); { const u = new URL(location.href); u.searchParams.delete('cond'); history.replaceState(null, '', u); } } });
   $('#ex-groups').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ex]'); if (!b) return;
     exMode.start(b.dataset.ex);

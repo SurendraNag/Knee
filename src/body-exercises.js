@@ -13,7 +13,7 @@ const NAMES = {
   extensor_carpi_radialis: ['Right extensor carpi radialis longus', 'Right extensor carpi radialis brevis'], extensor_carpi_ulnaris: ['Right extensor carpi ulnaris'],
   extensor_digitorum: ['Right extensor digitorum'], extensor_digiti_minimi: ['Right extensor digiti minimi'],
   interossei: ['Set of dorsal interossei of right hand', 'Set of palmar interossei of right hand'], lumbricals: ['Set of lumbricals of right hand'],
-  thenar_muscles: ['Right abductor pollicis brevis', 'Right opponens pollicis', 'Right flexor pollicis brevis', 'Superficial head of right flexor pollicis brevis', 'Oblique head of right adductor pollicis', 'Transverse head of right adductor pollicis'],
+  thenar_muscles: ['Right abductor pollicis brevis', 'Right opponens pollicis', 'Right flexor pollicis brevis', 'Superficial head of right flexor pollicis brevis'], // the median-nerve thumb muscles only (adductor pollicis is ulnar)
   pronator_teres: ['Humeral head of right pronator teres', 'Ulnar head of right pronator teres'], pronator_quadratus: ['Right pronator quadratus'], supinator: ['Right supinator'],
   vastus_medialis: ['Right vastus medialis'], vastus_lateralis: ['Right vastus lateralis'], vastus_intermedius: ['Right vastus intermedius'], rectus_femoris: ['Right rectus femoris'],
   iliopsoas: ['Right iliacus', 'Right psoas major'], gluteus_medius: ['Right gluteus medius'], gluteus_minimus: ['Right gluteus minimus'], gluteus_maximus: ['Right gluteus maximus'],
@@ -71,7 +71,7 @@ const SETUPS = {
     // feet flat on the mat: ankle = knee - hip - 90 when lying on the back
     lift: { 0: { hfR: 50, hfL: 50, kfR: 105, kfL: 105, afR: -35, afL: -35 }, 1: { ox: -116, hfR: -6, hfL: -6, kfR: 104, kfL: 104, afR: -4, afL: -4, sfR: -48, sfL: -48 }, 2: { hfR: 50, hfL: 50, kfR: 105, kfL: 105, afR: -35, afL: -35 } } },
   'mini-squat': { leg: true, both: true, base: { sfR: 30, sfL: 30, efR: 20, efL: 20 }, on: ON.stand, props: [], cam: { at: 'body', dir: [-1, 0.1, 0.55], dist: 4.1 }, trunk: 0.45 },
-  'wall-sit': { leg: true, both: true, base: {}, on: ON.stand, props: ['wall'], cam: { at: 'body', dir: [-1, 0.1, 0.5], dist: 4.1 } },
+  'wall-sit': { leg: true, both: true, base: {}, on: { feet: { R: 0, L: 0 }, wall: -0.1 }, props: ['wall'], cam: { at: 'body', dir: [-1, 0.1, 0.5], dist: 4.1 } },
   'step-down': { leg: true, base: { hfL: 22, afL: 5, sfL: 10, saL: 22 }, on: { feet: { R: 0.15, L: null } }, props: ['step'], cam: { at: 'body', dir: [-0.45, 0.12, 1], dist: 4.1 }, trunk: 0.3 },
   'step-up': { leg: true, base: {}, on: { feet: { R: 0.15, L: 0 } }, props: ['step'], cam: { at: 'body', dir: [-1, 0.1, 0.6], dist: 4.1 }, trunk: 0.3 },
   'quad-stretch': { leg: true, base: { sfL: 32, saL: 18, efL: 12, fpL: 150 }, on: { feet: { R: null, L: 0 } }, props: ['chairSide'], cam: { at: 'body', dir: [-1, 0.1, 0.45], dist: 4.1 },

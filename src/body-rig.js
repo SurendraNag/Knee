@@ -243,6 +243,12 @@ export function poseMatrices(rig, v, anchor) {
       lift = Math.max(lift, h + sp.pad - q.y - (anchor.sink?.[sp.seg] || 0));
     }
     if (lift > -Infinity) { _t.makeTranslation(0, lift, 0); for (const m of M) m.premultiply(_t); }
+    // wall: slide the body back until the back of the trunk touches the wall at z = anchor.wall (the wall sit)
+    if (anchor.wall != null) {
+      let zmin = Infinity;
+      for (const sp of rig.samples) { if (sp.seg > 2) continue; q.copy(sp.p).applyMatrix4(M[sp.seg]); zmin = Math.min(zmin, q.z - sp.pad); }
+      if (zmin < Infinity) { _t.makeTranslation(0, 0, anchor.wall - zmin); for (const m of M) m.premultiply(_t); }
+    }
   }
   return M;
 }
