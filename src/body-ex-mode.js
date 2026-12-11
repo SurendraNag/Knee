@@ -112,7 +112,7 @@ export function mountBodyExercises(api) {
   // so a resting arm lies on the table instead of sinking into it (Suri, Dec 11)
   const FORE = new Set([4, 5, 9, 10]);
   let armIdx = null;
-  function armLow() {
+  function armLow(zMin = -Infinity) {
     armIdx ||= ['muscles', 'skin'].filter((id) => packs[id]?.mesh?.geometry.attributes.aSeg).map((id) => {
       const pk = packs[id], S = pk.mesh.geometry.attributes.aSeg.array, W = pk.world, idx = [];
       for (let i = 0; i < S.length / 4; i++) if (FORE.has(S[i * 4]) && FORE.has(S[i * 4 + 1]) && (S[i * 4] % 5 === 0 || S[i * 4 + 1] % 5 === 0)) idx.push(i);
@@ -122,9 +122,28 @@ export function mountBodyExercises(api) {
     for (const { S, W, idx } of armIdx) for (const i of idx) {
       pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); pb.copy(pa);
       pa.applyMatrix4(rig.M[S[i * 4]]); pb.applyMatrix4(rig.M[S[i * 4 + 1]]);
-      const y = pa.y + (pb.y - pa.y) * (S[i * 4 + 2] / 255); if (y < lo) lo = y;
+      pa.lerp(pb, S[i * 4 + 2] / 255); if (pa.z > zMin && pa.y < lo) lo = pa.y;
     }
     return lo;
+  }
+  // the front of the trunk (belly, chest) between heights y0 and y1 in the current pose: the table's near edge stays in
+  // front of it, so the body does not pass through the table (Suri, Dec 11)
+  const TRUNK = new Set([0, 1, 2]);
+  let trunkIdx = null;
+  function trunkFront(y0, y1) {
+    trunkIdx ||= ['muscles', 'skin'].filter((id) => packs[id]?.mesh?.geometry.attributes.aSeg).map((id) => {
+      const pk = packs[id], S = pk.mesh.geometry.attributes.aSeg.array, W = pk.world, idx = [];
+      for (let i = 0; i < S.length / 4; i++) if (TRUNK.has(S[i * 4]) && TRUNK.has(S[i * 4 + 1])) idx.push(i);
+      return { S, W, idx };
+    });
+    let hi = -Infinity; const pa = new THREE.Vector3(), pb = new THREE.Vector3();
+    for (const { S, W, idx } of trunkIdx) for (const i of idx) {
+      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); pb.copy(pa);
+      pa.applyMatrix4(rig.M[S[i * 4]]); pb.applyMatrix4(rig.M[S[i * 4 + 1]]);
+      pa.lerp(pb, S[i * 4 + 2] / 255);
+      if (pa.y > y0 && pa.y < y1 && Math.abs(pa.x) < 0.2 && pa.z > hi) hi = pa.z;
+    }
+    return hi;
   }
   function buildProps(a) {
     const g = new THREE.Group(); g.name = 'exercise-props';
@@ -140,7 +159,11 @@ export function mountBodyExercises(api) {
     for (const k of a.props || []) {
       if (k === 'chair') { const z = (A.isch[0].z + A.isch[1].z) / 2 + 0.12; chair(g, 0, z); }
       if (k === 'table') {
-        const top = Math.min(...a.poses.map((_, i) => { poseAt(i); return armLow(); })) - 0.003, near = Math.min(Math.max(...A.isch.map((p) => p.z)) + 0.3, A.elb.z - 0.1);
+        // near edge in front of the belly (and not far behind the elbow); the top under the lowest forearm point over it
+        const near0 = Math.min(Math.max(...A.isch.map((p) => p.z)) + 0.3, A.elb.z - 0.1);
+        const front = Math.max(...a.poses.map((_, i) => { poseAt(i); return trunkFront(0.6, 0.85); }));
+        const near = Math.max(near0, front + 0.015);
+        const top = Math.min(...a.poses.map((_, i) => { poseAt(i); return armLow(near); })) - 0.003;
         const far = a.id === 'wrist-rom' || a.tableEdge ? A.wrist.z - 0.012 : near + 0.75, w = 1.1, d = far - near;
         box(g, w, 0.03, d, 0, top - 0.015, (near + far) / 2);
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.04, top - 0.03, 0.04, sx * (w / 2 - 0.04), (top - 0.03) / 2, (near + far) / 2 + sz * (d / 2 - 0.04));
@@ -211,6 +234,11 @@ export function mountBodyExercises(api) {
       mus.state[i * 4] = c.r * 255; mus.state[i * 4 + 1] = c.g * 255; mus.state[i * 4 + 2] = c.b * 255; });
     mus.tex.needsUpdate = true;
   }
+  function hideTract(targets) {
+    const sk = packs.skeleton; if (!sk?.info) return;
+    sk.hidden ||= new Set();
+    sk.info.parts.forEach((p, i) => { if (/iliotibial tract/i.test(p.name)) { if (targets && !targets.has(p.name)) sk.hidden.add(i); else sk.hidden.delete(i); } });
+  }
   // ---------- what is shown ----------
   function setView(v) {
     if (!v) return;
@@ -223,6 +251,9 @@ export function mountBodyExercises(api) {
     mus.hidden = new Set();
     if (v.inside) mus.info.parts.forEach((p, i) => { if (!targets.has(p.name)) mus.hidden.add(i); });
     fadeOthers(targets);
+    // the iliotibial tract (a white sheet in the skeleton pack) looked like a broken white strip on the bent thigh
+    // and buttock when sitting (Suri, Dec 11): left out unless the exercise works it
+    hideTract(targets);
     const needsNerve = [...targets].some((n) => n === '@median'), needsRoof = [...targets].some((n) => n === '@retinaculum');
     for (const e of extras || []) e.mesh.visible = (e.key === '@median' && needsNerve) || (e.key === '@retinaculum' && needsRoof);
     applyFocus();
@@ -253,7 +284,7 @@ export function mountBodyExercises(api) {
   function leave() {
     if (!saved) return;
     api.onStop?.();
-    fadeOthers(null); // muscle colours back to normal
+    fadeOthers(null); hideTract(null); // muscle colours and the iliotibial tract back to normal
     if (api.expage) { // the Exercises page: back to the body standing, as shown before any exercise
       cur = null;
       for (const id of bound) setPosed(packs[id], false);
