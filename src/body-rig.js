@@ -157,6 +157,11 @@ function capDist(x, y, z, c) {
   const dx = px - ax * t, dy = py - ay * t, dz = pz - az * t; return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 // private region (kept on the pelvis, so it never stretches with the thighs)
+// trunk-to-arm muscles: [name, distance from the shoulder joint (m) where the arm's share starts to fall, where it reaches 0]
+const SPAN = [
+  [/pectoralis major/i, 0.03, 0.2], [/latissimus dorsi/i, 0.03, 0.22], [/teres major/i, 0.03, 0.14],
+  [/pectoralis minor|subclavius|serratus anterior/i, 0, 0.001],
+];
 export function bindPack(pk, rig, { keep = null } = {}) {
   const W = packWorld(pk), n = W.length / 3, out = new Uint8Array(n * 4);
   const { caps, J, axis } = rig;
@@ -168,9 +173,23 @@ export function bindPack(pk, rig, { keep = null } = {}) {
     const s = hit[1](side || 'R'); if (s == null || ((s >= 4) && !side)) continue;
     for (const [v0, vc] of ranges(p)) seg.fill(s, v0, v0 + vc);
   }
+  // muscles that run from the trunk to the upper arm (chest, broad back, deltoid): each vertex blends trunk -> arm by its
+  // distance from the shoulder joint, so the whole muscle stretches smoothly instead of tearing where the nearest-segment
+  // choice flips (Suri, Dec 11: the chest looked shredded with the arm raised)
+  const span = new Float32Array(n).fill(-1), spanSide = new Int8Array(n);
+  if (pk.info.id === 'muscles') for (const p of pk.info.parts) {
+    const hit = SPAN.find(([re]) => re.test(p.name)); if (!hit) continue;
+    const side = /\bright\b/i.test(p.name) ? 'R' : /\bleft\b/i.test(p.name) ? 'L' : null; if (!side) continue;
+    const [, r0, r1] = hit, Js = J[ARM[side]];
+    for (const [v0, vc] of ranges(p)) for (let i = v0; i < v0 + vc; i++) {
+      const d = Math.hypot(W[i * 3] - Js.x, W[i * 3 + 1] - Js.y, W[i * 3 + 2] - Js.z);
+      span[i] = 1 - smooth(d, r0, r1); spanSide[i] = ARM[side];
+    }
+  }
   for (let i = 0; i < n; i++) {
     const x = W[i * 3], y = W[i * 3 + 1], z = W[i * 3 + 2];
     if (seg[i] >= 0) { out[i * 4] = out[i * 4 + 1] = seg[i]; continue; }
+    if (span[i] >= 0) { out[i * 4] = 2; out[i * 4 + 1] = spanSide[i]; out[i * 4 + 2] = Math.round(span[i] * 255); continue; }
     const inPrivate = keep && Math.abs(x - keep.c[0]) < keep.r[0] && Math.abs(y - keep.c[1]) < keep.r[1] && Math.abs(z - keep.c[2]) < keep.r[2];
     let best = 0, bs = Infinity;
     for (let s = 0; s < NSEG; s++) {

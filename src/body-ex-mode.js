@@ -108,6 +108,24 @@ export function mountBodyExercises(api) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.035, top - 0.035, 0.035, x + sx * (w / 2 - 0.03), (top - 0.035) / 2, z + sz * (d / 2 - 0.03));
     if (back) { const bz = z - face * (d / 2 - 0.02); box(g, w, 0.46, 0.03, x, top + 0.23, bz); }
   }
+  // the lowest point of the elbows and forearms (muscle and skin surfaces) in the current pose: the table top goes there,
+  // so a resting arm lies on the table instead of sinking into it (Suri, Dec 11)
+  const FORE = new Set([4, 5, 9, 10]);
+  let armIdx = null;
+  function armLow() {
+    armIdx ||= ['muscles', 'skin'].filter((id) => packs[id]?.mesh?.geometry.attributes.aSeg).map((id) => {
+      const pk = packs[id], S = pk.mesh.geometry.attributes.aSeg.array, W = pk.world, idx = [];
+      for (let i = 0; i < S.length / 4; i++) if (FORE.has(S[i * 4]) && FORE.has(S[i * 4 + 1]) && (S[i * 4] % 5 === 0 || S[i * 4 + 1] % 5 === 0)) idx.push(i);
+      return { S, W, idx };
+    });
+    let lo = Infinity; const pa = new THREE.Vector3(), pb = new THREE.Vector3();
+    for (const { S, W, idx } of armIdx) for (const i of idx) {
+      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); pb.copy(pa);
+      pa.applyMatrix4(rig.M[S[i * 4]]); pb.applyMatrix4(rig.M[S[i * 4 + 1]]);
+      const y = pa.y + (pb.y - pa.y) * (S[i * 4 + 2] / 255); if (y < lo) lo = y;
+    }
+    return lo;
+  }
   function buildProps(a) {
     const g = new THREE.Group(); g.name = 'exercise-props';
     // floor
@@ -122,7 +140,7 @@ export function mountBodyExercises(api) {
     for (const k of a.props || []) {
       if (k === 'chair') { const z = (A.isch[0].z + A.isch[1].z) / 2 + 0.12; chair(g, 0, z); }
       if (k === 'table') {
-        const top = Math.min(...all.map((x) => x.elb.y)) - 0.012, near = Math.min(Math.max(...A.isch.map((p) => p.z)) + 0.3, A.elb.z - 0.1);
+        const top = Math.min(...a.poses.map((_, i) => { poseAt(i); return armLow(); })) - 0.003, near = Math.min(Math.max(...A.isch.map((p) => p.z)) + 0.3, A.elb.z - 0.1);
         const far = a.id === 'wrist-rom' || a.tableEdge ? A.wrist.z - 0.012 : near + 0.75, w = 1.1, d = far - near;
         box(g, w, 0.03, d, 0, top - 0.015, (near + far) / 2);
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.04, top - 0.03, 0.04, sx * (w / 2 - 0.04), (top - 0.03) / 2, (near + far) / 2 + sz * (d / 2 - 0.04));
