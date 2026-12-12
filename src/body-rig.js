@@ -22,7 +22,7 @@ const PARENT = [-1, 0, 1, 2, 2, 4, 5, 6, 7, 2, 9, 10, 11, 12, 0, 14, 15, 0, 17, 
 const sideOf = (s) => (s >= 4 && s <= 8) || (s >= 14 && s <= 16) ? 'R' : (s >= 9 && s <= 13) || s >= 17 ? 'L' : null;
 
 // the neutral pose every exercise starts from: standing, arms by the sides, palms toward the thighs
-export const BODY_REST = { ox: 0, ly: 0, oy: 0, tf: 0, ts: 0, tr: 0, nf: 0, nt: 0 };
+export const BODY_REST = { ox: 0, ly: 0, oy: 0, tf: 0, ts: 0, tr: 0, nf: 0, nt: 0, nl: 0 };
 for (const s of SIDES) Object.assign(BODY_REST, { [`sf${s}`]: 0, [`sa${s}`]: 6, [`sr${s}`]: 0, [`ef${s}`]: 0, [`fp${s}`]: 80, [`wf${s}`]: 0, [`fc${s}`]: 0.1, [`ft${s}`]: 0.1, [`hf${s}`]: 0, [`ha${s}`]: 0, [`hr${s}`]: 0, [`kf${s}`]: 0, [`af${s}`]: 0 });
 
 // ---------- reading a pack's vertices in metres ----------
@@ -160,9 +160,11 @@ function capDist(x, y, z, c) {
 // trunk-to-arm muscles: [name, distance from the shoulder joint (m) where the arm's share starts to fall, where it reaches 0]
 const SPAN = [
   [/pectoralis major/i, 0.03, 0.2], [/latissimus dorsi/i, 0.03, 0.22], [/teres major/i, 0.03, 0.14],
-  [/pectoralis minor|subclavius|serratus anterior/i, 0, 0.001],
+  [/pectoralis minor|subclavius|serratus anterior|trapezius|rhomboid|levator scapulae/i, 0, 0.001],
+  // the shoulder blade's own muscles (the rig has no shoulder blade): trunk near the spine, arm near the shoulder
+  [/infraspinatus|supraspinatus|subscapularis|teres minor/i, 0.03, 0.13],
 ];
-const TRUNK_ONLY = /intercostal|external oblique|internal oblique|rectus abdominis|transversus abdominis|transversus thoracis|levatores costarum|serratus posterior|iliocostalis|longissimus|spinalis|multifidus|rotatores|quadratus lumborum/i;
+const TRUNK_ONLY = /diaphragm|sphincter|puborectalis|coccygeus|perine|levator ani|ischiocavernosus|bulbospongiosus|intercostal|external oblique|internal oblique|rectus abdominis|transversus abdominis|transversus thoracis|levatores costarum|serratus posterior|iliocostalis|longissimus|spinalis|multifidus|rotatores|quadratus lumborum/i;
 export function bindPack(pk, rig, { keep = null } = {}) {
   const W = packWorld(pk), n = W.length / 3, out = new Uint8Array(n * 4);
   const { caps, J, axis } = rig;
@@ -189,7 +191,8 @@ export function bindPack(pk, rig, { keep = null } = {}) {
   }
   // muscles of the chest wall, belly and back: they stay on the trunk (near the armpit the nearest-segment choice gave
   // some of their points to the raised arm, which pulled them into spikes; Suri, Dec 11)
-  const trunkOnly = new Uint8Array(n);
+  const trunkOnly = new Uint8Array(n), vSide = new Int8Array(n); // vSide: -1 right, 1 left (from the part's name), 0 none
+  if (pk.info.id === 'muscles') for (const p of pk.info.parts) { const sd = /\bright\b/i.test(p.name) ? -1 : /\bleft\b/i.test(p.name) ? 1 : 0; if (sd) for (const [v0, vc] of ranges(p)) vSide.fill(sd, v0, v0 + vc); }
   if (pk.info.id === 'muscles') for (const p of pk.info.parts) if (TRUNK_ONLY.test(p.name)) for (const [v0, vc] of ranges(p)) trunkOnly.fill(1, v0, v0 + vc);
   for (let i = 0; i < n; i++) {
     const x = W[i * 3], y = W[i * 3 + 1], z = W[i * 3 + 2];
@@ -203,6 +206,22 @@ export function bindPack(pk, rig, { keep = null } = {}) {
       for (const c of caps[s]) { const d = capDist(x, y, z, c) / c.r; if (d < bs) { bs = d; best = s; } }
     }
     let a = best, b = best, f = 0;
+    // round the shoulder (skin and the muscles not blended above): upper trunk -> upper arm by the distance down the arm,
+    // fading out away from the arm, so the armpit and shoulder stretch smoothly when the arm is raised or brought forward
+    if ((pk.info.id === 'muscles' || pk.info.id === 'skin') && !trunkOnly[i] && (best === 1 || best === 2 || best === 4 || best === 9) && Math.abs(x) > 0.05) {
+      const ua = (vSide[i] || Math.sign(x)) < 0 ? 4 : 9, dx = x - J[ua].x, dy = y - J[ua].y, dz = z - J[ua].z, t = dx * axis[ua].x + dy * axis[ua].y + dz * axis[ua].z;
+      const rad = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - t * t));
+      if (t > -0.1 && t < 0.2 && rad < 0.14) {
+        const w = smooth(rad, 0.07, 0.14), fArm = best === ua ? smooth(t, -0.05, 0.1) * (1 - w) + w : smooth(t, -0.05, 0.1) * (1 - w) * (1 - smooth(t, 0.12, 0.2));
+        out[i * 4] = 2; out[i * 4 + 1] = ua; out[i * 4 + 2] = Math.round(Math.min(1, fArm) * 255); continue;
+      }
+    }
+    // round the hip (muscles and skin): blend pelvis -> thigh by the distance down the thigh, so the buttock, groin and
+    // the muscles crossing the hip bend smoothly with a raised or bent leg instead of tearing into long spikes (Suri, Dec 12)
+    if ((pk.info.id === 'muscles' || pk.info.id === 'skin') && !trunkOnly[i] && (best === 0 || best === 14 || best === 17) && y < J[14].y + 0.06 && (vSide[i] || Math.abs(x) > 0.002)) {
+      const th = (vSide[i] || Math.sign(x)) < 0 ? 14 : 17, t = (x - J[th].x) * axis[th].x + (y - J[th].y) * axis[th].y + (z - J[th].z) * axis[th].z;
+      if (t > -0.14 && t < 0.3) { out[i * 4] = 0; out[i * 4 + 1] = th; out[i * 4 + 2] = Math.round(smooth(t, -0.08, 0.14) * Math.max(vSide[i] ? 1 : smooth(Math.abs(x), 0.0, 0.045), smooth(t, 0.16, 0.24)) * 255); continue; }
+    }
     // near this segment's own joint: blend with the parent
     const p = PARENT[best], w = BLEND[best];
     const t0 = p >= 0 ? (x - J[best].x) * axis[best].x + (y - J[best].y) * axis[best].y + (z - J[best].z) * axis[best].z : Infinity;
@@ -237,7 +256,7 @@ export function poseMatrices(rig, v, anchor) {
   const trunk = (k) => qa(X, v.tf * k).multiply(qa(Z, v.ts * k)).multiply(qa(Y, v.tr * k));
   M[1].multiplyMatrices(M[0], local(1, trunk(0.4)));
   M[2].multiplyMatrices(M[1], local(2, trunk(0.6)));
-  M[3].multiplyMatrices(M[2], local(3, qa(X, v.nf).multiply(qa(Y, v.nt))));
+  M[3].multiplyMatrices(M[2], local(3, qa(X, v.nf).multiply(qa(Y, v.nt)).multiply(qa(Z, v.nl || 0))));
   for (const s of SIDES) {
     const a = ARM[s], l = LEG[s], sg = s === 'R' ? 1 : -1;
     const up = axis[a].clone().negate(), foreUp = axis[a + 1].clone().negate();
@@ -249,7 +268,7 @@ export function poseMatrices(rig, v, anchor) {
     M[a + 2].multiplyMatrices(M[a + 1], local(a + 2, qa(hinge(axis[a + 1]), -v[`wf${s}`])));
     M[a + 3].multiplyMatrices(M[a + 2], local(a + 3, qa(hinge(axis[a + 2]), -90 * v[`fc${s}`])));
     M[a + 4].multiplyMatrices(M[a + 3], local(a + 4, qa(hinge(axis[a + 3]), -100 * v[`ft${s}`])));
-    const qh = qa(X, -v[`hf${s}`]).multiply(qa(Z, -sg * v[`ha${s}`])).multiply(qa(Y, -sg * v[`hr${s}`]));
+    const qh = qa(X, -(v[`hf${s}`] + (anchor?.hipExt || 0))).multiply(qa(Z, -sg * v[`ha${s}`])).multiply(qa(Y, -sg * v[`hr${s}`]));
     M[l].multiplyMatrices(M[0], local(l, qh));
     M[l + 1].multiplyMatrices(M[l], local(l + 1, qa(X, v[`kf${s}`])));
     M[l + 2].multiplyMatrices(M[l + 1], local(l + 2, qa(X, -v[`af${s}`])));
