@@ -759,3 +759,5 @@ html[data-page=exercises] body.ex-body .systems { display: none; }
   html[data-page=exercises] body.ex-playing .ex-list, html[data-page=exercises] body.ex-playing .toolbar { display: none; }
   html[data-page=exercises] .ex-player { bottom: calc(8px + env(safe-area-inset-bottom)); max-height: 40%; }
 }
+/* exercises: the studio look (Suri, Dec 12): a light, soft room behind the body */
+body.ex-studio #app { background: radial-gradient(ellipse at 50% 38%, #eef2f6 0%, #d5dde6 55%, #b9c4d0 100%); }
