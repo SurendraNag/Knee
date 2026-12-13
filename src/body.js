@@ -187,6 +187,7 @@ const ui = { selected: null, only: false, glass: true };
 // so the muscles show through where they lie close under it and the gaps between them are filled by a smooth surface
 // (no loose fibres or bones showing). Shared by every pack's material.
 export const STUDIO = { value: 0 };
+export const BODY_TONE = { value: new THREE.Color(0.23, 0.105, 0.05) }; // studio figure colour (linear): specimen brown
 function makeMaterial(pack) {
   const pid = pack.info.id, isSkin = pid === 'skin';
   const mat = new THREE.MeshPhysicalMaterial({
@@ -198,6 +199,7 @@ function makeMaterial(pack) {
   pack.skinU = skinUniforms(pack.info);
   pack.skinU.uHeadSolid = { value: 0 }; // exercises: the face and head as solid skin, the rest a faint outline
   pack.skinU.uHeadC = { value: new THREE.Vector3(0, 1.625, -0.012) }; pack.skinU.uHeadR = { value: new THREE.Vector3(0.078, 0.11, 0.105) }; // studio: faceless egg head (set from the skin in body-ex-mode)
+  pack.skinU.uBodyTone = BODY_TONE;
   pack.skinU.uStudio = STUDIO; // exercises: the clean "fitness app" look (Suri, Dec 12)
   const isMuscle = pack.info.id === 'muscles';
   mat.onBeforeCompile = (sh) => {
@@ -240,7 +242,7 @@ function makeMaterial(pack) {
           objectNormal = uSize * normalize(mix(on, normalize(hn), hf0));
         }` : ''}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vState; varying float vIsSel; varying float vHead; varying float vShorts; varying float vOuter; varying vec3 vLowY; uniform float uHeadSolid; uniform float uFemale; uniform float uStudio; uniform mat4 uProj;\n#define STUDIO_BODY vec3(0.23, 0.105, 0.05)\n#define STUDIO_SHORTS vec3(0.014, 0.016, 0.02)')
+      .replace('#include <common>', '#include <common>\nvarying vec4 vState; varying float vIsSel; varying float vHead; varying float vShorts; varying float vOuter; varying vec3 vLowY; uniform float uHeadSolid; uniform float uFemale; uniform float uStudio; uniform mat4 uProj;\nuniform vec3 uBodyTone;\n#define STUDIO_BODY uBodyTone\n#define STUDIO_SHORTS vec3(0.014, 0.016, 0.02)')
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `if (vState.a < 0.1) discard;
         ${isMuscle ? 'if (uStudio > 0.5 && vHead > 0.5) discard; // studio: the real face covers the head' : ''}
         ${isSkin ? 'gl_FragDepth = gl_FragCoord.z;' : ''}
@@ -615,7 +617,7 @@ function loop(now) {
   buildExerciseMenu();
   if (EXPAGE) await exMode.idle();
   if (qs.has('ex') && BODY_ANIMS[qs.get('ex')]) await exMode.start(qs.get('ex'), { autoplay: !qs.has('paused') });
-  window.__body = { SEX, exMode, modesty, packs, select, setSystem, camera, controls, flyTo, goRegion };
+  window.__body = { SEX, exMode, BODY_TONE, modesty, packs, select, setSystem, camera, controls, flyTo, goRegion };
   window.__ready = { loadMs: Math.round(performance.now() - t0) };
   requestAnimationFrame(loop);
   // warm the muscles in the background so the first toggle is quick
