@@ -43,6 +43,12 @@ export function mountBodyExercises(api) {
         out[i] = N[i * 3] * (x - cx) + N[i * 3 + 1] * (y - cy) + N[i * 3 + 2] * (z - cz) > 0 ? 1 : 0;
       }
       pk.mesh.geometry.setAttribute('aOuter', new THREE.BufferAttribute(out, 1));
+      // the faceless egg head: fitted to the head's skin (above the neck)
+      if (pk.skinU?.uHeadC) {
+        const lo = [9, 9, 9], hi = [-9, -9, -9];
+        for (let i = 0; i < n; i++) { if ((seg[i * 4 + 2] > 127 ? seg[i * 4 + 1] : seg[i * 4]) !== 3 || W[i * 3 + 1] < rig.J[3].y + 0.07) continue; for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], W[i * 3 + k]); hi[k] = Math.max(hi[k], W[i * 3 + k]); } }
+        if (hi[1] > lo[1]) { pk.skinU.uHeadC.value.set((lo[0] + hi[0]) / 2, hi[1] - 0.108, (lo[2] + hi[2]) / 2 + 0.004); pk.skinU.uHeadR.value.set((hi[0] - lo[0]) / 2 * 0.93, 0.11, (hi[2] - lo[2]) / 2 * 0.86); }
+      }
     }
     pk.mesh.frustumCulled = false;
     bound.add(pk.info.id);
@@ -316,7 +322,7 @@ export function mountBodyExercises(api) {
   }
   // the studio look (Suri, Dec 12-13): solid light-grey body, dark shorts, only the worked muscles coloured, a dark grey room
   // with a dark mat and a soft shadow; "See inside" goes back to the anatomy view
-  const STUDIO_SHOWN = ['muscles', 'skin', 'senses'];
+  const STUDIO_SHOWN = ['muscles', 'skin']; // no eyes: the studio head is faceless (Suri, Dec 13)
   function studio(on) {
     if (packs.skin.skinU?.uStudio) packs.skin.skinU.uStudio.value = on ? 1 : 0;
     document.body.classList.toggle('ex-studio', !!on);
