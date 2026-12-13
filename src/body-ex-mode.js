@@ -148,7 +148,15 @@ export function mountBodyExercises(api) {
   const poseApi = { get values() { return values; }, set: (v) => apply(v), reset: () => apply(values), posed: true };
 
   // ---------- props: floor, chair, table, wall, step, mat ----------
-  const wood = new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.7 }), pale = new THREE.MeshStandardMaterial({ color: 0x9aa7b4, roughness: 0.85 });
+  // dark studio props (artist review, Dec 13): neutral greys that do not pull the eye from the body
+  const wood = new THREE.MeshStandardMaterial({ color: 0x4a4e55, roughness: 0.7 }), pale = new THREE.MeshStandardMaterial({ color: 0x3c4047, roughness: 0.85 });
+  let fadeTex = null;
+  function floorFade() { // a floor that fades into the background: no visible horizon
+    if (fadeTex) return fadeTex;
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, '#fff'); gr.addColorStop(0.45, '#bbb'); gr.addColorStop(1, '#000');
+    x.fillStyle = gr; x.fillRect(0, 0, 128, 128); fadeTex = new THREE.CanvasTexture(c); return fadeTex;
+  }
   const box = (g, w, h, d, x, y, z, mat = wood) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); g.add(m); return m; };
   function chair(g, x, z, face = 1, back = true) {
     const top = 0.46, w = 0.46, d = 0.44;
@@ -203,8 +211,9 @@ export function mountBodyExercises(api) {
   function buildProps(a) {
     const g = new THREE.Group(); g.name = 'exercise-props';
     // floor
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(1.5, 64), new THREE.MeshStandardMaterial({ color: 0xc3ccd6, roughness: 0.95, transparent: true, opacity: 0.9 }));
-    floor.rotation.x = -Math.PI / 2; floor.position.y = -0.001; g.add(floor);
+    if (floor) floor.visible = false; // the room floor would fight with this one (stripes)
+    const pfloor = new THREE.Mesh(new THREE.CircleGeometry(1.8, 64), new THREE.MeshStandardMaterial({ color: 0x3a3e44, roughness: 0.95, transparent: true, opacity: 0.9, alphaMap: floorFade(), depthWrite: false }));
+    pfloor.rotation.x = -Math.PI / 2; pfloor.position.y = -0.001; g.add(pfloor);
     // measure the body in the position the camera looks at (and the extremes over all positions)
     const at = a.camAt ?? a.poses.length - 1;
     const poseAt = (i) => pose(bodyFull(a.poses[i].p), a.on);
@@ -224,8 +233,8 @@ export function mountBodyExercises(api) {
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.04, top - 0.03, 0.04, sx * (w / 2 - 0.04), (top - 0.03) / 2, (near + far) / 2 + sz * (d / 2 - 0.04));
       }
       if (k === 'chairSide') { const h = A.hands[1]; chair(g, h.x + 0.02, h.z - 0.18, 1); }
-      if (k === 'wall') { const z = a.on?.wall != null ? a.on.wall : Math.min(...all.flatMap((x) => x.back.map((p) => p.z))) - 0.01; box(g, 2.2, 2.3, 0.05, 0, 1.15, z - 0.025, pale); }
-      if (k === 'wallFront') { const z = Math.max(...all.flatMap((x) => x.hands.map((p) => p.z))) + 0.035; box(g, 2.2, 2.3, 0.05, 0, 1.15, z + 0.025, pale); }
+      if (k === 'wall') { const z = a.on?.wall != null ? a.on.wall : Math.min(...all.flatMap((x) => x.back.map((p) => p.z))) - 0.01; box(g, 1.2, 1.8, 0.05, 0, 0.9, z - 0.025, pale); }
+      if (k === 'wallFront') { const z = Math.max(...all.flatMap((x) => x.hands.map((p) => p.z))) + 0.035; box(g, 1.2, 1.8, 0.05, 0, 0.9, z + 0.025, pale); }
       if (k === 'step') { const f = A.footR; box(g, 0.42, 0.15, 0.36, f.x, 0.075, f.z + 0.05, pale); }
       if (k === 'pillow') { // under the head when lying on the side: as high as the head is above the mat
         const h = Math.min(...a.poses.map((_, i) => { poseAt(i); return headLow(); }));
@@ -236,7 +245,7 @@ export function mountBodyExercises(api) {
       if (k === 'mat') {
         const lo = V(Infinity, 0, Infinity), hi = V(-Infinity, 0, -Infinity);
         for (const x of all) for (const p of x.body) { lo.min(p); hi.max(p); }
-        const mat = new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.9 });
+        const mat = new THREE.MeshStandardMaterial({ color: 0x16181b, roughness: 0.9 });
         box(g, Math.max(0.7, hi.x - lo.x + 0.2), 0.014, hi.z - lo.z + 0.3, (lo.x + hi.x) / 2, 0.007, (lo.z + hi.z) / 2, mat);
       }
     }
@@ -261,7 +270,7 @@ export function mountBodyExercises(api) {
     // keep the body clear of the exercise panel (right side on a computer, bottom on a phone)
     const dir = V(...c.dir).normalize(), dist = c.dist * (innerWidth < innerHeight ? (api.expage ? 1.9 : 1.25) : 1);
     const right = V(0, 1, 0).cross(dir).normalize(), half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist;
-    if (innerWidth >= 760) t.addScaledVector(right, half * camera.aspect * ((420 - (api.leftPad?.() || 0)) / innerWidth));
+    if (innerWidth >= 760) { t.addScaledVector(right, half * camera.aspect * ((420 - (api.leftPad?.() || 0)) / innerWidth)); t.y += half * 0.08; } // a little headroom under the top bar
     else t.y -= half * (api.expage ? 0.14 : 0.42);
     flyTo(t, dir.toArray(), dist);
   }
@@ -305,13 +314,13 @@ export function mountBodyExercises(api) {
     sk.hidden ||= new Set();
     sk.info.parts.forEach((p, i) => { if (/iliotibial tract/i.test(p.name)) { if (targets && !targets.has(p.name)) sk.hidden.add(i); else sk.hidden.delete(i); } });
   }
-  // the studio look (Suri, Dec 12): solid light-grey body, dark shorts, only the worked muscles coloured, a light room
+  // the studio look (Suri, Dec 12-13): solid light-grey body, dark shorts, only the worked muscles coloured, a dark grey room
   // with a dark mat and a soft shadow; "See inside" goes back to the anatomy view
   const STUDIO_SHOWN = ['muscles', 'skin', 'senses'];
   function studio(on) {
     if (packs.skin.skinU?.uStudio) packs.skin.skinU.uStudio.value = on ? 1 : 0;
     document.body.classList.toggle('ex-studio', !!on);
-    if (floor) { floor.material.color.set(on ? 0xc3ccd6 : 0x1d2835); floor.material.opacity = on ? 0.9 : 0.85; }
+    if (floor) { floor.material.color.set(on ? 0x3a3e44 : 0x1d2835); floor.material.opacity = on ? 0.9 : 0.85; floor.material.alphaMap = on ? floorFade() : null; floor.material.needsUpdate = true; }
   }
   // ---------- what is shown ----------
   function setView(v) {
@@ -392,6 +401,7 @@ export function mountBodyExercises(api) {
     packs.muscles.hidden = new Set();
     fadeOthers(null);
     if (!floor) { floor = new THREE.Mesh(new THREE.CircleGeometry(1.5, 64), new THREE.MeshStandardMaterial({ color: 0x1d2835, roughness: 0.95, transparent: true, opacity: 0.85 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.001; scene.add(floor); }
+    floor.visible = true;
     studio(true);
     applyFocus();
   }
