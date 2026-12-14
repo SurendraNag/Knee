@@ -145,6 +145,16 @@ export function mountBodyExercises(api) {
     }
     if (lift > -Infinity) { const t = new THREE.Matrix4().makeTranslation(0, lift, 0); for (const m of rig.M) m.premultiply(t); }
   }
+  // checks: the lowest skin point of each segment in the current pose (metres above the floor)
+  function segLows(id = 'skin') {
+    const S = packs[id].mesh.geometry.attributes.aSeg.array, W = packs[id].world, pa = new THREE.Vector3(), pb = new THREE.Vector3(), out = {};
+    for (let i = 0; i < S.length / 4; i += 2) {
+      const a = S[i * 4], b = S[i * 4 + 1], f = S[i * 4 + 2] / 255, sg = f > 0.5 ? b : a;
+      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); armShift(rig, pa, sg); girth(pa, sg); pb.copy(pa); pa.applyMatrix4(rig.M[a]); pb.applyMatrix4(rig.M[b]);
+      const y = pa.y + (pb.y - pa.y) * f; out[sg] = Math.min(out[sg] ?? 9, y);
+    }
+    return out;
+  }
   // the lowest point of the head's skin in the current pose (for the pillow)
   function headLow() {
     const S = packs.skin.mesh.geometry.attributes.aSeg.array, W = packs.skin.world, pa = new THREE.Vector3(), pb = new THREE.Vector3();
@@ -339,6 +349,14 @@ export function mountBodyExercises(api) {
       mus.state[i * 4] = c.r * 255; mus.state[i * 4 + 1] = c.g * 255; mus.state[i * 4 + 2] = c.b * 255; });
     mus.tex.needsUpdate = true;
   }
+  // the studio look shows the outer layer of muscles only (Suri, Dec 14: "fibres protruded or broken" while moving): the
+  // deep layers sit a few millimetres under the outer ones and, once the body bends, poke through them as stray strips.
+  // A deep muscle that the exercise works is still shown.
+  const DEEP = /intercostal|interspinal|intertransvers|rotator|semispinalis|longissimus|iliocostalis|spinalis|serratus posterior|transversus|diaphragm|papillary|aryt|crico|vocalis|thyro|uvular|palatini|glossus|geniohyoid|mylohyoid|digastric|stylohyoid|rectus capitis|obliquus capitis|longus capitis|scalenus|splenius|levator palpebrae|\b(superior|inferior|medial|lateral) rectus\b|\b(superior|inferior) oblique$|pectoralis minor|subclavius|supraspinatus|coracobrachialis|supinator|pronator quadratus|flexor digitorum profundus|flexor pollicis longus|extensor indicis|vastus intermedius|adductor (brevis|minimus)|obturator|gemellus|piriformis|quadratus femoris|gluteus minimus|psoas|iliacus|popliteus|plantaris|flexor hallucis longus|flexor digitorum longus|sphincter|puborectalis|coccygeus|perineal|interosse|lumbrical|flexor accessorius/i;
+  function hideDeep(targets) {
+    const mus = packs.muscles; if (!mus?.info) return;
+    mus.info.parts.forEach((p, i) => { if (DEEP.test(p.name) && !targets?.has(p.name)) mus.hidden.add(i); });
+  }
   function hideTract(targets) {
     const sk = packs.skeleton; if (!sk?.info) return;
     sk.hidden ||= new Set();
@@ -371,6 +389,7 @@ export function mountBodyExercises(api) {
     const mus = packs.muscles;
     mus.hidden = new Set();
     if (v.inside) mus.info.parts.forEach((p, i) => { if (!targets.has(p.name)) mus.hidden.add(i); });
+    else hideDeep(targets);
     fadeOthers(targets);
     // the iliotibial tract (a white sheet in the skeleton pack) looked like a broken white strip on the bent thigh
     // and buttock when sitting (Suri, Dec 11): left out unless the exercise works it
@@ -435,7 +454,7 @@ export function mountBodyExercises(api) {
     ui.skinOpacity = 1;
     if (packs.skin.skinU) packs.skin.skinU.uHeadSolid.value = 1;
     for (const id of Object.keys(packs)) { const on = STUDIO_SHOWN.includes(id); if (packs[id].on !== on) setSystem(id, on); }
-    packs.muscles.hidden = new Set();
+    packs.muscles.hidden = new Set(); hideDeep(null);
     fadeOthers(null); hideSenseBits(null);
     if (!floor) { floor = new THREE.Mesh(new THREE.CircleGeometry(1.5, 64), new THREE.MeshStandardMaterial({ color: 0x1d2835, roughness: 0.95, transparent: true, opacity: 0.85 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.001; scene.add(floor); }
     floor.visible = true;
@@ -446,5 +465,5 @@ export function mountBodyExercises(api) {
     saved ||= { on: Object.fromEntries(Object.entries(packs).map(([k, pk]) => [k, pk.on])), hidden: packs.muscles.hidden, skin: ui.skinOpacity, region: null };
     await ready(); idleView();
   }
-  return { idle, start, stop: () => player.stop(), isOpen: () => !!cur, prepare, anims: BODY_ANIMS, _debug: () => ({ rig, extras, values, pose, cur }) };
+  return { idle, start, stop: () => player.stop(), isOpen: () => !!cur, prepare, anims: BODY_ANIMS, _debug: () => ({ rig, extras, values, pose, cur, segLows }) };
 }

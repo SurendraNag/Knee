@@ -300,7 +300,7 @@ function makeMaterial(pack) {
           vShorts = max(vShorts, uFemale * step(0.5, vLowY.z) * step(1.14, vLowY.y) * step(vLowY.y, 1.36)); // and a sports top
           ${isSkin ? `float hd = smoothstep(0.35, 0.9, vHead);
           if (vOuter < 0.5 && hd < 0.5) discard; // the skin's inner surface would show as a pale outline
-          diffuseColor.rgb = mix(mix(STUDIO_BODY * 0.72, STUDIO_SHORTS, vShorts), diffuseColor.rgb * mix(vec3(1.0), STUDIO_BODY / vec3(0.745, 0.455, 0.32), 0.8), hd * (1.0 - uFaceless)); diffuseColor.a = 1.0;
+          diffuseColor.rgb = mix(mix(STUDIO_BODY * 0.88, STUDIO_SHORTS, vShorts), diffuseColor.rgb * mix(vec3(1.0), STUDIO_BODY / vec3(0.745, 0.455, 0.32), 0.8), hd * (1.0 - uFaceless)); diffuseColor.a = 1.0;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.028, 0.017, 0.011), vHair); // skin a shade darker: the gaps between muscles read as shadow; the real face, toned to the body (Suri, Dec 14)
           { vec3 vp = -vViewPosition; vec3 vp2 = vp * (1.0 + 0.03 * (1.0 - hd) * (1.0 - 0.8 * vExt) / length(vp)); vec4 cl = uProj * vec4(vp2, 1.0);
             gl_FragDepth = (cl.z / cl.w) * 0.5 + 0.5; }`
@@ -310,7 +310,7 @@ function makeMaterial(pack) {
         ${isSkin || isMuscle ? `if (uStudio > 0.5) { // studio: matte figure and shorts (no glassy shine, no pink sheen)
           float shm = step(0.5, vLowY.x) * step(0.715, vLowY.y) * step(vLowY.y, 0.995);
           material.roughness = mix(material.roughness, 0.9, shm);
-          ${isSkin ? 'material.roughness = mix(material.roughness, 0.8, vHair);' : ''}
+          ${isSkin ? 'material.roughness = max(mix(material.roughness, 0.8, vHair), 0.82); // matte: no pale glints where the skin shows between muscles' : ''}
           #ifdef USE_CLEARCOAT
           material.clearcoat = 0.0; // no wet shine streaks on the brown figure
           #endif
@@ -327,7 +327,7 @@ function makeMaterial(pack) {
         ${isSkin || isMuscle ? `// studio: a cool rim light round the outline, so the body stands out from the dark room (artist review, Dec 13)
         if (uStudio > 0.5) { float ndv2 = abs(dot(normalize(normal), normalize(vViewPosition)));
           float sh2 = step(0.5, vLowY.x) * step(0.715, vLowY.y) * step(vLowY.y, 0.995); // no rim on the shorts: it made them look like glass
-          totalEmissiveRadiance += vec3(0.75, 0.6, 0.5) * pow(1.0 - ndv2, 3.0) * ${isSkin ? '0.12' : '0.0'} * (1.0 - sh2); }` : ''}`);
+          totalEmissiveRadiance += vec3(0.75, 0.6, 0.5) * pow(1.0 - ndv2, 3.0) * 0.0 * (1.0 - sh2); } // rim off (Dec 14): it lit the skin between muscles as pale flecks` : ''}`);
   };
   mat.customProgramCacheKey = () => `body-${pid}`; // the packs' shaders differ (skin, muscles), not only their values
   // bone health meter: porous, paler bone (only bone-coloured parts: not cartilage, discs or teeth)
