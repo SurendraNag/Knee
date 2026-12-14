@@ -167,7 +167,7 @@ const SPAN = [
 const TRUNK_ONLY = /diaphragm|sphincter|puborectalis|coccygeus|perine|levator ani|ischiocavernosus|bulbospongiosus|intercostal|external oblique|internal oblique|rectus abdominis|transversus abdominis|transversus thoracis|levatores costarum|serratus posterior|iliocostalis|longissimus|spinalis|multifidus|rotatores|quadratus lumborum/i;
 export function bindPack(pk, rig, { keep = null } = {}) {
   const W = packWorld(pk), n = W.length / 3, out = new Uint8Array(n * 4);
-  const { caps, J, axis } = rig;
+  const { caps, axis } = rig, J = rig.J0 || rig.J; // binding is done on the source body (before arms are lengthened)
   const seg = new Int8Array(n).fill(-1);
   for (const p of pk.info.parts) {
     const side = /\bright\b/i.test(p.name) ? 'R' : /\bleft\b/i.test(p.name) ? 'L' : null;
@@ -320,4 +320,33 @@ export function patchSkinning(sh, U) {
         vec4 w = vec4(uMin + transformed * uSize, 1.0);
         transformed = (mix((skA * w).xyz, (skB * w).xyz, skF) - uMin) / uSize;
       }`);
+}
+
+// The source body's upper arm is short (shoulder to elbow 27.5 cm at 1.73 m; anatomy review Dec 14: fingertips should
+// reach mid-thigh): move the elbow and everything below it down the upper-arm axis by dl metres. Vertices follow in the
+// shaders (uArm*) and on the CPU (armShift); binding keeps the original joints (rig.J0).
+export function lengthenArms(rig, dl) {
+  if (rig.J0) return;
+  const { J, axis, samples, pts } = rig;
+  rig.J0 = J.map((v) => v.clone()); rig.armD = {};
+  for (const s of SIDES) {
+    const a = ARM[s], d = axis[a].clone().multiplyScalar(dl), A = rig.J0[a], B = rig.J0[a + 1], ab = B.clone().sub(A), L2 = ab.lengthSq();
+    rig.armD[a] = d;
+    for (let k = a + 1; k <= a + 4; k++) J[k].add(d);
+    for (const sm of samples) {
+      if (sm.seg > a && sm.seg <= a + 4) sm.p = sm.p.clone().add(d);
+      else if (sm.seg === a) { const t = Math.min(1, Math.max(0, sm.p.clone().sub(A).dot(ab) / L2)); sm.p = sm.p.clone().addScaledVector(d, t); }
+    }
+    for (const k of ['elb', 'wr', 'mcp', 'pip']) if (pts[k]?.[s]) pts[k][s] = pts[k][s].clone().add(d);
+  }
+}
+// CPU copy of the shader's arm shift: v (rest, metres) of segment sg
+export function armShift(rig, v, sg) {
+  if (!rig.armD) return v;
+  const a = sg >= 4 && sg <= 8 ? 4 : sg >= 9 && sg <= 13 ? 9 : -1; if (a < 0) return v;
+  const d = rig.armD[a];
+  if (sg > a) return v.add(d);
+  const A = rig.J0[a], B = rig.J0[a + 1], abx = B.x - A.x, aby = B.y - A.y, abz = B.z - A.z;
+  const t = Math.min(1, Math.max(0, ((v.x - A.x) * abx + (v.y - A.y) * aby + (v.z - A.z) * abz) / (abx * abx + aby * aby + abz * abz)));
+  return v.addScaledVector(d, t);
 }

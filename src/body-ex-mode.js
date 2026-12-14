@@ -2,7 +2,7 @@
 // mat, colours the worked muscles yellow or red, and plays the exercise with the same player as the hand and leg pages.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { buildBodyRig, bindPack, poseMatrices, posed, sample, BODY_REST, NSEG } from './body-rig.js';
+import { buildBodyRig, lengthenArms, armShift, bindPack, poseMatrices, posed, sample, BODY_REST, NSEG } from './body-rig.js';
 import { BODY_ANIMS, bodyFull } from './body-exercises.js';
 import { GLOW } from './exercise-anims.js';
 import { mountExercisePlayer } from './exercise-player.js';
@@ -14,7 +14,7 @@ const SHOWN = ['muscles', 'skeleton', 'joints', 'skin', 'senses'];
 const SKIN_GHOST = 0.12;
 
 export function mountBodyExercises(api) {
-  const { LIMB, sex: SEX, packs, scene, camera, flyTo, setSystem, applyFocus, partColor, modesty, privateRegion, ui, allParts, loading } = api;
+  const { LIMB, ARMS, sex: SEX, packs, scene, camera, flyTo, setSystem, applyFocus, partColor, modesty, privateRegion, ui, allParts, loading } = api;
   let rig = null, values = { ...BODY_REST }, cur = null, saved = null, props = null, extras = null;
   const bound = new Set();
   const byName = new Map(); // part name -> [{ pack, i }]
@@ -25,7 +25,8 @@ export function mountBodyExercises(api) {
 
   // ---------- getting the body ready ----------
   // fit limb girth (Suri + anatomy review, Dec 14): thigh, calf, upper arm, forearm scale round the bone axis
-  const LIMB_SCALE = SEX === 'female' ? [1.2, 1.05, 1.13, 1.08] : [1.26, 1.1, 1.26, 1.15];
+  // thigh 20% less full than first tried (Suri, Dec 14: "too full"): girth area x0.8, so 1.26 -> 1.13
+  const LIMB_SCALE = SEX === 'female' ? [1.07, 1.05, 1.13, 1.08] : [1.13, 1.1, 1.26, 1.15];
   function setLimbs() {
     for (const [a, l] of [[4, 14], [9, 17]]) {
       [[l, l + 1, 0, 1], [l + 1, l + 2, 1, 2], [a, a + 1, 2, 3], [a + 1, a + 2, 3, 4]].forEach(([s0, s1, k, kind]) => {
@@ -81,6 +82,8 @@ export function mountBodyExercises(api) {
     if (!rig) {
       loading?.(true, 'Getting the body ready to move…'); await new Promise((r) => setTimeout(r, 30));
       rig = buildBodyRig(packs.skeleton);
+      lengthenArms(rig, 0.025); // upper arm 2.5 cm longer (anatomy review, Dec 14)
+      [4, 9].forEach((a, k) => { ARMS.a.value[k].copy(rig.J0[a]); ARMS.b.value[k].copy(rig.J0[a + 1]); ARMS.d.value[k].copy(rig.armD[a]); });
       extras = makeExtras();
     }
     for (const pk of Object.values(packs)) if (pk.mesh) prepare(pk);
@@ -136,7 +139,7 @@ export function mountBodyExercises(api) {
     for (const i of settleIdx) {
       const a = S[i * 4], b = S[i * 4 + 1], f = S[i * 4 + 2] / 255;
       if (on.noArms && a >= 4 && a <= 13 && b >= 4 && b <= 13) continue;
-      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); girth(pa, f > 0.5 ? b : a); pb.copy(pa); pa.applyMatrix4(rig.M[a]); pb.applyMatrix4(rig.M[b]);
+      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); armShift(rig, pa, f > 0.5 ? b : a); girth(pa, f > 0.5 ? b : a); pb.copy(pa); pa.applyMatrix4(rig.M[a]); pb.applyMatrix4(rig.M[b]);
       const y = pa.y + (pb.y - pa.y) * f, sg = f > 0.5 ? b : a, soft = on.soft?.[sg] ?? SOFT[sg] ?? 0.003;
       lift = Math.max(lift, MAT_TOP - soft - y);
     }
@@ -203,7 +206,7 @@ export function mountBodyExercises(api) {
     });
     let lo = Infinity; const pa = new THREE.Vector3(), pb = new THREE.Vector3();
     for (const { S, W, idx } of armIdx) for (const i of idx) {
-      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); pb.copy(pa);
+      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); armShift(rig, pa, S[i * 4 + 2] > 127 ? S[i * 4 + 1] : S[i * 4]); pb.copy(pa);
       pa.applyMatrix4(rig.M[S[i * 4]]); pb.applyMatrix4(rig.M[S[i * 4 + 1]]);
       pa.lerp(pb, S[i * 4 + 2] / 255); if (pa.z > zMin && pa.y < lo) lo = pa.y;
     }
@@ -346,7 +349,7 @@ export function mountBodyExercises(api) {
   function hideSenseBits(targets) {
     const se = packs.senses; if (!se?.info) return;
     se.hidden ||= new Set();
-    se.info.parts.forEach((p, i) => { if (/external ear|flexor retinaculum|choroid plexus|lacrimal bone|cornea|anterior chamber/i.test(p.name)) { if (!targets?.has(p.name)) se.hidden.add(i); else se.hidden.delete(i); } });
+    se.info.parts.forEach((p, i) => { if (/external ear|flexor retinaculum|choroid plexus|lacrimal|tarsal plate|cornea|anterior chamber/i.test(p.name)) { if (!targets?.has(p.name)) se.hidden.add(i); else se.hidden.delete(i); } });
   }
   // the studio look (Suri, Dec 12-13): solid light-grey body, dark shorts, only the worked muscles coloured, a dark grey room
   // with a dark mat and a soft shadow; "See inside" goes back to the anatomy view
