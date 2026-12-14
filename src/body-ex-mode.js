@@ -14,7 +14,7 @@ const SHOWN = ['muscles', 'skeleton', 'joints', 'skin', 'senses'];
 const SKIN_GHOST = 0.12;
 
 export function mountBodyExercises(api) {
-  const { packs, scene, camera, flyTo, setSystem, applyFocus, partColor, modesty, privateRegion, ui, allParts, loading } = api;
+  const { LIMB, sex: SEX, packs, scene, camera, flyTo, setSystem, applyFocus, partColor, modesty, privateRegion, ui, allParts, loading } = api;
   let rig = null, values = { ...BODY_REST }, cur = null, saved = null, props = null, extras = null;
   const bound = new Set();
   const byName = new Map(); // part name -> [{ pack, i }]
@@ -24,8 +24,29 @@ export function mountBodyExercises(api) {
   };
 
   // ---------- getting the body ready ----------
+  // fit limb girth (Suri + anatomy review, Dec 14): thigh, calf, upper arm, forearm scale round the bone axis
+  const LIMB_SCALE = SEX === 'female' ? [1.2, 1.05, 1.13, 1.08] : [1.26, 1.1, 1.26, 1.15];
+  function setLimbs() {
+    for (const [a, l] of [[4, 14], [9, 17]]) {
+      [[l, l + 1, 0, 1], [l + 1, l + 2, 1, 2], [a, a + 1, 2, 3], [a + 1, a + 2, 3, 4]].forEach(([s0, s1, k, kind]) => {
+        LIMB.a.value[s0].copy(rig.J[s0]); LIMB.b.value[s0].copy(rig.J[s1]); LIMB.s.value[s0] = LIMB_SCALE[k]; LIMB.k.value[s0] = kind;
+      });
+    }
+  }
+  // the same widening on the CPU (settling on the mat), mirroring the shader in body.js
+  const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const _ld = new THREE.Vector3(), _lc = new THREE.Vector3();
+  function girth(v, sg) {
+    const ls = LIMB.s.value[sg]; if (ls === 1) return v;
+    const la = LIMB.a.value[sg], k = LIMB.k.value[sg]; _ld.copy(LIMB.b.value[sg]).sub(la);
+    const t = _lc.copy(v).sub(la).dot(_ld) / _ld.lengthSq();
+    const f = k < 1.5 ? sm(0, 0.2, t) * (1 - sm(0.62, 0.95, t)) : k < 2.5 ? sm(0.06, 0.22, t) * (1 - sm(0.45, 0.8, t)) : k < 3.5 ? sm(0.1, 0.32, t) * (1 - sm(0.68, 0.92, t)) : sm(0.02, 0.14, t) * (1 - sm(0.35, 0.75, t));
+    _lc.copy(la).addScaledVector(_ld, t);
+    return v.sub(_lc).multiplyScalar(1 + (ls - 1) * f).add(_lc);
+  }
   function prepare(pk) {
     if (!rig || !pk?.mesh || bound.has(pk.info.id)) return;
+    if (!bound.size) setLimbs();
     const seg = bindPack(pk, rig, { keep: api.keepRegion });
     pk.mesh.geometry.setAttribute('aSeg', new THREE.BufferAttribute(seg, 4, false));
     // the skin is a shell with an outer and an inner surface: mark the outer one (normal pointing away from the bone), which
@@ -115,7 +136,7 @@ export function mountBodyExercises(api) {
     for (const i of settleIdx) {
       const a = S[i * 4], b = S[i * 4 + 1], f = S[i * 4 + 2] / 255;
       if (on.noArms && a >= 4 && a <= 13 && b >= 4 && b <= 13) continue;
-      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); pb.copy(pa); pa.applyMatrix4(rig.M[a]); pb.applyMatrix4(rig.M[b]);
+      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); girth(pa, f > 0.5 ? b : a); pb.copy(pa); pa.applyMatrix4(rig.M[a]); pb.applyMatrix4(rig.M[b]);
       const y = pa.y + (pb.y - pa.y) * f, sg = f > 0.5 ? b : a, soft = on.soft?.[sg] ?? SOFT[sg] ?? 0.003;
       lift = Math.max(lift, MAT_TOP - soft - y);
     }

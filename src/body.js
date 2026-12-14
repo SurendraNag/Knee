@@ -188,6 +188,8 @@ const ui = { selected: null, only: false, glass: true };
 // (no loose fibres or bones showing). Shared by every pack's material.
 export const STUDIO = { value: 0 };
 export const FACELESS = { value: 0 }; // 1 = mannequin egg head (tried Dec 13; Suri wants the face, Dec 14)
+// per segment: bone axis start/end (rest, metres), girth scale, profile kind (1 thigh, 2 shank, 3 upper arm, 4 forearm)
+export const LIMB = { a: { value: Array.from({ length: 20 }, () => new THREE.Vector3()) }, b: { value: Array.from({ length: 20 }, () => new THREE.Vector3(0, 1, 0)) }, s: { value: new Array(20).fill(1) }, k: { value: new Array(20).fill(0) } };
 export const BODY_TONE = { value: new THREE.Color(0.23, 0.105, 0.05) }; // studio figure colour (linear): specimen brown
 function makeMaterial(pack) {
   const pid = pack.info.id, isSkin = pid === 'skin';
@@ -201,6 +203,8 @@ function makeMaterial(pack) {
   pack.skinU.uHeadSolid = { value: 0 }; // exercises: the face and head as solid skin, the rest a faint outline
   pack.skinU.uHeadC = { value: new THREE.Vector3(0, 1.625, -0.012) }; pack.skinU.uHeadR = { value: new THREE.Vector3(0.078, 0.11, 0.105) }; // studio: faceless egg head (set from the skin in body-ex-mode)
   pack.skinU.uBodyTone = BODY_TONE; pack.skinU.uFaceless = FACELESS;
+  // studio: thicker thighs, calves, upper arms and forearms round the bone (set from the rig in body-ex-mode; scale 1 = off)
+  pack.skinU.uLimbA = LIMB.a; pack.skinU.uLimbB = LIMB.b; pack.skinU.uLimbS = LIMB.s; pack.skinU.uLimbK = LIMB.k;
   pack.skinU.uStudio = STUDIO; // exercises: the clean "fitness app" look (Suri, Dec 12)
   const isMuscle = pack.info.id === 'muscles';
   mat.onBeforeCompile = (sh) => {
@@ -208,7 +212,7 @@ function makeMaterial(pack) {
     sh.uniforms.uState = { value: pack.tex }; sh.uniforms.uTexW = { value: pack.tex.image.width };
     sh.uniforms.uSel = { value: -1 }; sh.uniforms.uProj = { value: camera.projectionMatrix }; sh.uniforms.uFemale = { value: SEX === 'female' ? 1 : 0 }; mat.userData.shader = sh;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aPart; attribute float aOuter; uniform sampler2D uState; uniform float uTexW; uniform float uSel; varying vec4 vState; varying float vIsSel; varying float vHead; varying float vShorts; varying float vOuter; varying vec3 vLowY; varying float vPartF; uniform float uStudio; uniform vec3 uHeadC; uniform vec3 uHeadR; uniform float uFaceless;')
+      .replace('#include <common>', '#include <common>\nattribute float aPart; attribute float aOuter; uniform sampler2D uState; uniform float uTexW; uniform float uSel; varying vec4 vState; varying float vIsSel; varying float vHead; varying float vShorts; varying float vOuter; varying vec3 vLowY; varying float vPartF; uniform float uStudio; uniform vec3 uHeadC; uniform vec3 uHeadR; uniform float uFaceless; uniform vec3 uLimbA[20]; uniform vec3 uLimbB[20]; uniform float uLimbS[20]; uniform float uLimbK[20];')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         float pi = aPart; vec2 uvS = vec2((mod(pi, uTexW) + 0.5) / uTexW, (floor(pi / uTexW) + 0.5) / float(textureSize(uState, 0).y));
         vState = texture2D(uState, uvS); vIsSel = abs(pi - uSel) < 0.5 ? 1.0 : 0.0;
@@ -216,6 +220,22 @@ function makeMaterial(pack) {
         if (vState.a < 0.1) transformed = vec3(0.0);
         vShorts = 0.0; vOuter = aOuter; vLowY = vec3(0.0); vPartF = aPart;
         ${isSkin || isMuscle ? `if (uStudio > 0.5) {
+          // healthy, fit limbs (Suri, Dec 14: "thighs and biceps are very thin"; anatomy review): the source body is a lean
+          // scan (thigh ~42 cm round, fit adult ~54 cm), so each limb is widened round its bone, fullest at the muscle belly
+          // and back to normal near the knee, elbow, wrist, ankle, groin and armpit
+          { float sgl = aSeg.z > 127.0 ? aSeg.y : aSeg.x; int li = int(sgl + 0.5); float ls = uLimbS[li];
+            if (ls != 1.0) {
+              vec3 la = uLimbA[li], lb = uLimbB[li], lw = uMin + transformed * uSize, ld = lb - la;
+              float lt = dot(lw - la, ld) / dot(ld, ld), lk = uLimbK[li], lf;
+              if (lk < 1.5) lf = smoothstep(0.0, 0.2, lt) * (1.0 - smoothstep(0.62, 0.95, lt));
+              else if (lk < 2.5) lf = smoothstep(0.06, 0.22, lt) * (1.0 - smoothstep(0.45, 0.8, lt));
+              else if (lk < 3.5) lf = smoothstep(0.1, 0.32, lt) * (1.0 - smoothstep(0.68, 0.92, lt));
+              else lf = smoothstep(0.02, 0.14, lt) * (1.0 - smoothstep(0.35, 0.75, lt));
+              vec3 lc = la + ld * lt;
+              lw = lc + (lw - lc) * (1.0 + (ls - 1.0) * lf);
+              transformed = (lw - uMin) / uSize;
+            }
+          }
           vec3 rw = uMin + transformed * uSize; float sg = aSeg.z > 127.0 ? aSeg.y : aSeg.x;
           float low = (sg < 1.5 || abs(sg - 14.0) < 0.5 || abs(sg - 17.0) < 0.5) ? 1.0 : 0.0;
           vShorts = low * smoothstep(0.705, 0.725, rw.y) * (1.0 - smoothstep(0.985, 1.005, rw.y)); vLowY = vec3(low, rw.y, (sg > 0.5 && sg < 2.5) ? 1.0 : 0.0);
@@ -224,7 +244,7 @@ function makeMaterial(pack) {
           float sgm = aSeg.z > 127.0 ? aSeg.y : aSeg.x;
           float extm = (sgm > 5.5 && sgm < 8.5) || (sgm > 10.5 && sgm < 13.5) || abs(sgm - 16.0) < 0.5 || abs(sgm - 19.0) < 0.5 ? 1.0 : 0.0;
           float corem = (sgm < 2.5 || abs(sgm - 14.0) < 0.5 || abs(sgm - 17.0) < 0.5) ? 1.0 : 0.0;
-          float grow = mix(mix(0.005, 0.007, corem), 0.0, extm) * (1.0 - smoothstep(0.2, 0.8, vHead));
+          float grow = mix(mix(0.003, 0.005, corem), 0.0, extm) * (1.0 - smoothstep(0.2, 0.8, vHead));
           transformed += grow * normalize(normal / uSize) / uSize;
         }` : ''}
 
@@ -618,7 +638,7 @@ function loop(now) {
   if (qs.has('bone')) { bone.set(Number(qs.get('bone'))); bone.open(); $('#bone-btn').setAttribute('aria-pressed', 'true'); }
   $('#loading').classList.add('done');
   initEmbed({ name: 'body' });
-  exMode = mountBodyExercises({ packs, scene, camera, flyTo, setSystem, loadPack, applyFocus, partColor, modesty, ui, allParts, select,
+  exMode = mountBodyExercises({ LIMB, sex: SEX, packs, scene, camera, flyTo, setSystem, loadPack, applyFocus, partColor, modesty, ui, allParts, select,
     expage: EXPAGE, leftPad: () => (EXPAGE && !$('#ex-list').classList.contains('collapsed') ? 332 : 0), onStart: markExercise, onStop: () => markExercise(null),
     privateRegion: null, keepRegion: SEX === 'female' ? PRIVATE.bodyFemale : PRIVATE.bodyMale, home: () => goRegion('whole'),
     loading: (on, text) => { $('#loading').classList.toggle('done', !on); if (text) $('#loading-text').textContent = text; } });
