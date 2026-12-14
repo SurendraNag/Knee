@@ -320,9 +320,16 @@ export function mountBodyExercises(api) {
     sk.hidden ||= new Set();
     sk.info.parts.forEach((p, i) => { if (/iliotibial tract/i.test(p.name)) { if (targets && !targets.has(p.name)) sk.hidden.add(i); else sk.hidden.delete(i); } });
   }
+  // senses parts that showed as white blobs on the studio body (outer ear, wrist retinacula; review Dec 13): left out
+  // unless the exercise works them
+  function hideSenseBits(targets) {
+    const se = packs.senses; if (!se?.info) return;
+    se.hidden ||= new Set();
+    se.info.parts.forEach((p, i) => { if (/external ear|flexor retinaculum|choroid plexus|lacrimal bone|cornea|anterior chamber/i.test(p.name)) { if (!targets?.has(p.name)) se.hidden.add(i); else se.hidden.delete(i); } });
+  }
   // the studio look (Suri, Dec 12-13): solid light-grey body, dark shorts, only the worked muscles coloured, a dark grey room
   // with a dark mat and a soft shadow; "See inside" goes back to the anatomy view
-  const STUDIO_SHOWN = ['muscles', 'skin']; // no eyes: the studio head is faceless (Suri, Dec 13)
+  const STUDIO_SHOWN = ['muscles', 'skin', 'senses'];
   function studio(on) {
     if (packs.skin.skinU?.uStudio) packs.skin.skinU.uStudio.value = on ? 1 : 0;
     document.body.classList.toggle('ex-studio', !!on);
@@ -343,7 +350,7 @@ export function mountBodyExercises(api) {
     fadeOthers(targets);
     // the iliotibial tract (a white sheet in the skeleton pack) looked like a broken white strip on the bent thigh
     // and buttock when sitting (Suri, Dec 11): left out unless the exercise works it
-    hideTract(targets);
+    hideTract(targets); hideSenseBits(targets);
     const needsNerve = [...targets].some((n) => n === '@median'), needsRoof = [...targets].some((n) => n === '@retinaculum');
     for (const e of extras || []) e.mesh.visible = (e.key === '@median' && needsNerve) || (e.key === '@retinaculum' && needsRoof);
     applyFocus();
@@ -374,7 +381,7 @@ export function mountBodyExercises(api) {
   function leave() {
     if (!saved) return;
     api.onStop?.();
-    fadeOthers(null); hideTract(null); // muscle colours and the iliotibial tract back to normal
+    fadeOthers(null); hideTract(null); if (packs.senses?.hidden) packs.senses.hidden.clear(); // muscle colours and the iliotibial tract back to normal
     if (api.expage) { // the Exercises page: back to the body standing, as shown before any exercise
       cur = null;
       for (const id of bound) setPosed(packs[id], false);
@@ -405,7 +412,7 @@ export function mountBodyExercises(api) {
     if (packs.skin.skinU) packs.skin.skinU.uHeadSolid.value = 1;
     for (const id of Object.keys(packs)) { const on = STUDIO_SHOWN.includes(id); if (packs[id].on !== on) setSystem(id, on); }
     packs.muscles.hidden = new Set();
-    fadeOthers(null);
+    fadeOthers(null); hideSenseBits(null);
     if (!floor) { floor = new THREE.Mesh(new THREE.CircleGeometry(1.5, 64), new THREE.MeshStandardMaterial({ color: 0x1d2835, roughness: 0.95, transparent: true, opacity: 0.85 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.001; scene.add(floor); }
     floor.visible = true;
     studio(true);

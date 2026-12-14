@@ -187,6 +187,7 @@ const ui = { selected: null, only: false, glass: true };
 // so the muscles show through where they lie close under it and the gaps between them are filled by a smooth surface
 // (no loose fibres or bones showing). Shared by every pack's material.
 export const STUDIO = { value: 0 };
+export const FACELESS = { value: 0 }; // 1 = mannequin egg head (tried Dec 13; Suri wants the face, Dec 14)
 export const BODY_TONE = { value: new THREE.Color(0.23, 0.105, 0.05) }; // studio figure colour (linear): specimen brown
 function makeMaterial(pack) {
   const pid = pack.info.id, isSkin = pid === 'skin';
@@ -199,7 +200,7 @@ function makeMaterial(pack) {
   pack.skinU = skinUniforms(pack.info);
   pack.skinU.uHeadSolid = { value: 0 }; // exercises: the face and head as solid skin, the rest a faint outline
   pack.skinU.uHeadC = { value: new THREE.Vector3(0, 1.625, -0.012) }; pack.skinU.uHeadR = { value: new THREE.Vector3(0.078, 0.11, 0.105) }; // studio: faceless egg head (set from the skin in body-ex-mode)
-  pack.skinU.uBodyTone = BODY_TONE;
+  pack.skinU.uBodyTone = BODY_TONE; pack.skinU.uFaceless = FACELESS;
   pack.skinU.uStudio = STUDIO; // exercises: the clean "fitness app" look (Suri, Dec 12)
   const isMuscle = pack.info.id === 'muscles';
   mat.onBeforeCompile = (sh) => {
@@ -207,17 +208,24 @@ function makeMaterial(pack) {
     sh.uniforms.uState = { value: pack.tex }; sh.uniforms.uTexW = { value: pack.tex.image.width };
     sh.uniforms.uSel = { value: -1 }; sh.uniforms.uProj = { value: camera.projectionMatrix }; sh.uniforms.uFemale = { value: SEX === 'female' ? 1 : 0 }; mat.userData.shader = sh;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aPart; attribute float aOuter; uniform sampler2D uState; uniform float uTexW; uniform float uSel; varying vec4 vState; varying float vIsSel; varying float vHead; varying float vShorts; varying float vOuter; varying vec3 vLowY; uniform float uStudio; uniform vec3 uHeadC; uniform vec3 uHeadR;')
+      .replace('#include <common>', '#include <common>\nattribute float aPart; attribute float aOuter; uniform sampler2D uState; uniform float uTexW; uniform float uSel; varying vec4 vState; varying float vIsSel; varying float vHead; varying float vShorts; varying float vOuter; varying vec3 vLowY; varying float vPartF; uniform float uStudio; uniform vec3 uHeadC; uniform vec3 uHeadR; uniform float uFaceless;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         float pi = aPart; vec2 uvS = vec2((mod(pi, uTexW) + 0.5) / uTexW, (floor(pi / uTexW) + 0.5) / float(textureSize(uState, 0).y));
         vState = texture2D(uState, uvS); vIsSel = abs(pi - uSel) < 0.5 ? 1.0 : 0.0;
         vHead = (abs(aSeg.x - 3.0) < 0.5 ? 1.0 - aSeg.z / 255.0 : 0.0) + (abs(aSeg.y - 3.0) < 0.5 ? aSeg.z / 255.0 : 0.0);
         if (vState.a < 0.1) transformed = vec3(0.0);
-        vShorts = 0.0; vOuter = aOuter; vLowY = vec3(0.0);
+        vShorts = 0.0; vOuter = aOuter; vLowY = vec3(0.0); vPartF = aPart;
         ${isSkin || isMuscle ? `if (uStudio > 0.5) {
           vec3 rw = uMin + transformed * uSize; float sg = aSeg.z > 127.0 ? aSeg.y : aSeg.x;
           float low = (sg < 1.5 || abs(sg - 14.0) < 0.5 || abs(sg - 17.0) < 0.5) ? 1.0 : 0.0;
           vShorts = low * smoothstep(0.705, 0.725, rw.y) * (1.0 - smoothstep(0.985, 1.005, rw.y)); vLowY = vec3(low, rw.y, (sg > 0.5 && sg < 2.5) ? 1.0 : 0.0);
+        }` : ''}
+        ${isMuscle ? `if (uStudio > 0.5) { // about 15% more muscular (Suri, Dec 14): every muscle a few mm thicker, none on hands, feet, head
+          float sgm = aSeg.z > 127.0 ? aSeg.y : aSeg.x;
+          float extm = (sgm > 5.5 && sgm < 8.5) || (sgm > 10.5 && sgm < 13.5) || abs(sgm - 16.0) < 0.5 || abs(sgm - 19.0) < 0.5 ? 1.0 : 0.0;
+          float corem = (sgm < 2.5 || abs(sgm - 14.0) < 0.5 || abs(sgm - 17.0) < 0.5) ? 1.0 : 0.0;
+          float grow = mix(mix(0.005, 0.007, corem), 0.0, extm) * (1.0 - smoothstep(0.2, 0.8, vHead));
+          transformed += grow * normalize(normal / uSize) / uSize;
         }` : ''}
 
         ${isSkin ? `if (uStudio > 0.5) {
@@ -228,21 +236,21 @@ function makeMaterial(pack) {
           transformed -= shrink * normalize(normal) / uSize;
           // faceless mannequin head (Suri, Dec 13): the head is moved onto a smooth egg, no face, ears or hair
           vec3 hw = uMin + transformed * uSize, hd3 = (hw - uHeadC) / uHeadR;
-          float hf = smoothstep(uHeadC.y - uHeadR.y * 1.02, uHeadC.y - uHeadR.y * 0.55, hw.y) * step(0.5, vHead);
+          float hf = smoothstep(uHeadC.y - uHeadR.y * 1.02, uHeadC.y - uHeadR.y * 0.55, hw.y) * step(0.5, vHead) * uFaceless;
           hw = mix(hw, uHeadC + uHeadR * normalize(hd3), hf);
           transformed = (hw - uMin) / uSize;
-          if (aPart > 0.5) transformed = vec3(0.0); // eyebrows, hair, lips: not on a mannequin
+          if (aPart > 0.5 && uFaceless > 0.5) transformed = vec3(0.0); // eyebrows, hair, lips: not on a mannequin
         }` : ''}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
         ${isSkin ? `if (uStudio > 0.5) {
           vec3 hw0 = uMin + position * uSize, hn = (hw0 - uHeadC) / (uHeadR * uHeadR);
           float hv = (abs(aSeg.x - 3.0) < 0.5 ? 1.0 - aSeg.z / 255.0 : 0.0) + (abs(aSeg.y - 3.0) < 0.5 ? aSeg.z / 255.0 : 0.0);
-          float hf0 = smoothstep(uHeadC.y - uHeadR.y * 1.02, uHeadC.y - uHeadR.y * 0.55, hw0.y) * step(0.5, hv);
+          float hf0 = smoothstep(uHeadC.y - uHeadR.y * 1.02, uHeadC.y - uHeadR.y * 0.55, hw0.y) * step(0.5, hv) * uFaceless;
           vec3 on = normalize(objectNormal / uSize);
           objectNormal = uSize * normalize(mix(on, normalize(hn), hf0));
         }` : ''}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vState; varying float vIsSel; varying float vHead; varying float vShorts; varying float vOuter; varying vec3 vLowY; uniform float uHeadSolid; uniform float uFemale; uniform float uStudio; uniform mat4 uProj;\nuniform vec3 uBodyTone;\n#define STUDIO_BODY uBodyTone\n#define STUDIO_SHORTS vec3(0.014, 0.016, 0.02)')
+      .replace('#include <common>', '#include <common>\nvarying vec4 vState; varying float vIsSel; varying float vHead; varying float vShorts; varying float vOuter; varying vec3 vLowY; varying float vPartF; uniform float uFaceless; uniform float uHeadSolid; uniform float uFemale; uniform float uStudio; uniform mat4 uProj;\nuniform vec3 uBodyTone;\n#define STUDIO_BODY uBodyTone\n#define STUDIO_SHORTS vec3(0.014, 0.016, 0.02)')
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `if (vState.a < 0.1) discard;
         ${isMuscle ? 'if (uStudio > 0.5 && vHead > 0.5) discard; // studio: the real face covers the head' : ''}
         ${isSkin ? 'gl_FragDepth = gl_FragCoord.z;' : ''}
@@ -254,10 +262,10 @@ function makeMaterial(pack) {
           vShorts = max(vShorts, uFemale * step(0.5, vLowY.z) * step(1.14, vLowY.y) * step(vLowY.y, 1.36)); // and a sports top
           ${isSkin ? `float hd = smoothstep(0.35, 0.9, vHead);
           if (vOuter < 0.5 && hd < 0.5) discard; // the skin's inner surface would show as a pale outline
-          diffuseColor.rgb = mix(STUDIO_BODY, STUDIO_SHORTS, vShorts); // the head too: faceless (Suri, Dec 13) diffuseColor.a = 1.0;
+          diffuseColor.rgb = mix(mix(STUDIO_BODY * 0.72, STUDIO_SHORTS, vShorts), diffuseColor.rgb * mix(vec3(1.0), STUDIO_BODY / vec3(0.745, 0.455, 0.32), 0.8), hd * (1.0 - uFaceless)); diffuseColor.a = 1.0; // skin a shade darker: the gaps between muscles read as shadow; the real face, toned to the body (Suri, Dec 14)
           { vec3 vp = -vViewPosition; vec3 vp2 = vp * (1.0 + 0.03 * (1.0 - hd) / length(vp)); vec4 cl = uProj * vec4(vp2, 1.0);
             gl_FragDepth = (cl.z / cl.w) * 0.5 + 0.5; }`
-          : isMuscle ? `if (vState.a > 0.99) diffuseColor.rgb = mix(STUDIO_BODY, STUDIO_SHORTS, vShorts);` : ''}
+          : isMuscle ? `if (vState.a > 0.99) diffuseColor.rgb = mix(STUDIO_BODY * (0.84 + 0.3 * fract(sin(vPartF * 12.9898) * 43758.5453)), STUDIO_SHORTS, vShorts); // each muscle its own shade (Suri, Dec 14)` : ''}
         }`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         ${isSkin || isMuscle ? `if (uStudio > 0.5) { // studio: matte figure and shorts (no glassy shine, no pink sheen)
@@ -275,7 +283,7 @@ function makeMaterial(pack) {
         // exercises: a worked part glows (alpha below 1 = glow amount)
         if (vState.a < 0.99) totalEmissiveRadiance += diffuseColor.rgb * (1.0 - vState.a) * 1.1;
         ${isMuscle ? `// muscles: darker toward their edges, so each muscle reads as its own shape
-        { float ndv = abs(dot(normalize(normal), normalize(vViewPosition))); diffuseColor.rgb *= mix(uStudio > 0.5 ? 0.62 : 0.42, 1.0, smoothstep(0.05, 0.6, ndv)); }` : ''}
+        { float ndv = abs(dot(normalize(normal), normalize(vViewPosition))); diffuseColor.rgb *= mix(uStudio > 0.5 ? 0.45 : 0.42, 1.0, smoothstep(0.05, 0.6, ndv)); }` : ''}
         ${isSkin || isMuscle ? `// studio: a cool rim light round the outline, so the body stands out from the dark room (artist review, Dec 13)
         if (uStudio > 0.5) { float ndv2 = abs(dot(normalize(normal), normalize(vViewPosition)));
           float sh2 = step(0.5, vLowY.x) * step(0.715, vLowY.y) * step(vLowY.y, 0.995); // no rim on the shorts: it made them look like glass
