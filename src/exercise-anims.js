@@ -13,7 +13,9 @@ const C = (x) => [x, x, x, x];
 // sets how strongly they glow there: more stretch, more glow.
 // v0.63 (physio review): red was doing three jobs. Now orange = a muscle working, teal = a muscle stretching,
 // yellow = a nerve or tendons gliding, red = only the problem area (the roof of the carpal tunnel, the pressure behind the kneecap).
-export const GLOW = { w: 0xff8a1f, s: 0x1fd1c1, y: 0xffd21a, r: 0xff3b30 };
+// v0.65 (Suri, Dec 13: fitness-app look): red = working (as in fitness apps), blue = stretching, yellow = gliding,
+// pink = only the problem area.
+export const GLOW = { w: 0xe8473b, s: 0x3a8dff, y: 0xffc531, r: 0xff3fa4 };
 const FLEXORS = ['flexor_carpi_radialis', 'flexor_carpi_ulnaris', 'palmaris_longus', 'flexor_digitorum_superficialis', 'flexor_digitorum_profundus'];
 const EXTENSORS = ['extensor_carpi_radialis', 'extensor_carpi_ulnaris', 'extensor_digitorum', 'extensor_digiti_minimi'];
 const W = (col, ids, label, by) => ({ col, ids, label, by });
@@ -185,7 +187,7 @@ export const ANIMS = {
   },
   'mini-squat': {
     page: 'leg', cam: 'legSide', reps: 12, work: [QUADS, KNEECAP],
-    tip: 'Kneecap pain: stay in the shallow, pain-free range. The yellow kneecap glows more as the knee bends, because the pressure behind it rises.',
+    tip: 'Kneecap pain: stay in the shallow, pain-free range. The pink kneecap glows more as the knee bends, because the pressure behind it rises.',
     poses: [
       { say: 'Stand holding a counter, feet hip-width apart.', p: {}, hold: 1, g: 0.2 },
       { say: 'Bend the knees a little, as if to sit, knees in line with the second toe, not falling inward.', p: { hf: 25, kf: 45, af: 20 }, hold: 2, ms: 1300, g: 1 },

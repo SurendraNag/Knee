@@ -708,10 +708,10 @@ html.xray-soft .xsoft-key { display: flex; }
 .exp-work { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
 .exp-work span { display: inline-flex; align-items: center; gap: 6px; }
 .exp-sw { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
-.exp-sw.y { background: #ffd21a; box-shadow: 0 0 8px #ffd21a; }
-.exp-sw.r { background: #ff3b30; box-shadow: 0 0 8px #ff3b30; }
-.exp-sw.w { background: #ff8a1f; box-shadow: 0 0 8px #ff8a1f; }
-.exp-sw.s { background: #1fd1c1; box-shadow: 0 0 8px #1fd1c1; }
+.exp-sw.y { background: #ffc531; box-shadow: 0 0 8px #ffc531; }
+.exp-sw.r { background: #ff3fa4; box-shadow: 0 0 8px #ff3fa4; }
+.exp-sw.w { background: #e8473b; box-shadow: 0 0 8px #e8473b; }
+.exp-sw.s { background: #3a8dff; box-shadow: 0 0 8px #3a8dff; }
 .exp-safe { margin: 0; font-size: 12px; color: #c9d3dd; } .exp-gen { margin: 0; font-size: 11.5px; color: #9aa8b6; }
 .exp-tip, .exp-dose { margin: 0; font-size: 12.5px; }
 .exp-stop { margin: 0; font-size: 12.5px; padding: 6px 8px; border-radius: 8px; background: rgba(255, 59, 48, 0.1); border: 1px solid rgba(255, 59, 48, 0.35); }
@@ -759,3 +759,5 @@ html[data-page=exercises] body.ex-body .systems { display: none; }
   html[data-page=exercises] body.ex-playing .ex-list, html[data-page=exercises] body.ex-playing .toolbar { display: none; }
   html[data-page=exercises] .ex-player { bottom: calc(8px + env(safe-area-inset-bottom)); max-height: 40%; }
 }
+/* exercises: the studio look (Suri, Dec 12): a light, soft room behind the body */
+body.ex-studio #app { background: radial-gradient(ellipse at 50% 35%, #6a7078 0%, #4a4f56 45%, #2b2e33 100%); }
