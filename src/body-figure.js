@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { bindPack, lengthenedRig, NSEG } from './body-rig.js';
 
+const _q = new THREE.Quaternion();
 const smooth = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // glow reach: full colour within NEAR of the muscle, none beyond FAR (metres)
 const NEAR = 0.02, FAR = 0.05, CELL = 0.02;
@@ -34,27 +35,40 @@ export async function loadFigure({ scene, rig, url }) {
   // forearm twist (turning the palm up or down) spread along the forearm, from none at the elbow to all of it at the wrist,
   // as in a real forearm: the rig turns the whole forearm, which wrung the elbow's skin into a twisted knot on this figure
   const FORE = [5, 10], V3 = () => new THREE.Vector3();
-  const U = { uBones: { value: Array.from({ length: NSEG }, () => new THREE.Matrix4()) }, uPosed: { value: 0 }, uGlowK: { value: 0 },
+  const U = { uQr: { value: Array.from({ length: NSEG }, () => new THREE.Vector4(0, 0, 0, 1)) }, uQd: { value: Array.from({ length: NSEG }, () => new THREE.Vector4()) }, uPosed: { value: 0 }, uGlowK: { value: 0 },
     uTwJ: { value: [V3(), V3()] }, uTwAx: { value: [V3(), V3()] }, uTwAng: { value: [0, 0] }, uTwLen: { value: [0.25, 0.25] } };
   FORE.forEach((s, k) => { U.uTwJ.value[k].copy(rig.J[s]); U.uTwAx.value[k].copy(rig.axis[s]); U.uTwLen.value[k] = rig.J[s + 1].distanceTo(rig.J[s]); });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
+    // dual-quaternion skinning: blending two segments keeps the skin's volume where linear blending collapsed it and pulled
+    // loose sheets out of the armpit and shoulder with the arm raised (Suri, Dec 19: "distorted")
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec4 aSeg; uniform mat4 uBones[${NSEG}]; uniform float uPosed;
+        attribute vec4 aSeg; uniform vec4 uQr[${NSEG}]; uniform vec4 uQd[${NSEG}]; uniform float uPosed;
         uniform vec3 uTwJ[2]; uniform vec3 uTwAx[2]; uniform float uTwAng[2]; uniform float uTwLen[2];
-        // turn p (or a direction, d = 1) about the forearm's axis by the share of the twist at its place along the forearm
-        vec3 foreTwist(vec3 p, vec3 q, int s, float d) {
-          int k = s == ${FORE[0]} ? 0 : s == ${FORE[1]} ? 1 : -1; if (k < 0) return q;
-          vec3 ax = uTwAx[k]; float t = clamp(dot(p - uTwJ[k], ax) / uTwLen[k], 0.0, 1.0), a = uTwAng[k] * smoothstep(0.0, 1.0, t);
-          vec3 o = d > 0.5 ? vec3(0.0) : uTwJ[k], v = q - o; float c = cos(a), sn = sin(a);
-          return o + v * c + cross(ax, v) * sn + ax * dot(ax, v) * (1.0 - c);
-        }`)
+        vec4 qmul(vec4 a, vec4 b) { return vec4(a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz), a.w * b.w - dot(a.xyz, b.xyz)); }
+        // a segment's dual quaternion; on the forearm, with the share of the palm turn at this place along it
+        void segDQ(int s, vec3 p, out vec4 r, out vec4 d) {
+          r = uQr[s]; d = uQd[s];
+          int k = s == ${FORE[0]} ? 0 : s == ${FORE[1]} ? 1 : -1; if (k < 0) return;
+          vec3 ax = uTwAx[k], J = uTwJ[k]; float t = clamp(dot(p - J, ax) / uTwLen[k], 0.0, 1.0), a = uTwAng[k] * smoothstep(0.0, 1.0, t);
+          vec4 tr = vec4(ax * sin(a * 0.5), cos(a * 0.5));
+          vec3 rj = J + 2.0 * cross(tr.xyz, cross(tr.xyz, J) + tr.w * J);
+          vec4 td = 0.5 * qmul(vec4(J - rj, 0.0), tr);
+          vec4 nd = qmul(r, td) + qmul(d, tr); r = qmul(r, tr); d = nd;
+        }
+        vec3 qrot(vec4 r, vec3 v) { return v + 2.0 * cross(r.xyz, cross(r.xyz, v) + r.w * v); }`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-        int skSa = int(aSeg.x + 0.5), skSb = int(aSeg.y + 0.5); mat4 skA = uBones[skSa], skB = uBones[skSb]; float skF = aSeg.z / 255.0;
-        if (uPosed > 0.5) objectNormal = normalize(mix(mat3(skA) * foreTwist(position, objectNormal, skSa, 1.0), mat3(skB) * foreTwist(position, objectNormal, skSb, 1.0), skF));`)
+        vec4 skR = vec4(0.0, 0.0, 0.0, 1.0), skD = vec4(0.0);
+        if (uPosed > 0.5) {
+          vec4 ra, da, rb, db; float f = aSeg.z / 255.0;
+          segDQ(int(aSeg.x + 0.5), position, ra, da); segDQ(int(aSeg.y + 0.5), position, rb, db);
+          if (dot(ra, rb) < 0.0) { rb = -rb; db = -db; }
+          skR = mix(ra, rb, f); skD = mix(da, db, f); float l = length(skR); skR /= l; skD /= l;
+          objectNormal = qrot(skR, objectNormal);
+        }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        if (uPosed > 0.5) transformed = mix((skA * vec4(foreTwist(position, position, skSa, 0.0), 1.0)).xyz, (skB * vec4(foreTwist(position, position, skSb, 0.0), 1.0)).xyz, skF);`);
+        if (uPosed > 0.5) transformed = qrot(skR, position) + 2.0 * (skR.w * skD.xyz - skD.w * skR.xyz + cross(skR.xyz, skD.xyz));`);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aGlow; varying vec4 vGlow; varying float vRestY;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow; vRestY = position.y;');
     // the soles came out white (Meshy never saw them): the pale texels at the bottom of the feet take the skin's colour
@@ -62,8 +76,10 @@ export async function loadFigure({ scene, rig, url }) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         float soleK = (1.0 - smoothstep(0.055, 0.075, vRestY)) * smoothstep(0.22, 0.42, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.3, 0.2), soleK);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vGlow.rgb, vGlow.a * uGlowK * 0.72);`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow.rgb * vGlow.a * uGlowK * 0.22;');
+        // not on the shorts or the hair (dark texels): the glow is on skin only
+        float glowK = vGlow.a * uGlowK * smoothstep(0.06, 0.14, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vGlow.rgb, glowK * 0.72);`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow.rgb * glowK * 0.22;');
   };
   mat.customProgramCacheKey = () => 'body-figure';
   const mesh = new THREE.Mesh(g, mat);
@@ -142,13 +158,19 @@ export async function loadFigure({ scene, rig, url }) {
     // M: the rig's matrices; fore: the forearm turn of each side (rig values fpR, fpL, degrees): the forearm matrices are
     // used without it, and the shader adds it back along the forearm
     setBones: (M, fore) => {
-      for (let s = 0; s < NSEG; s++) U.uBones.value[s].copy(M[s]);
+      const B = M.map((m) => m.clone());
       FORE.forEach((s, k) => {
         const deg = (fore?.[k] || 0) * (k === 0 ? 1 : -1), ax = rig.axis[s].clone().negate(), J = rig.J[s]; // the rig's qa(foreUp, sg * fp)
         const tw = new THREE.Matrix4().makeTranslation(J.x, J.y, J.z).multiply(new THREE.Matrix4().makeRotationAxis(ax, THREE.MathUtils.degToRad(deg))).multiply(new THREE.Matrix4().makeTranslation(-J.x, -J.y, -J.z));
-        U.uBones.value[s].multiply(tw.invert()); // M5 = M5n * twist  ->  M5n
+        B[s].multiply(tw.invert()); // M5 = M5n * twist  ->  M5n
         U.uTwAng.value[k] = THREE.MathUtils.degToRad(deg) * -1; // rotation about +axis (elbow to wrist) = minus rotation about foreUp
       });
+      // rigid matrices -> dual quaternions (real part q, dual part 0.5 * t * q)
+      for (let s = 0; s < NSEG; s++) {
+        const q = _q.setFromRotationMatrix(B[s]), e = B[s].elements, t = [e[12], e[13], e[14]];
+        U.uQr.value[s].set(q.x, q.y, q.z, q.w);
+        U.uQd.value[s].set(0.5 * (t[0] * q.w + t[1] * q.z - t[2] * q.y), 0.5 * (-t[0] * q.z + t[1] * q.w + t[2] * q.x), 0.5 * (t[0] * q.y - t[1] * q.x + t[2] * q.w), -0.5 * (t[0] * q.x + t[1] * q.y + t[2] * q.z));
+      }
     },
     setGlow, mapMuscles, hasMap: () => !!under, setGlowLevel: (k) => { U.uGlowK.value = k; },
   };
