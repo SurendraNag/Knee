@@ -6,6 +6,7 @@ import { buildBodyRig, lengthenArms, armShift, bindPack, poseMatrices, posed, sa
 import { BODY_ANIMS, bodyFull } from './body-exercises.js';
 import { GLOW } from './exercise-anims.js';
 import { mountExercisePlayer } from './exercise-player.js';
+import { loadFigure } from './body-figure.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // what is shown while an exercise plays: the muscles, with the skin as a faint outline (Suri, Dec 9: "make the body look
@@ -16,6 +17,9 @@ const SKIN_GHOST = 0.12;
 export function mountBodyExercises(api) {
   const { LIMB, ARMS, sex: SEX, packs, scene, camera, flyTo, setSystem, applyFocus, partColor, modesty, privateRegion, ui, allParts, loading } = api;
   let rig = null, values = { ...BODY_REST }, cur = null, saved = null, props = null, extras = null;
+  // the realistic athletic figure (Suri, Dec 19: made in Meshy) is the exercise body on the male page; ?figure=0 goes back
+  // to the anatomy studio body. "See inside" still shows the anatomy.
+  let fig = null; const USE_FIG = SEX === 'male' && new URLSearchParams(location.search).get('figure') !== '0';
   const bound = new Set();
   const byName = new Map(); // part name -> [{ pack, i }]
   const findParts = (n) => {
@@ -87,7 +91,49 @@ export function mountBodyExercises(api) {
       extras = makeExtras();
     }
     for (const pk of Object.values(packs)) if (pk.mesh) prepare(pk);
+    if (USE_FIG && !fig) {
+      loading?.(true, 'Getting the athlete ready…');
+      try { fig = await loadFigure({ scene, rig, url: `${import.meta.env.BASE_URL}figure/athlete.glb` }); mapFigure(); }
+      catch (e) { console.warn('athlete figure not loaded, using the anatomy body', e); fig = null; }
+    }
     loading?.(false);
+  }
+
+  // the anatomy's points in the figure's frame (arms lengthened as in the shaders, limbs widened as in the studio look)
+  function restPts(pk, ranges, every = 1) {
+    const W = pk.world, S = pk.mesh.geometry.attributes.aSeg.array, out = [], q = V();
+    for (const [v0, vc] of ranges) for (let i = v0; i < v0 + vc; i += every) {
+      const sg = S[i * 4 + 2] > 127 ? S[i * 4 + 1] : S[i * 4]; q.fromArray(W, i * 3); armShift(rig, q, sg); girth(q, sg); out.push(q.x, q.y, q.z);
+    }
+    return out;
+  }
+  // which outer muscle lies under each point of the figure's skin
+  function mapFigure() {
+    const mus = packs.muscles, pts = [], part = [];
+    mus.info.parts.forEach((p, i) => { if (DEEP.test(p.name) || p.private) return; const P = restPts(mus, p.pieces || [[p.v0, p.vc]], 3); for (let k = 0; k < P.length; k += 3) { pts.push(P[k], P[k + 1], P[k + 2]); part.push(i); } });
+    fig.mapMuscles(Float32Array.from(pts), Int16Array.from(part));
+  }
+  // the glow groups of an exercise, for the figure: one per colour
+  function figureGlow(a) {
+    if (!fig) return;
+    const groups = a.work.map((w) => {
+      const parts = new Set(), pts = [];
+      for (const n of w.names) {
+        if (n[0] === '@') continue; // the drawn nerve and carpal tunnel roof show through the skin themselves
+        for (const { pack, i } of findParts(n)) {
+          const pk = packs[pack]; if (!pk.mesh?.geometry.attributes.aSeg) continue;
+          if (pack === 'muscles') parts.add(i);
+          const p = pk.info.parts[i]; pts.push(...restPts(pk, p.pieces || [[p.v0, p.vc]], 2));
+        }
+      }
+      return { color: new THREE.Color(GLOW[w.col]), parts, pts: Float32Array.from(pts) };
+    });
+    fig.setGlow(a.id, groups);
+  }
+  // the body surface used for resting on the mat, the table and the pillow: the figure's skin, or the anatomy's packs
+  function surfaces(ids) {
+    if (fig) return [{ S: fig.seg, W: fig.world, raw: true }];
+    return ids.filter((id) => packs[id]?.mesh?.geometry.attributes.aSeg).map((id) => ({ S: packs[id].mesh.geometry.attributes.aSeg.array, W: packs[id].world }));
   }
 
   // ---------- the median nerve and the roof of the carpal tunnel (not in the whole-body model): drawn here ----------
@@ -133,13 +179,13 @@ export function mountBodyExercises(api) {
   let settleIdx = null;
   function settle(on) {
     if (on?.mat == null || !packs.skin?.mesh?.geometry.attributes.aSeg) return;
-    if (!settleIdx) { const S = packs.skin.mesh.geometry.attributes.aSeg.array, idx = []; for (let i = 0; i < S.length / 4; i += 5) idx.push(i); settleIdx = idx; }
-    const S = packs.skin.mesh.geometry.attributes.aSeg.array, W = packs.skin.world, pa = new THREE.Vector3(), pb = new THREE.Vector3();
+    const { S, W, raw } = surfaces(['skin'])[0], pa = new THREE.Vector3(), pb = new THREE.Vector3();
+    if (!settleIdx || settleIdx.S !== S) { const idx = []; for (let i = 0; i < S.length / 4; i += raw ? 3 : 5) idx.push(i); settleIdx = idx; settleIdx.S = S; }
     let lift = -Infinity;
     for (const i of settleIdx) {
       const a = S[i * 4], b = S[i * 4 + 1], f = S[i * 4 + 2] / 255;
       if (on.noArms && a >= 4 && a <= 13 && b >= 4 && b <= 13) continue;
-      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); armShift(rig, pa, f > 0.5 ? b : a); girth(pa, f > 0.5 ? b : a); pb.copy(pa); pa.applyMatrix4(rig.M[a]); pb.applyMatrix4(rig.M[b]);
+      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); if (!raw) { armShift(rig, pa, f > 0.5 ? b : a); girth(pa, f > 0.5 ? b : a); } pb.copy(pa); pa.applyMatrix4(rig.M[a]); pb.applyMatrix4(rig.M[b]);
       const y = pa.y + (pb.y - pa.y) * f, sg = f > 0.5 ? b : a, soft = on.soft?.[sg] ?? SOFT[sg] ?? 0.003;
       lift = Math.max(lift, MAT_TOP - soft - y);
     }
@@ -147,17 +193,17 @@ export function mountBodyExercises(api) {
   }
   // checks: the lowest skin point of each segment in the current pose (metres above the floor)
   function segLows(id = 'skin') {
-    const S = packs[id].mesh.geometry.attributes.aSeg.array, W = packs[id].world, pa = new THREE.Vector3(), pb = new THREE.Vector3(), out = {};
+    const { S, W, raw } = id === 'skin' ? surfaces(['skin'])[0] : { S: packs[id].mesh.geometry.attributes.aSeg.array, W: packs[id].world }, pa = new THREE.Vector3(), pb = new THREE.Vector3(), out = {};
     for (let i = 0; i < S.length / 4; i += 2) {
       const a = S[i * 4], b = S[i * 4 + 1], f = S[i * 4 + 2] / 255, sg = f > 0.5 ? b : a;
-      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); armShift(rig, pa, sg); girth(pa, sg); pb.copy(pa); pa.applyMatrix4(rig.M[a]); pb.applyMatrix4(rig.M[b]);
+      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); if (!raw) { armShift(rig, pa, sg); girth(pa, sg); } pb.copy(pa); pa.applyMatrix4(rig.M[a]); pb.applyMatrix4(rig.M[b]);
       const y = pa.y + (pb.y - pa.y) * f; out[sg] = Math.min(out[sg] ?? 9, y);
     }
     return out;
   }
   // the lowest point of the head's skin in the current pose (for the pillow)
   function headLow() {
-    const S = packs.skin.mesh.geometry.attributes.aSeg.array, W = packs.skin.world, pa = new THREE.Vector3(), pb = new THREE.Vector3();
+    const { S, W } = surfaces(['skin'])[0], pa = new THREE.Vector3(), pb = new THREE.Vector3();
     let lo = Infinity;
     for (let i = 0; i < S.length / 4; i += 3) {
       const a = S[i * 4], b = S[i * 4 + 1], f = S[i * 4 + 2] / 255; if ((f > 0.5 ? b : a) !== 3) continue;
@@ -175,6 +221,7 @@ export function mountBodyExercises(api) {
       if (!pk.skinU) continue;
       for (let s = 0; s < NSEG; s++) pk.skinU.uBones.value[s].copy(rig.M[s]);
     }
+    fig?.setBones(rig.M, [values.fpR, values.fpL]);
     skinExtras();
     followPrivate();
   }
@@ -209,14 +256,14 @@ export function mountBodyExercises(api) {
   const FORE = new Set([4, 5, 9, 10]);
   let armIdx = null;
   function armLow(zMin = -Infinity) {
-    armIdx ||= ['muscles', 'skin'].filter((id) => packs[id]?.mesh?.geometry.attributes.aSeg).map((id) => {
-      const pk = packs[id], S = pk.mesh.geometry.attributes.aSeg.array, W = pk.world, idx = [];
+    armIdx ||= surfaces(['muscles', 'skin']).map(({ S, W, raw }) => {
+      const idx = [];
       for (let i = 0; i < S.length / 4; i++) if (FORE.has(S[i * 4]) && FORE.has(S[i * 4 + 1]) && (S[i * 4] % 5 === 0 || S[i * 4 + 1] % 5 === 0)) idx.push(i);
-      return { S, W, idx };
+      return { S, W, idx, raw };
     });
     let lo = Infinity; const pa = new THREE.Vector3(), pb = new THREE.Vector3();
-    for (const { S, W, idx } of armIdx) for (const i of idx) {
-      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); armShift(rig, pa, S[i * 4 + 2] > 127 ? S[i * 4 + 1] : S[i * 4]); pb.copy(pa);
+    for (const { S, W, idx, raw } of armIdx) for (const i of idx) {
+      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); if (!raw) armShift(rig, pa, S[i * 4 + 2] > 127 ? S[i * 4 + 1] : S[i * 4]); pb.copy(pa);
       pa.applyMatrix4(rig.M[S[i * 4]]); pb.applyMatrix4(rig.M[S[i * 4 + 1]]);
       pa.lerp(pb, S[i * 4 + 2] / 255); if (pa.z > zMin && pa.y < lo) lo = pa.y;
     }
@@ -227,8 +274,8 @@ export function mountBodyExercises(api) {
   const TRUNK = new Set([0, 1, 2]);
   let trunkIdx = null;
   function trunkFront(y0, y1) {
-    trunkIdx ||= ['muscles', 'skin'].filter((id) => packs[id]?.mesh?.geometry.attributes.aSeg).map((id) => {
-      const pk = packs[id], S = pk.mesh.geometry.attributes.aSeg.array, W = pk.world, idx = [];
+    trunkIdx ||= surfaces(['muscles', 'skin']).map(({ S, W }) => {
+      const idx = [];
       for (let i = 0; i < S.length / 4; i++) if (TRUNK.has(S[i * 4]) && TRUNK.has(S[i * 4 + 1])) idx.push(i);
       return { S, W, idx };
     });
@@ -318,8 +365,10 @@ export function mountBodyExercises(api) {
   // ---------- the worked parts glow ----------
   const _c = new THREE.Color();
   function paint(work, glow, pulse) {
+    let gmax = 0;
     for (const w of work) {
       const gw = w.by === 'kf' ? Math.min(1, Math.max(0.12, (values.kfR || 0) / 90)) : glow, g = Math.min(1, (0.3 + 0.7 * gw) * pulse);
+      gmax = Math.max(gmax, Math.min(1, 0.55 + 0.45 * g));
       _c.set(GLOW[w.col]);
       for (const n of w.names) {
         if (n[0] === '@') { const e = extras?.find((x) => x.key === n); if (!e) continue; e.mesh.material.color.copy(e.base).lerp(_c, Math.min(1, 0.6 + 0.4 * gw)); e.mesh.material.emissive = _c.clone().multiplyScalar(0.8 * g); continue; }
@@ -332,8 +381,10 @@ export function mountBodyExercises(api) {
         }
       }
     }
+    fig?.setGlowLevel(gmax);
   }
   function unpaint(work) {
+    fig?.setGlowLevel(0);
     for (const w of work) for (const n of w.names) {
       if (n[0] === '@') { const e = extras?.find((x) => x.key === n); if (e) { e.mesh.material.color.copy(e.base); e.mesh.material.emissive.set(0); } continue; }
       for (const { pack, i } of findParts(n)) { const pk = packs[pack], c = partColor(pk.info.parts[i]); pk.state[i * 4] = c.r * 255; pk.state[i * 4 + 1] = c.g * 255; pk.state[i * 4 + 2] = c.b * 255; pk.state[i * 4 + 3] = 255; pk.tex.needsUpdate = true; }
@@ -385,7 +436,10 @@ export function mountBodyExercises(api) {
     ui.skinOpacity = v.inside ? SKIN_GHOST : 1;
     // a real face: the head and neck as solid skin (Suri, Dec 9: the bare skull looked scary); "See inside" too
     if (packs.skin.skinU) packs.skin.skinU.uHeadSolid.value = 1;
-    for (const id of Object.keys(packs)) { const on = v.inside ? ['muscles', 'skeleton', 'joints', 'skin', 'senses'].includes(id) : STUDIO_SHOWN.includes(id); if (packs[id].on !== on) setSystem(id, on); }
+    // the athlete figure in the studio view; "See inside" shows the anatomy
+    if (fig) { fig.mesh.visible = !v.inside; if (cur) figureGlow(cur); }
+    const shownNow = v.inside ? ['muscles', 'skeleton', 'joints', 'skin', 'senses'] : fig ? [] : STUDIO_SHOWN;
+    for (const id of Object.keys(packs)) { const on = shownNow.includes(id); if (packs[id].on !== on) setSystem(id, on); }
     const mus = packs.muscles;
     mus.hidden = new Set();
     if (v.inside) mus.info.parts.forEach((p, i) => { if (!targets.has(p.name)) mus.hidden.add(i); });
@@ -415,6 +469,7 @@ export function mountBodyExercises(api) {
     if (props) scene.remove(props);
     props = buildProps(cur); scene.add(props);
     for (const id2 of bound) setPosed(packs[id2], true);
+    fig?.setPosed(true);
     apply(bodyFull(a.poses[0].p));
     document.body.classList.add('ex-body');
     api.onStart?.(id);
@@ -428,6 +483,7 @@ export function mountBodyExercises(api) {
     if (api.expage) { // the Exercises page: back to the body standing, as shown before any exercise
       cur = null;
       for (const id of bound) setPosed(packs[id], false);
+      fig?.setPosed(false); fig?.setGlow(null, null);
       if (props) { scene.remove(props); props = null; }
       for (const e of extras || []) e.mesh.visible = false;
       values = { ...BODY_REST };
@@ -435,6 +491,7 @@ export function mountBodyExercises(api) {
     }
     cur = null;
     for (const id of bound) setPosed(packs[id], false);
+    if (fig) { fig.setPosed(false); fig.setGlow(null, null); fig.mesh.visible = false; }
     if (props) { scene.remove(props); props = null; }
     for (const e of extras || []) e.mesh.visible = false;
     packs.muscles.hidden = saved.hidden || new Set();
@@ -453,7 +510,8 @@ export function mountBodyExercises(api) {
   function idleView() {
     ui.skinOpacity = 1;
     if (packs.skin.skinU) packs.skin.skinU.uHeadSolid.value = 1;
-    for (const id of Object.keys(packs)) { const on = STUDIO_SHOWN.includes(id); if (packs[id].on !== on) setSystem(id, on); }
+    if (fig) fig.mesh.visible = true;
+    for (const id of Object.keys(packs)) { const on = !fig && STUDIO_SHOWN.includes(id); if (packs[id].on !== on) setSystem(id, on); }
     packs.muscles.hidden = new Set(); hideDeep(null);
     fadeOthers(null); hideSenseBits(null);
     if (!floor) { floor = new THREE.Mesh(new THREE.CircleGeometry(1.5, 64), new THREE.MeshStandardMaterial({ color: 0x1d2835, roughness: 0.95, transparent: true, opacity: 0.85 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.001; scene.add(floor); }
@@ -465,5 +523,5 @@ export function mountBodyExercises(api) {
     saved ||= { on: Object.fromEntries(Object.entries(packs).map(([k, pk]) => [k, pk.on])), hidden: packs.muscles.hidden, skin: ui.skinOpacity, region: null };
     await ready(); idleView();
   }
-  return { idle, start, stop: () => player.stop(), isOpen: () => !!cur, prepare, anims: BODY_ANIMS, _debug: () => ({ rig, extras, values, pose, cur, segLows }) };
+  return { idle, start, stop: () => player.stop(), isOpen: () => !!cur, prepare, anims: BODY_ANIMS, _debug: () => ({ rig, extras, values, pose, cur, segLows, fig }) };
 }
