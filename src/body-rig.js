@@ -350,3 +350,14 @@ export function armShift(rig, v, sg) {
   const t = Math.min(1, Math.max(0, ((v.x - A.x) * abx + (v.y - A.y) * aby + (v.z - A.z) * abz) / (abx * abx + aby * aby + abz * abz)));
   return v.addScaledVector(d, t);
 }
+// The rig as seen by a mesh already made in the lengthened-arm rest stance (the Meshy figure, body-figure.js): joints with
+// the arms lengthened and the arm capsules moved with them, and no J0, so bindPack binds on the lengthened joints
+export function lengthenedRig(rig) {
+  const caps = rig.caps.map((cs, s) => cs.map((c) => {
+    const a = s >= 4 && s <= 8 ? 4 : s >= 9 && s <= 13 ? 9 : -1; if (a < 0 || !rig.armD) return c;
+    const d = rig.armD[a], A = rig.J0[a], B = rig.J0[a + 1], ab = B.clone().sub(A), L2 = ab.lengthSq();
+    const mv = (p) => (s > a ? p.clone().add(d) : p.clone().addScaledVector(d, Math.min(1, Math.max(0, p.clone().sub(A).dot(ab) / L2))));
+    return { a: mv(c.a), b: mv(c.b), r: c.r };
+  }));
+  return { J: rig.J, caps, axis: rig.axis };
+}
