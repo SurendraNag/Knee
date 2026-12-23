@@ -403,8 +403,15 @@ export function mountBodyExercises(api) {
     getPose: () => poseApi, flyTo: (t, d, dist) => flyTo(t, d, dist), meshes: {}, setView, anims: BODY_ANIMS,
     full: (p) => bodyFull(p), rest: (a) => bodyFull(a?.poses?.[0]?.p || {}), paint, unpaint, aim,
     beforeStart: () => {}, afterStop: () => leave(),
+    onRecord: api.onRecord,
     extra: (id, a) => `<p class="exp-close"><a class="btnlink" href="./${a.from}.html?ex=${id}">Close-up on the 3D ${a.from}</a></p>`,
   });
+
+  // for the video recorder: the player, and the points the body passes through in every position (to fit it in the picture)
+  if (api.recorder) Object.assign(api.recorder, { player, points: () => {
+    const out = cur.poses.flatMap((p) => { pose(bodyFull(p.p), cur.on); return rig.samples.map((s) => posed(rig, s.seg, s.p)); });
+    pose(values, cur.on); return out;
+  } });
 
   async function start(id, opts) {
     const a = BODY_ANIMS[id]; if (!a) return false;
