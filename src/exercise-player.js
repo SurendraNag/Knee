@@ -21,12 +21,14 @@ const QUICK_HOLD = 1.1; // seconds a position is held in "Quick look"
 // deps: getPose() (pose.js api), flyTo(target, dir, dist), meshes, setView({ inside, targets } | null) shows the skin see-through
 // (or the inside) with the worked structures always shown, beforeStart(), afterStop()
 // Optional (the Body Explorer): anims, full(p, a) and rest(a) for its own poses, paint(work, glow, pulse) / unpaint(work) to
-// colour the worked parts, aim(a) to point the camera, extra(id, a) for more HTML in the bar.
-export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeStart, afterStop, layout, anims = ANIMS, full = (p, a) => fullPose(p, a.page), rest = (a) => ({ ...restOf(a?.page) }), paint, unpaint, aim, extra }) {
+// colour the worked parts, aim(a) to point the camera, extra(id, a) for more HTML in the bar, onRecord() for a Record video button.
+export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeStart, afterStop, layout, anims = ANIMS, full = (p, a) => fullPose(p, a.page), rest = (a) => ({ ...restOf(a?.page) }), paint, unpaint, aim, extra, onRecord }) {
   const bar = document.createElement('section');
   bar.id = 'ex-player'; bar.className = 'ex-player'; bar.hidden = true; bar.setAttribute('aria-label', 'Exercise');
   document.body.appendChild(bar);
   let ex = null, id = null, step = 0, rep = 1, playing = false, follow = false, inside = false;
+  // while a video is set up or recorded (exercise-video.js): { reps, loop, onFinish }
+  let take = null;
   // glow on the worked structures: eased toward the current position's level, with a slow pulse while holding
   let glow = 0, glowTo = 0, glowRaf = 0;
   const _c = new THREE.Color();
@@ -68,6 +70,7 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
         <button data-x="next" aria-label="Next position">▶</button>
         <span class="seg exp-pace" role="group" aria-label="Speed"><button data-x="quick" aria-pressed="${!follow}">Quick look</button><button data-x="follow" aria-pressed="${follow}">Follow along</button></span>
         <button data-x="inside" aria-pressed="${inside}" title="Show the bones, tendons and nerves instead of the skin">See inside</button>
+        ${onRecord ? '<button data-x="record" class="exp-rec" title="Set the angle, record the exercise and save the video"><i aria-hidden="true"></i>Record video</button>' : ''}
       </div>
       ${a.work ? `<div class="exp-work">${a.work.map((w) => `<span><i class="exp-sw ${w.col}"></i>${esc(w.label[0].toUpperCase() + w.label.slice(1))}</span>`).join('')}</div>` : ''}
       ${a.tip ? `<p class="note exp-tip">${esc(a.tip)}</p>` : ''}
@@ -109,7 +112,8 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
   function advance() {
     const a = anims[id];
     if (step < a.poses.length - 1) step++;
-    else if (rep < a.reps) { rep++; step = 0; }
+    else if (rep < (take?.reps || a.reps)) { rep++; step = 0; }
+    else if (take?.loop) { rep = 1; step = 0; }
     else { playing = false; finish(); return; }
     run();
   }
@@ -118,7 +122,8 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
     glowTo = 0.15;
     moveTo(full(anims[id].end || anims[id].poses[0].p, ex), 900);
     const cue = bar.querySelector('.exp-cue'); if (cue) cue.innerHTML = '<b>Done.</b> Press Play to do it again.';
-    step = 0; rep = 1;
+    const last = rep; step = 0; rep = 1;
+    take?.onFinish?.(last);
   }
   function stopTimers() { clearTimeout(timer); clearInterval(tick); cancelAnimationFrame(raf); holdEnd = 0; }
   function setInside(on) {
@@ -130,6 +135,7 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
     const b = e.target.closest('button'); if (!b) return;
     const x = b.dataset.x, a = anims[id];
     if (x === 'close') return stop();
+    if (x === 'record') return onRecord?.();
     if (x === 'play') { playing = !playing; if (playing) run(); else { stopTimers(); render(); } return; }
     if (x === 'prev' || x === 'next') {
       playing = false; stopTimers();
@@ -174,5 +180,27 @@ export function mountExercisePlayer({ getPose, flyTo, meshes, setView, beforeSta
     layout?.();
     afterStop?.();
   }
-  return { start, stop, isOpen: () => !!ex, current: () => id };
+  // ---------- for the video recorder (exercise-video.js) ----------
+  // play from the start: reps, real (real hold times, else shortened), loop (keep going, for setting the angle)
+  let kept = null;
+  function playTake({ reps, real, loop = false, onFinish }) {
+    if (!ex) return;
+    kept ||= { follow };
+    stopTimers(); take = { reps, loop, onFinish }; follow = real; step = 0; rep = 1; playing = true;
+    if (!loop) getPose().set({ ...rest(ex), ...full(ex.poses[0].p, ex) }); // a recording starts in the first position
+    run();
+  }
+  function endTake() {
+    if (!kept) return;
+    stopTimers(); take = null; playing = false; follow = kept.follow; kept = null; step = 0; rep = 1;
+    if (ex) run();
+  }
+  const seconds = ({ reps, real }) => reps * ex.poses.reduce((t, p) => t + (p.ms || 750) / 1000 + (real ? p.hold || 0 : Math.min(p.hold || 0, QUICK_HOLD)), 0);
+  function status() {
+    const p = ex.poses[step];
+    return { say: p.say, step, steps: ex.poses.length, rep, hold: p.hold || 0, shortened: !follow && p.hold > QUICK_HOLD,
+      left: holdEnd ? Math.max(0, Math.ceil((holdEnd - performance.now()) / 1000)) : null, work: ex.work || [], inside };
+  }
+  const info = () => ({ id, name: EXERCISES[id]?.name || id, dose: EXERCISES[id]?.dose || '', reps: ex.reps, safety: safety(id, new URLSearchParams(location.search).get('cond')) });
+  return { start, stop, isOpen: () => !!ex, current: () => id, cues: () => ex.poses.map((p) => p.say), playTake, endTake, seconds, status, info };
 }

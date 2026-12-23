@@ -14,6 +14,7 @@ import { mountChat } from './chat.js';
 import { skinUniforms, patchSkinning } from './body-rig.js';
 import { flattenPrivate, GENITAL as NO_SHOW } from './private-off.js';
 import { INFO as EX_INFO, PARTS, POSITIONS, KIT, LEVELS } from './exercise-info.js';
+import { mountExerciseVideo } from './exercise-video.js';
 import { mountBodyExercises } from './body-ex-mode.js';
 import { BODY_ANIMS } from './body-exercises.js';
 import { EXERCISES, PLANS } from './recovery.js';
@@ -55,7 +56,13 @@ const HOME_TARGET = new THREE.Vector3(0, 0.88, 0), HOME_DIST = 3.6;
 const VIEWS = { front: [0, 0.05, 1], back: [0, 0.05, -1], left: [1, 0.05, 0], right: [-1, 0.05, 0] };
 camera.position.copy(HOME_TARGET).add(new THREE.Vector3(0.25, 0.1, 1).normalize().multiplyScalar(HOME_DIST));
 controls.target.copy(HOME_TARGET);
+let videoFrame = null; // { w, h } while a video is set up or recorded: the picture has the video's own size
 function resize() {
+  if (videoFrame) {
+    renderer.setPixelRatio(1); renderer.setSize(videoFrame.w, videoFrame.h, false); camera.aspect = videoFrame.w / videoFrame.h;
+    camera.fov = videoFrame.w < videoFrame.h ? 44 : 32; camera.updateProjectionMatrix(); return;
+  }
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
   camera.fov = w < h ? 44 : 32; camera.updateProjectionMatrix();
 }
@@ -578,6 +585,10 @@ addEventListener('resize', setTbh); setTbh();
 
 // ---------- Exercises on the whole body ----------
 let exMode = null;
+const recorder = {}; // filled by the exercise mode: the player and the body's points
+const video = EXPAGE ? mountExerciseVideo({ canvas, camera, controls, views: VIEWS, recorder,
+  setFrame: (f) => { videoFrame = f; resize(); }, redraw: () => modesty.render(scene, camera), stopFlight: (finish) => { if (anim && finish) stepAnim(Infinity); anim = null; },
+  sex: SEX }) : null;
 function buildExerciseMenu() {
   const GROUPS = [['hand', 'Hand and wrist'], ['leg', 'Knee, hip and leg']];
   const WHERE = (a) => (a.on?.seat != null ? 'sitting' : a.on?.mat != null ? 'lying down' : 'standing');
@@ -636,7 +647,7 @@ function markExercise(id) {
 const fpsEl = $('#fps'); let frames = 0, fpsT = performance.now();
 if (qs.has('fps')) fpsEl.hidden = false;
 function loop(now) {
-  stepAnim(now); controls.update(); modesty.render(scene, camera);
+  stepAnim(now); controls.update(); modesty.render(scene, camera); video?.frame(now);
   frames++; if (now - fpsT > 1000) { fpsEl.textContent = `${Math.round((frames * 1000) / (now - fpsT))} fps`; frames = 0; fpsT = now; }
   requestAnimationFrame(loop);
 }
@@ -659,7 +670,7 @@ function loop(now) {
   $('#loading').classList.add('done');
   initEmbed({ name: 'body' });
   exMode = mountBodyExercises({ LIMB, ARMS, sex: SEX, packs, scene, camera, flyTo, setSystem, loadPack, applyFocus, partColor, modesty, ui, allParts, select,
-    expage: EXPAGE, leftPad: () => (EXPAGE && !$('#ex-list').classList.contains('collapsed') ? 332 : 0), onStart: markExercise, onStop: () => markExercise(null),
+    recorder, onRecord: video?.open, expage: EXPAGE, leftPad: () => (EXPAGE && !$('#ex-list').classList.contains('collapsed') ? 332 : 0), onStart: markExercise, onStop: () => markExercise(null),
     privateRegion: null, keepRegion: SEX === 'female' ? PRIVATE.bodyFemale : PRIVATE.bodyMale, home: () => goRegion('whole'),
     loading: (on, text) => { $('#loading').classList.toggle('done', !on); if (text) $('#loading-text').textContent = text; } });
   buildExerciseMenu();

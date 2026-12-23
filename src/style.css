@@ -761,3 +761,33 @@ html[data-page=exercises] body.ex-body .systems { display: none; }
 }
 /* exercises: the studio look (Suri, Dec 12): a light, soft room behind the body */
 body.ex-studio #app { background: radial-gradient(ellipse at 50% 35%, #6a7078 0%, #4a4f56 45%, #2b2e33 100%); }
+
+/* ---------- record an exercise as a video (v0.67, src/exercise-video.js) ---------- */
+.exp-rec i, .exv-start i, .exv-live i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: #ff4d42; margin-right: 7px; vertical-align: -1px; }
+.exv-start i { background: #fff; }
+.exv-view[hidden], .exv-film[hidden], .exv-bar[hidden] { display: none; }
+.exv-view { position: absolute; z-index: 1; pointer-events: none; border-radius: 8px; box-shadow: 0 0 0 1px rgba(255,255,255,0.35), 0 10px 40px rgba(0,0,0,0.5); }
+.exv-film { position: absolute; z-index: 2; border-radius: 8px; background: #000; }
+body.ex-video #app { background: #0b0d10; }
+body.ex-video #app > :not(#c):not(.exv-view):not(.exv-film):not(.exv-bar), body.ex-video > .ex-player, body.ex-video .chat, body.ex-video .chat-fab { display: none !important; }
+.exv-bar { --sat: env(safe-area-inset-top); position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; margin: 0 auto; width: max-content; max-width: 100%; max-height: 60%; overflow: auto; box-sizing: border-box;
+  display: grid; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: #151b23; border: 1px solid var(--line); border-bottom: 0; border-radius: 16px 16px 0 0; }
+.exv-head { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; } .exv-head span { font-size: 13px; color: var(--muted); }
+.exv-fs { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.exv-f > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+.exv-f .seg { display: inline-flex; }
+.exv-f .seg button { border-radius: 0; border-left-width: 0; min-height: 38px; padding: 6px 11px; font-size: 14px; white-space: nowrap; }
+.exv-f .seg button:first-child { border-radius: 10px 0 0 10px; border-left-width: 1px; } .exv-f .seg button:last-child { border-radius: 0 10px 10px 0; }
+.exv-f .seg button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.exv-go { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; } .exv-go button { min-height: 44px; white-space: nowrap; } .exv-go .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.exv-note { margin: 0; font-size: 13px; color: #c9d3dd; max-width: 60ch; }
+.exv-live { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; } .exv-live i { margin: 0 2px 0 0; animation: exv-blink 1.2s infinite; } .exv-live span { color: var(--muted); font-size: 14px; } .exv-live .exv-tip { margin-left: 10px; }
+@keyframes exv-blink { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .exv-live i { animation: none; } }
+.exv-bar { grid-template-columns: minmax(0, 1fr); } .exv-bar.side .exv-go, .exv-bar.side .exv-live { flex-wrap: wrap; } .exv-bar.side .exv-go button { flex: 1 1 auto; } .exv-bar.side .exv-tip { margin-left: 0; }
+.exv-bar.side { left: auto; right: 0; top: 0; width: 310px; max-height: none; align-content: start; border-radius: 16px 0 0 16px; padding-right: calc(12px + env(safe-area-inset-right)); }
+@media (max-width: 760px) {
+  .exv-bar:not(.side) { width: 100%; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); gap: 8px; }
+  .exv-bar:not(.side) .exv-fs { gap: 6px 10px; } .exv-f .seg button { padding: 6px 9px; font-size: 13.5px; }
+  .exv-go button { flex: 1 1 auto; padding: 8px 10px; }
+}
