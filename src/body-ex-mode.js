@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { buildBodyRig, lengthenArms, armShift, bindPack, poseMatrices, posed, sample, BODY_REST, NSEG } from './body-rig.js';
 import { BODY_ANIMS, bodyFull } from './body-exercises.js';
+import { FIGURE_FIT, figureIdent } from './figure-fit.js';
 import { GLOW } from './exercise-anims.js';
 import { mountExercisePlayer } from './exercise-player.js';
 import { loadFigure } from './body-figure.js';
@@ -185,7 +186,7 @@ export function mountBodyExercises(api) {
     for (const i of settleIdx) {
       const a = S[i * 4], b = S[i * 4 + 1], f = S[i * 4 + 2] / 255;
       if (on.noArms && a >= 4 && a <= 13 && b >= 4 && b <= 13) continue;
-      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); if (!raw) { armShift(rig, pa, f > 0.5 ? b : a); girth(pa, f > 0.5 ? b : a); } pb.copy(pa); pa.applyMatrix4(rig.M[a]); pb.applyMatrix4(rig.M[b]);
+      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); if (!raw) { armShift(rig, pa, f > 0.5 ? b : a); girth(pa, f > 0.5 ? b : a); } if (raw) { fig.skinPoint(i, pa); pb.copy(pa); } else { pb.copy(pa); pa.applyMatrix4(rig.M[a]); pb.applyMatrix4(rig.M[b]); }
       const y = pa.y + (pb.y - pa.y) * f, sg = f > 0.5 ? b : a, soft = on.soft?.[sg] ?? SOFT[sg] ?? 0.003;
       lift = Math.max(lift, MAT_TOP - soft - y);
     }
@@ -196,27 +197,35 @@ export function mountBodyExercises(api) {
     const { S, W, raw } = id === 'skin' ? surfaces(['skin'])[0] : { S: packs[id].mesh.geometry.attributes.aSeg.array, W: packs[id].world }, pa = new THREE.Vector3(), pb = new THREE.Vector3(), out = {};
     for (let i = 0; i < S.length / 4; i += 2) {
       const a = S[i * 4], b = S[i * 4 + 1], f = S[i * 4 + 2] / 255, sg = f > 0.5 ? b : a;
-      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); if (!raw) { armShift(rig, pa, sg); girth(pa, sg); } pb.copy(pa); pa.applyMatrix4(rig.M[a]); pb.applyMatrix4(rig.M[b]);
+      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); if (!raw) { armShift(rig, pa, sg); girth(pa, sg); } if (raw) { fig.skinPoint(i, pa); pb.copy(pa); } else { pb.copy(pa); pa.applyMatrix4(rig.M[a]); pb.applyMatrix4(rig.M[b]); }
       const y = pa.y + (pb.y - pa.y) * f; out[sg] = Math.min(out[sg] ?? 9, y);
     }
     return out;
   }
   // the lowest point of the head's skin in the current pose (for the pillow)
   function headLow() {
-    const { S, W } = surfaces(['skin'])[0], pa = new THREE.Vector3(), pb = new THREE.Vector3();
+    const { S, W, raw } = surfaces(['skin'])[0], pa = new THREE.Vector3(), pb = new THREE.Vector3();
     let lo = Infinity;
     for (let i = 0; i < S.length / 4; i += 3) {
       const a = S[i * 4], b = S[i * 4 + 1], f = S[i * 4 + 2] / 255; if ((f > 0.5 ? b : a) !== 3) continue;
-      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); pb.copy(pa); pa.applyMatrix4(rig.M[a]); pb.applyMatrix4(rig.M[b]);
+      pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); if (raw) { fig.skinPoint(i, pa); pb.copy(pa); } else { pb.copy(pa); pa.applyMatrix4(rig.M[a]); pb.applyMatrix4(rig.M[b]); }
       lo = Math.min(lo, pa.y + (pb.y - pa.y) * f);
     }
     return lo;
   }
-  function pose(v, on) { poseMatrices(rig, v, on); settle(on); }
+  function pose(v, on) { // the figure is skinned before and after settling, so the floor checks see the drawn skin
+    const fore = [v.fpR, v.fpL]; poseMatrices(rig, v, on); fig?.setBones(rig.M, fore); settle(on); fig?.setBones(rig.M, fore);
+  }
+  // the athlete figure lying on the back rested on its thick hair, which tipped the head back (chin up, Suri Dec 24: "his face
+  // and body is not getting aligned"): as a physio would advise, a low pillow goes under the head and the neck bends a
+  // little more, so the face looks up at the ceiling
+  const FIG_SUPINE_NF = 12;
+  const figSupine = (a) => { const v = bodyFull(a.poses[0].p); return !!fig && (v.ox ?? 0) <= -60 && !v.ly; };
+  const figPose = (v) => (cur?.figNf && v.ox <= -60 && !v.ly ? { ...v, nf: v.nf + cur.figNf } : v);
   function apply(v) {
     if (!cur) return;
     values = { ...BODY_REST, ...v };
-    pose(values, cur?.on);
+    pose(figPose(values), cur?.on);
     for (const pk of Object.values(packs)) {
       if (!pk.skinU) continue;
       for (let s = 0; s < NSEG; s++) pk.skinU.uBones.value[s].copy(rig.M[s]);
@@ -264,7 +273,7 @@ export function mountBodyExercises(api) {
     let lo = Infinity; const pa = new THREE.Vector3(), pb = new THREE.Vector3();
     for (const { S, W, idx, raw } of armIdx) for (const i of idx) {
       pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); if (!raw) armShift(rig, pa, S[i * 4 + 2] > 127 ? S[i * 4 + 1] : S[i * 4]); pb.copy(pa);
-      pa.applyMatrix4(rig.M[S[i * 4]]); pb.applyMatrix4(rig.M[S[i * 4 + 1]]);
+      if (raw) { fig.skinPoint(i, pa); pb.copy(pa); } else { pa.applyMatrix4(rig.M[S[i * 4]]); pb.applyMatrix4(rig.M[S[i * 4 + 1]]); }
       pa.lerp(pb, S[i * 4 + 2] / 255); if (pa.z > zMin && pa.y < lo) lo = pa.y;
     }
     return lo;
@@ -274,15 +283,15 @@ export function mountBodyExercises(api) {
   const TRUNK = new Set([0, 1, 2]);
   let trunkIdx = null;
   function trunkFront(y0, y1) {
-    trunkIdx ||= surfaces(['muscles', 'skin']).map(({ S, W }) => {
+    trunkIdx ||= surfaces(['muscles', 'skin']).map(({ S, W, raw }) => {
       const idx = [];
       for (let i = 0; i < S.length / 4; i++) if (TRUNK.has(S[i * 4]) && TRUNK.has(S[i * 4 + 1])) idx.push(i);
-      return { S, W, idx };
+      return { S, W, idx, raw };
     });
     let hi = -Infinity; const pa = new THREE.Vector3(), pb = new THREE.Vector3();
-    for (const { S, W, idx } of trunkIdx) for (const i of idx) {
+    for (const { S, W, idx, raw } of trunkIdx) for (const i of idx) {
       pa.set(W[i * 3], W[i * 3 + 1], W[i * 3 + 2]); pb.copy(pa);
-      pa.applyMatrix4(rig.M[S[i * 4]]); pb.applyMatrix4(rig.M[S[i * 4 + 1]]);
+      if (raw) { fig.skinPoint(i, pa); pb.copy(pa); } else { pa.applyMatrix4(rig.M[S[i * 4]]); pb.applyMatrix4(rig.M[S[i * 4 + 1]]); }
       pa.lerp(pb, S[i * 4 + 2] / 255);
       if (pa.y > y0 && pa.y < y1 && Math.abs(pa.x) < 0.2 && pa.z > hi) hi = pa.z;
     }
@@ -303,7 +312,7 @@ export function mountBodyExercises(api) {
     pfloor.rotation.x = -Math.PI / 2; pfloor.position.y = -0.001; g.add(pfloor);
     // measure the body in the position the camera looks at (and the extremes over all positions)
     const at = a.camAt ?? a.poses.length - 1;
-    const poseAt = (i) => pose(bodyFull(a.poses[i].p), a.on);
+    const poseAt = (i) => pose(figPose({ ...BODY_REST, ...bodyFull(a.poses[i].p) }), a.on);
     const all = [];
     a.poses.forEach((p, i) => { poseAt(i); all.push({ elb: sample(rig, 'elbowR')[0], isch: sample(rig, 'ischR').concat(sample(rig, 'ischL')), back: rig.samples.filter((s) => s.seg <= 3 && s.tag === 'all').map((s) => posed(rig, s.seg, s.p)), hands: [posed(rig, 6, rig.J[7]), posed(rig, 11, rig.J[12])], wrist: posed(rig, 5, rig.J[6]), body: rig.samples.map((s) => posed(rig, s.seg, s.p)), footR: posed(rig, 16, rig.J[16]) }); });
     const A = all[at];
@@ -325,7 +334,14 @@ export function mountBodyExercises(api) {
       if (k === 'step') { const f = A.footR; box(g, 0.42, 0.15, 0.36, f.x, 0.075, f.z + 0.05, pale); }
       if (k === 'pillow') { // under the head when lying on the side: as high as the head is above the mat
         const h = Math.min(...a.poses.map((_, i) => { poseAt(i); return headLow(); }));
-        const hd = all[at].body.filter((_, j) => rig.samples[j].seg === 3), c = hd.reduce((s, p) => s.add(p), V(0, 0, 0)).multiplyScalar(1 / Math.max(1, hd.length));
+        const hd = all[at].body.filter((_, j) => rig.samples[j].seg === 3);
+        let c = hd.reduce((s, p) => s.add(p), V(0, 0, 0)).multiplyScalar(1 / Math.max(1, hd.length));
+        if (fig) { // under the figure's own head: the middle of its lowest part
+          poseAt(at); const S = fig.seg, q = V(), pts = [];
+          for (let i = 0; i < S.length / 4; i += 7) if (S[i * 4] === 3 && S[i * 4 + 2] < 60) pts.push(fig.skinPoint(i, q).clone());
+          const lo = Math.min(...pts.map((p) => p.y)), low = pts.filter((p) => p.y < lo + 0.04);
+          if (low.length) c = low.reduce((s, p) => s.add(p), V(0, 0, 0)).multiplyScalar(1 / low.length);
+        }
         const ph = Math.max(0.02, h - MAT_TOP + 0.006), pm = new THREE.MeshStandardMaterial({ color: 0x5d6b7a, roughness: 0.95 });
         const pl = new THREE.Mesh(new RoundedBoxGeometry(0.36, ph, 0.28, 4, Math.min(0.04, ph / 2.2)), pm); pl.position.set(c.x, MAT_TOP + ph / 2, c.z); g.add(pl);
       }
@@ -348,7 +364,7 @@ export function mountBodyExercises(api) {
   // ---------- camera ----------
   function aim(a) {
     const c = a.bcam, at = a.camAt ?? a.poses.length - 1;
-    pose(bodyFull(a.poses[at].p), a.on);
+    pose(figPose({ ...BODY_REST, ...bodyFull(a.poses[at].p) }), a.on);
     let t;
     // 'upper': the whole body, a little toward the hands; 'body': the whole body
     { const lo = V(Infinity, Infinity, Infinity), hi = V(-Infinity, -Infinity, -Infinity); for (const s of rig.samples) { const p = posed(rig, s.seg, s.p); lo.min(p); hi.max(p); } t = lo.add(hi).multiplyScalar(0.5); }
@@ -466,6 +482,7 @@ export function mountBodyExercises(api) {
     api.select(null);
     await ready();
     cur = { ...a, id };
+    if (figSupine(a)) { cur.figNf = FIG_SUPINE_NF; if (!cur.props.includes('pillow')) cur.props = [...cur.props, 'pillow']; }
     if (props) scene.remove(props);
     props = buildProps(cur); scene.add(props);
     for (const id2 of bound) setPosed(packs[id2], true);
@@ -523,5 +540,5 @@ export function mountBodyExercises(api) {
     saved ||= { on: Object.fromEntries(Object.entries(packs).map(([k, pk]) => [k, pk.on])), hidden: packs.muscles.hidden, skin: ui.skinOpacity, region: null };
     await ready(); idleView();
   }
-  return { idle, start, stop: () => player.stop(), isOpen: () => !!cur, prepare, anims: BODY_ANIMS, _debug: () => ({ rig, extras, values, pose, cur, segLows, fig }) };
+  return { idle, start, stop: () => player.stop(), isOpen: () => !!cur, prepare, anims: BODY_ANIMS, _debug: () => ({ rig, extras, values, pose, cur, segLows, fig, apply, bodyFull, fit: () => ({ ...figureIdent(rig, BODY_REST), ...FIGURE_FIT }) }) };
 }
