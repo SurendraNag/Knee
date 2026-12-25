@@ -18,7 +18,8 @@
     "build:heart": "node scripts/build-heart.mjs",
     "bridges:vessels": "node scripts/add-vessel-bridges.mjs",
     "check:vessels": "node scripts/check-vessels.mjs && node scripts/check-vessels.mjs --female",
-    "check:attachments": "node scripts/check-attachments.mjs"
+    "check:attachments": "node scripts/check-attachments.mjs",
+    "check:figure": "node scripts/check-figure.cjs"
   },
   "license": "UNLICENSED",
   "dependencies": {

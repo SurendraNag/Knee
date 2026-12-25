@@ -70,7 +70,7 @@ const SETUPS = {
   'clam': { leg: true, both: true, base: { ...SIDE_LYING }, on: ON.side, props: ['mat', 'pillow'], cam: { at: 'body', dir: [0.25, 0.8, 1], dist: 4.1 }, keepLeft: true },
   'bridge': { leg: true, both: true, base: { ...SUPINE }, on: ON.mat, props: ['mat'], cam: { at: 'body', dir: [-1, 0.35, 0.2], dist: 3.5 },
     // feet flat on the mat: ankle = knee - hip - 90 when lying on the back
-    lift: { 0: { hfR: 46, hfL: 46, kfR: 100, kfL: 100, afR: -40, afL: -40 }, 1: { ox: -113, nf: 30, hfR: 0, hfL: 0, kfR: 105, kfL: 105, afR: -8, afL: -8, sfR: -34, sfL: -34 }, 2: { hfR: 46, hfL: 46, kfR: 100, kfL: 100, afR: -40, afL: -40 } } },
+    lift: { 0: { hfR: 46, hfL: 46, kfR: 100, kfL: 100, afR: -40, afL: -40 }, 1: { ox: -113, nf: 16, hfR: 0, hfL: 0, kfR: 105, kfL: 105, afR: -8, afL: -8, sfR: -34, sfL: -34 }, 2: { hfR: 46, hfL: 46, kfR: 100, kfL: 100, afR: -40, afL: -40 } } },
   'mini-squat': { leg: true, both: true, base: { sfR: 30, sfL: 30, efR: 20, efL: 20 }, on: ON.stand, props: [], cam: { at: 'body', dir: [-1, 0.1, 0.55], dist: 4.1 }, trunk: 0.45 },
   'wall-sit': { leg: true, both: true, base: {}, on: { feet: { R: 0, L: 0 }, wall: -0.1 }, props: ['wall'], cam: { at: 'body', dir: [-1, 0.1, 0.5], dist: 4.1 } },
   'step-down': { leg: true, base: { hfL: 22, afL: 5, sfL: 10, saL: 22 }, on: { feet: { R: 0.15, L: null } }, props: ['step'], cam: { at: 'body', dir: [-0.45, 0.12, 1], dist: 4.1 }, trunk: 0.3 },
