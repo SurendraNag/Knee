@@ -30,6 +30,7 @@ const LIMIT = {
   bad: { head: 0.003, trunk: 0.025, arms: 0.025, legs: 0.025 },
   folds: { head: 0.004, trunk: 0.025, arms: 0.025, legs: 0.025 },
   neckFlex: 65, neckExt: 50, neckSide: 45, neckTurn: 75, // degrees
+  chinGap: 0.09, // metres, chin skin to upper-chest skin: 12.3 cm at rest, 9.8 cm with the bridge fixed, 8.2 cm when the face was crushed (Dec 25)
   sink: 0.012, float: 0.012, // metres past the mat top (after the soft parts' allowance)
 };
 
@@ -84,6 +85,15 @@ const LIMIT = {
         for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const p = I[t + k], q = I[t + (k + 1) % 3]; Lm[t + k] = Math.hypot(Q[p * 3] - Q[q * 3], Q[p * 3 + 1] - Q[q * 3 + 1], Q[p * 3 + 2] - Q[q * 3 + 2]); }
         window.__figRest = { L, Lm, N0, D };
       }
+      if (!window.__figChin) { // the chin: lowest front of the face, held by the head; the chest: the front of the upper trunk below the collarbones
+        const J3 = d.rig.J[3], chin = [], chest = [];
+        for (let i = 0; i < n; i++) {
+          const x = W[i * 3], y = W[i * 3 + 1], z = W[i * 3 + 2], hw = segI[i * 4] === 3 ? segW[i * 4] / 255 : 0;
+          if (hw > 0.95 && Math.abs(x - J3.x) < 0.04 && y > J3.y && y < J3.y + 0.07 && z > J3.z + 0.05) chin.push(i);
+          if (segI[i * 4] === 2 && segW[i * 4] > 229 && Math.abs(x - J3.x) < 0.12 && y < J3.y - 0.06 && y > J3.y - 0.25 && z > J3.z + 0.02 && i % 3 === 0) chest.push(i);
+        }
+        window.__figChin = { chin, chest };
+      }
       const { L, Lm } = window.__figRest, P = new Float32Array(n * 3), NN = new Float32Array(n * 3), v = new fig.mesh.position.constructor(), vn = v.clone();
       const lerp = (A, B, t) => { const o = {}; for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) o[k] = (A[k] ?? 0) + ((B[k] ?? 0) - (A[k] ?? 0)) * t; return o; };
       const full = a.poses.map((p) => d.bodyFull(p.p));
@@ -127,6 +137,11 @@ const LIMIT = {
         M3.copy(R[2]).invert().multiply(R[3]); const e = M3.elements, deg = 180 / Math.PI; // columns: the head's x, y (up), z (front) in the trunk's frame
         row.neck = { flex: +(Math.atan2(-e[9], e[10]) * deg).toFixed(1), side: +(Math.asin(Math.max(-1, Math.min(1, e[1]))) * deg).toFixed(1), turn: +(Math.atan2(e[8], e[10]) * deg).toFixed(1) };
         if (row.neck.flex > LIMIT.neckFlex || -row.neck.flex > LIMIT.neckExt || Math.abs(row.neck.side) > LIMIT.neckSide || Math.abs(row.neck.turn) > LIMIT.neckTurn) out.fails.push(`${st.name}: head at an impossible angle to the chest (${JSON.stringify(row.neck)})`);
+        // chin to chest: this muscular figure's chin meets the chest well before the neck's own limit (Suri Dec 25, bridge)
+        { const { chin, chest } = window.__figChin; let m = Infinity;
+          for (const i of chin) for (const j of chest) { const dd = (P[i * 3] - P[j * 3]) ** 2 + (P[i * 3 + 1] - P[j * 3 + 1]) ** 2 + (P[i * 3 + 2] - P[j * 3 + 2]) ** 2; if (dd < m) m = dd; }
+          row.chinGap = +Math.sqrt(m).toFixed(4);
+          if (row.chinGap < LIMIT.chinGap) out.fails.push(`${st.name}: chin pressed into the chest (${(row.chinGap * 100).toFixed(1)} cm apart)`); }
         // the mat
         if (d.cur.on?.mat != null) {
           let lo = Infinity; for (let i = 1; i < P.length; i += 3) if (P[i] < lo) lo = P[i];
